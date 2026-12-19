@@ -388,3 +388,63 @@ licensing rules in one place.
 - Weekly `pg_dump` from a scheduled job to separate storage (e.g. Google Drive or R2) so a copy
   exists outside Supabase.
 - Original documents are already in Drive; derived assets can be regenerated from them.
+
+## 9. Implementation notes (Phase 1)
+
+The migrations in `supabase/migrations/` implement this document. Deviations and decisions
+made while writing them:
+
+- **Supabase-only extensions are optional.** `pg_jsonschema`, `pgmq` and `pg_cron` are created in
+  a guarded migration that logs a NOTICE and continues when they are missing (plain local
+  Postgres). Skipped locally: the JSON Schema CHECKs on question content (added only when
+  `pg_jsonschema` exists; a structural CHECK `is_valid_content()` — object, `v = 1`, `blocks`
+  array — always applies), the `pgmq` queues `ingestion`, `render`, `ai_generation`, and
+  `pg_cron` (no jobs are scheduled yet).
+- **Search:** generated columns cannot read other tables, so `questions.search_text` (stem +
+  parts plain text) is kept by trigger and `search` is a generated tsvector over it; the trigram
+  index is on `search_text`.
+- **Derived values are not writable:** `questions.total_marks`, `generated_papers.total_marks`
+  and `generated_paper_items.marks` are always recomputed by triggers (item marks = whole
+  question total, or the included parts plus their sub-parts). Items can only reference
+  approved questions, included parts must belong to the question, and AI questions only go into
+  their owner's papers. `(paper_id, position)` is unique and deferrable so reorders work.
+- **Extra integrity:** questions FK `(exam_paper_id, syllabus_version_id)` → `exam_papers` so a
+  question's paper is from the version it was set under; a trigger requires an exam paper's
+  session and syllabus to be on the same board; "every question has ≥ 1 part" is a deferred
+  constraint trigger; syllabus node moves that would create a cycle are refused.
+- **Rule 7** is enforced by `questions.source_document_id NOT NULL`, a CHECK that
+  `provenance.origin` is not `ai`, `ai_generated_questions.origin = 'ai'`, and a composite FK
+  `(request_id, user_id)` so an AI question belongs to the requesting user.
+- **Rule 9:** a BEFORE DELETE trigger allows hard delete only for drafts never used in a paper or
+  history; the delete policy on `questions` is admin-only.
+- **`question_topics.derived_from_parts`** (new column) marks rows copied from
+  `question_part_topics` by trigger, so manual rows are never removed by the sync.
+- **Uniques added:** `syllabus_nodes (syllabus_version_id, code)`, `difficulty_levels.rank`,
+  `question_parts (question_id, parent_part_id, label)` NULLS NOT DISTINCT and
+  `(question_id, display_label)`, `questions (exam_paper_id, question_number)`,
+  `drive_folders (connection_id, folder_id)`, `subscriptions (provider, provider_ref)`.
+- **Audit:** `audit_log.id` is a `bigint` identity (keeps order within a transaction);
+  `row_id` is null for tables with composite keys (the key is in `before`/`after`). Actions:
+  `approve`/`reject` when `status` changes to those values, `grant` for inserts into
+  `user_roles`, `entitlement_overrides`, `subscriptions`. Updates that only touch `updated_at`
+  are not logged. Append-only is enforced by triggers (even for superusers) plus revoked
+  privileges.
+- **Entitlements:** `is_staff(roles[] default null)` — null means any staff role; `admin` counts
+  for every role. `has_entitlement`: the newest unexpired override decides (`granted = false`
+  is an explicit revoke); otherwise any plan the user is on lists the feature. Plans = live
+  subscriptions (`trialing`/`active`, inside the period, plan active) plus the `free` plan for
+  everyone. Signed-in users can only check themselves. `entitlement_limit` returns 0 when not
+  entitled and null when entitled without a numeric limit.
+- **RLS details beyond §7:** "active" means `is_active` for boards, qualifications, syllabuses,
+  question types; `status <> 'draft'` for syllabus versions (nodes, objectives and exam papers
+  follow their version). `exam_papers` metadata (year, paper, variant) is readable by everyone
+  for the source filters. `plans`/`plan_features` are readable by any signed-in user (the plan
+  catalogue). `paper_renders` are read-only for owners (the server decides the watermark).
+  Content editors write content; reviewers update `questions`, `mark_schemes`,
+  `question_syllabus_validity`, `review_items`; Drive and AI provider config are admin-only;
+  `audit_log` is admin-read-only.
+- **Tests:** pgTAP is not used. `supabase/tests/run.sh` (`npm run test:db`) starts a throwaway
+  PostgreSQL 16 cluster, applies `supabase/tests/00_supabase_shim.sql` (local stand-in for
+  Supabase's `auth` schema, `auth.uid()`, API roles and default grants), the migrations and
+  `supabase/seed/seed.sql`, then runs the plain-SQL test files. The seed is produced by
+  `supabase/seed/generate_seed.mjs`; all sample questions are original, written for testing.
