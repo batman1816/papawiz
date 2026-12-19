@@ -31,6 +31,10 @@ Phases 2 and 3 can overlap once Phase 1 is done, because the engine can be built
 - 2026-12-19: Phase 3 groundwork: pure TypeScript exam engine in `src/services/exam-engine`
   (seeded selection, feasibility/shortfall report, targets, ordering, replace/remove/move/
   regenerate) with property, quality and performance tests (5,000-unit pool in well under 300 ms).
+- 2026-12-19: Phase 1 database (local, no Supabase project): migrations for every table in
+  `database.md` with RLS, entitlement functions, integrity/audit triggers and indexes; seed with
+  2 boards and 128 original sample questions; SQL test suite (`npm run test:db`). Supabase-only
+  extensions (`pg_jsonschema`, `pgmq`, `pg_cron`) are skipped locally; see `database.md` §9.
 
 ## Remaining in Phase 0
 
