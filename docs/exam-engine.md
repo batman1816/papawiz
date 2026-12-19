@@ -152,3 +152,30 @@ of milliseconds. Content for the chosen questions is fetched afterwards.
 - Excluded topics and previously used questions never appear.
 - Unlicensed, unapproved or version-invalid questions never appear.
 - Mark totals in engine == totals computed by database triggers.
+
+## Implementation notes (Phase 3 engine, `src/services/exam-engine`)
+
+Where the code refines or departs from the text above:
+
+- **Request:** adds `allowOverBy` (default 0), the explicit "allow up to N extra marks" option.
+  `excludePreviouslyUsed`, `allowParts`, `ordering`, `topics` and `lockedItems` have defaults.
+  Without a `seed` the pure core derives one from the request; the server should pass a random one.
+- **One unit per question:** the engine never picks two units of the same question (whole or
+  parts), matching `UNIQUE (paper_id, question_id)`; this is stricter than "not with its parent".
+- **Pool:** eligibility (approved, licensed, version-valid) is checked again defensively when the
+  unit carries those fields. Marks-per-question bounds are applied as a pool filter. With
+  `excludePreviouslyUsed`, duplicates of a used question are excluded too. Locked items bypass
+  the filters, and block their question and duplicate group.
+- **Types:** filters, targets and summaries use a question's primary type.
+- **Topics:** targets go to the maximal chosen nodes (or to the root chapters when no topic is
+  chosen). Unit topic marks are rescaled to the unit's marks; marks of non-primary topics inside
+  an excluded subtree count towards no target. A node whose path is unknown is matched by label.
+- **Selection:** construction picks the best cost reduction *per mark* from a sample (so small
+  questions can fix the balance), and the improvement step also uses ruin-and-recreate moves
+  (remove one or two, refill greedily plus a small exact fill). Restarts stop early on a zero cost.
+- **Shortfall codes:** `EMPTY_POOL`, `TOTAL_MARKS_UNAVAILABLE`, `EXACT_TOTAL_UNREACHABLE`,
+  `DIFFICULTY_/TOPIC_/TYPE_UNAVAILABLE`, `QUESTION_COUNT_UNAVAILABLE`, `MIN_COUNT_TOO_HIGH`,
+  `MAX_COUNT_TOO_LOW`, `LOCKED_ITEM_MISSING`, `LOCKED_OVER_TARGET` (feasibility stage) and
+  `TOTAL_UNDER_TARGET`, `MIN_COUNT_NOT_MET` (result stage).
+- **Tests:** "engine totals == database trigger totals" needs the Phase 1 database; until then
+  the engine's own totals are tested against `recalcTotals` and item sums.

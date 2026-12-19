@@ -28,6 +28,9 @@ Phases 2 and 3 can overlap once Phase 1 is done, because the engine can be built
   `architecture.md` §1).
 - 2026-12-19: Drafted `plan.md`, `architecture.md`, `database.md`, `question-ingestion.md`,
   `exam-engine.md`, `ai-generation.md`, `decisions.md`, this roadmap.
+- 2026-12-19: Phase 3 groundwork: pure TypeScript exam engine in `src/services/exam-engine`
+  (seeded selection, feasibility/shortfall report, targets, ordering, replace/remove/move/
+  regenerate) with property, quality and performance tests (5,000-unit pool in well under 300 ms).
 
 ## Remaining in Phase 0
 
