@@ -1,1 +1,79 @@
 @import "tailwindcss";
+
+@theme {
+  --color-ink: #000000;
+  --color-paper: #ffffff;
+  --color-mute: #9a9a9a;
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-c1: #ffd93d; /* chapter 1 yellow */
+  --color-c2: #3ddc84; /* chapter 2 green */
+  --color-c3: #ff4d4d; /* chapter 3 red */
+  --color-c4: #a07bff; /* chapter 4 violet */
+  --color-c5: #3d8bff; /* chapter 5 blue */
+  --color-c6: #ff5cc8; /* chapter 6 pink */
+  --font-display: var(--font-display), system-ui, sans-serif;
+  --font-body: var(--font-body), system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+}
+
+html {
+  background: #000;
+  color: #fff;
+  scroll-behavior: auto;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  font-family: var(--font-body);
+  background-color: #000;
+  /* The report-style grid: thin lines on black */
+  background-image:
+    linear-gradient(to right, var(--color-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
+  background-size: 160px 160px;
+  background-position: -1px -1px;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--color-c6); color: #000; }
+
+:focus-visible {
+  outline: 2px solid var(--color-c1);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* Giant display type, lowercase, tight, with the silver fade at the edges */
+.mega {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.065em;
+  line-height: 0.8;
+  text-transform: lowercase;
+}
+.chrome {
+  background: linear-gradient(90deg, #5c5c5c 0%, #d8d8d8 14%, #fff 26%, #fff 74%, #d8d8d8 86%, #5c5c5c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* A sticker: white die-cut edge + soft shadow */
+.sticker {
+  filter:
+    drop-shadow(0 0 0 #fff) drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff)
+    drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
+    drop-shadow(0 14px 18px rgb(0 0 0 / 0.55));
+  user-select: none;
+  -webkit-user-drag: none;
+  touch-action: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
