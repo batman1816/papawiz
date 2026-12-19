@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff_snapshot.py\"",
+            "timeout": 30,
+            "statusMessage": "Saving handoff.md snapshot"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Context was just compacted. Before continuing the task, run the /handoff skill: rewrite handoff.md (goal, current state, files involved, changes, what failed and why, dead ends and why, next step) from the compaction summary and the refreshed snapshot, then carry on.\"}}'"
+          }
+        ]
+      }
+    ]
+  }
+}
