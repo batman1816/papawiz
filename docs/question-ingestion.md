@@ -144,3 +144,35 @@ Every change is written to `audit_log`.
 - Drive API quota (about 12,000 queries/minute) is far above what sync needs.
 - One typical 20-page paper: seconds of CPU for text extraction; OCR is the slow path.
 - Jobs run one or a few at a time per worker; the queue absorbs bulk imports.
+
+## Live importer (2026-12)
+
+Code: `tools/ingest/` (see its README for run/resume). Source: the public papers.xtremepape.rs index
+(manifest of 9,092 files → 2,401 paper jobs: Cambridge one variant per syllabus/year/series/paper,
+variant 2 when present; Edexcel all papers, R/A/unused papers as variants "R"/"A"/"U").
+
+Pipeline per paper: download (≤2 parallel, ≥0.4 s gap, backoff) → pdfplumber words → question numbers
+(bold left-margin run 1..N) → regions per page → parts from (a)/(i) labels with marks [n] / (n) →
+validation against the cover total → crops → mark scheme table parse → `rpc/ingest_paper` → PDF deleted.
+
+Asset contract (one `page_crop` asset per question, `qa/<uuid4>.pdf`): page i = segment i, page size =
+segment size in PDF points. Crop runs from just right of the question number to the right content edge
+(if content reaches further left, e.g. an axis label, the segment starts there and the number is
+whited out); headers, footers, barcodes, margin text, "Turn over", "BLANK PAGE" removed; answer lines and
+totals kept. Encoding: 1-bit CCITT G4 at 250 dpi (gray fills as a horizontal line screen, gray hairlines
+thinned to 1 px, photos error-diffused at half resolution); segments >30% photo as grayscale JPEG q60 at
+200 dpi. Measured size vs original PDF: Cambridge 0580 P42 0.33, Edexcel 4PH1 1P 0.62.
+`meta` = {segments:[{page,bbox,w_pt,h_pt,dpi,encoding,doc?}], dpi, encoding, bytes, number_x_pt}; insert
+pages (Cambridge `in` files) are appended as extra segments with `doc:"in"`.
+
+Status: approved only when numbering is 1..N without gaps, every question has ≥1 mark, the marks add to the
+cover total (choice papers: a valid choice adds up) and the crop is non-empty; otherwise needs_review with
+the reason. Mark schemes: one row per question (compact text ≤900 chars), approved when its marks equal the
+question's; MCQ keys stored as `mcq_key` answers. Type and difficulty are keyword/position heuristics
+(recorded in provenance). Question text is capped at 500 chars (search only) because the trigram index on
+`questions.search_text` dominates database size (~7 KB/question at 1,500 chars).
+
+Skipped: computer practicals (0417 P2/P3, 9618 P4, 4IT1 P2), listening papers, papers needing a source
+booklet not in the index, and PDFs whose text cannot be read (2025 and some late-2024 Cambridge PDFs use
+an obfuscated per-document font encoding, so question numbers cannot be found: "layout not recognised").
+Libraries: pdfplumber, pypdfium2, img2pdf, numpy, Pillow (PyMuPDF avoided: AGPL).
