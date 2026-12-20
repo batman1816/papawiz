@@ -175,7 +175,7 @@ describe("live estimate", () => {
     const small = toLitePool([row(1, 4), row(2, 0), row(3, 2.5), row(1, 4)], ix.indexOf, [TYPE_A, TYPE_B]);
     expect(small.q).toHaveLength(1);
     expect(yearsNewestFirst(lite)).toEqual([2024, 2023, 2022, 2021, 2020]);
-    expect(lite.sessions.sort()).toEqual(["Feb/Mar", "May/Jun", "Oct/Nov"]);
+    expect([...lite.sessions].sort()).toEqual(["Feb/Mar", "May/Jun", "Oct/Nov"]);
   });
 
   it("selecting a subtopic really narrows the pool, and a chapter takes its subtopics too", () => {
@@ -406,5 +406,59 @@ describe("picked papers", () => {
     expect(PickedInputSchema.safeParse({ ...ok, questionIds: Array.from({ length: 151 }, (_, i) => id(i + 1)) }).success).toBe(false);
     expect(PickedInputSchema.safeParse({ ...ok, durationMinutes: null }).success).toBe(false);
     expect(PickedInputSchema.safeParse({ ...ok, durationMinutes: null, kind: "worksheet" }).success).toBe(true);
+  });
+});
+
+import { comparePick, haystack, queryPick, sourceLabel, toPickRows, totalMarks } from "../pick";
+
+describe("pick list", () => {
+  const meta = ROWS.map((r) => ({ id: r.question_id, number: r.question_number, sessionId: `s-${r.year}-${r.series}`, variant: r.variant }));
+  const rows = toPickRows(lite, meta);
+  const names = { type: (i: number) => (i === 0 ? "multiple choice" : "structured"), topic: (t: number) => ix.nodes[t]?.title };
+  const hay = rows.map((r) => haystack(r, names));
+  const q = (over: Partial<Parameters<typeof queryPick>[3]> = {}) =>
+    queryPick(rows, lite, hay, { filters: filtersFrom(lite, ix, none), difficulties: new Set(), text: "", source: null, ...over });
+
+  it("carries ids, source and topics", () => {
+    expect(rows).toHaveLength(90);
+    expect(rows[0]).toMatchObject({ id: ROWS[0]!.question_id, number: "1", year: 2021, session: "Oct/Nov", paper: "2" });
+    expect(sourceLabel(rows[0]!)).toBe("2021 Oct/Nov · paper 2 (v2)");
+  });
+
+  it("lists newest first, with question numbers in order", () => {
+    const list = q();
+    expect(list[0]!.year).toBe(2024);
+    const same = list.filter((r) => r.year === 2024 && r.session === list[0]!.session && r.paper === list[0]!.paper);
+    const nums = same.map((r) => Number(r.number));
+    expect(nums).toEqual([...nums].sort((a, b) => a - b));
+    expect(comparePick({ ...rows[0]!, number: "2" }, { ...rows[0]!, number: "10" })).toBeLessThan(0);
+  });
+
+  it("applies the same filters as the estimate, plus difficulty", () => {
+    expect(q({ filters: filtersFrom(lite, ix, { ...none, include: [A] }) }).every((r) => r.tags.includes(ix.indexOf.get(A)!))).toBe(true);
+    expect(q({ difficulties: new Set(["hard"]) }).every((r) => r.difficulty === "hard")).toBe(true);
+    const ys = q({ filters: filtersFrom(lite, ix, { ...none, years: [2022], sessions: ["May/Jun"] }) });
+    expect(ys.every((r) => r.year === 2022 && r.session === "May/Jun")).toBe(true);
+  });
+
+  it("searches year, session, paper, question number, marks, type and topic names (every word must match)", () => {
+    expect(q({ text: "2023" }).every((r) => r.year === 2023)).toBe(true);
+    expect(q({ text: "fractions" }).length).toBe(rows.filter((r) => r.tags.includes(ix.indexOf.get(A)!)).length);
+    expect(q({ text: "2023 may/jun p2" }).every((r) => r.year === 2023 && r.session === "May/Jun" && r.paper === "2")).toBe(true);
+    expect(q({ text: "q7" }).every((r) => r.number!.startsWith("7"))).toBe(true);
+    expect(q({ text: "hard structured" }).every((r) => r.difficulty === "hard" && r.type === 1)).toBe(true);
+    expect(q({ text: "zzzz" })).toHaveLength(0);
+    expect(q({ text: "   " }).length).toBe(90);
+  });
+
+  it("yearwise: one past paper", () => {
+    const first = rows[3]!;
+    const list = q({ source: { year: first.year, sessionId: first.sessionId, paper: first.paper, variant: first.variant } });
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.every((r) => r.year === first.year && r.sessionId === first.sessionId && r.paper === first.paper)).toBe(true);
+  });
+
+  it("adds up marks of the ticked questions", () => {
+    expect(totalMarks(rows, [rows[0]!.id, rows[1]!.id, "ghost"])).toBe(rows[0]!.marks + rows[1]!.marks);
   });
 });
