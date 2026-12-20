@@ -5,7 +5,7 @@ import { profileSchema } from "@/features/account/schemas";
 import { upgradeSchema } from "@/features/billing/schemas";
 import { payableMethods, yearlyPerMonth, yearlySavingPercent } from "@/features/billing/money";
 import { contactSchema } from "@/features/contact/schemas";
-import { grantPremiumSchema, methodRowsFromForm, paymentSchema, pricesSchema, noticeSchema } from "@/features/admin/schemas";
+import { grantPremiumSchema, invitePremiumSchema, parseEmails, methodRowsFromForm, paymentSchema, pricesSchema, noticeSchema } from "@/features/admin/schemas";
 
 const prices = { currency: "BDT", premium: { monthly: 299, yearly: 2499 } };
 
@@ -75,9 +75,20 @@ describe("admin settings", () => {
   it("keeps the notice to one line and grant days in range", () => {
     expect(noticeSchema.safeParse({ text: "a\nb" }).success).toBe(false);
     const uid = "88c4ceb9-a894-47ea-b299-c25516e2c9f0";
-    expect(grantPremiumSchema.safeParse({ user_id: uid, days: "30", note: "" }).success).toBe(true);
-    expect(grantPremiumSchema.safeParse({ user_id: uid, days: "0", note: "" }).success).toBe(false);
-    expect(grantPremiumSchema.safeParse({ user_id: uid, days: "3661", note: "" }).success).toBe(false);
+    const g = (o: object) => grantPremiumSchema.safeParse({ user_id: uid, label: "", note: "", ...o });
+    expect(g({ duration: "30" }).data?.days).toBe(30);
+    expect(g({ duration: "lifetime" }).data?.days).toBeNull();
+    expect(g({ duration: "lifetime" }).success).toBe(true);
+    expect(g({ duration: "custom", custom_days: "45" }).data?.days).toBe(45);
+    expect(g({ duration: "custom", custom_days: "0" }).success).toBe(false);
+    expect(g({ duration: "custom", custom_days: "3661" }).success).toBe(false);
+    expect(g({ duration: "forever" }).success).toBe(false);
+  });
+  it("parses invite email lists", () => {
+    expect(parseEmails(" A@x.com, b@y.org;\nA@x.com  c@z.edu ")).toEqual(["a@x.com", "b@y.org", "c@z.edu"]);
+    const i = (o: object) => invitePremiumSchema.safeParse({ duration: "14", label: "trial", note: "", ...o });
+    expect(i({ emails: "a@x.com\nb@y.org" }).data?.emails).toHaveLength(2);
+    expect(i({ emails: "  " }).success).toBe(false);
   });
 });
 

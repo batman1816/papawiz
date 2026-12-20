@@ -9,6 +9,9 @@ import {
   claimSchema,
   decideRequestSchema,
   grantPremiumSchema,
+  invitePremiumSchema,
+  revokeInviteSchema,
+  revokePremiumSchema,
   messageStatusSchema,
   methodRowsFromForm,
   noticeSchema,
@@ -57,20 +60,84 @@ export async function decideRequestAction(_prev: ActionState, form: FormData): P
 
 // ---- users -------------------------------------------------------------------------------
 
+const howLong = (days: number | null) => (days === null ? "lifetime" : days === 1 ? "1 day" : `${days} days`);
+
+function refreshPremiumPages() {
+  revalidatePath("/admin/users");
+  revalidatePath("/admin/free-premium");
+  revalidatePath("/admin");
+}
+
 export async function grantPremiumAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const g = await staffGuard();
   if (!g.ok) return g.state;
-  const parsed = grantPremiumSchema.safeParse({ user_id: form.get("user_id"), days: form.get("days"), note: form.get("note") ?? "" });
+  const parsed = grantPremiumSchema.safeParse({
+    user_id: form.get("user_id"),
+    duration: form.get("duration"),
+    custom_days: form.get("custom_days") ?? "",
+    label: form.get("label") ?? "",
+    note: form.get("note") ?? "",
+  });
   if (!parsed.success) return { error: first(parsed.error) };
   const { error } = await g.supabase.rpc("admin_grant_premium", {
     p_user: parsed.data.user_id,
     p_days: parsed.data.days,
     p_note: parsed.data.note || null,
+    p_label: parsed.data.label || null,
   });
   if (error) return { error: friendlyDbError(error, "couldn't grant premium. try again.") };
-  revalidatePath("/admin/users");
-  revalidatePath("/admin");
-  return { message: `done ✅ ${parsed.data.days} days of premium added.` };
+  refreshPremiumPages();
+  return { message: `done ✅ ${howLong(parsed.data.days)} of premium added.` };
+}
+
+export async function invitePremiumAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const g = await staffGuard();
+  if (!g.ok) return g.state;
+  const parsed = invitePremiumSchema.safeParse({
+    emails: form.get("emails") ?? "",
+    duration: form.get("duration"),
+    custom_days: form.get("custom_days") ?? "",
+    label: form.get("label") ?? "",
+    note: form.get("note") ?? "",
+  });
+  if (!parsed.success) return { error: first(parsed.error) };
+  const { data, error } = await g.supabase.rpc("admin_invite_premium", {
+    p_emails: parsed.data.emails,
+    p_days: parsed.data.days,
+    p_label: parsed.data.label || null,
+    p_note: parsed.data.note || null,
+  });
+  if (error) return { error: friendlyDbError(error, "couldn't give premium. try again.") };
+  const r = (data ?? {}) as { granted?: string[]; invited?: string[]; invalid?: string[] };
+  refreshPremiumPages();
+  const parts = [
+    r.granted?.length ? `${r.granted.length} already on papawiz: premium is on now` : "",
+    r.invited?.length ? `${r.invited.length} not signed up yet: they get it when they sign up and confirm that email` : "",
+    r.invalid?.length ? `skipped (not emails): ${r.invalid.join(", ")}` : "",
+  ].filter(Boolean);
+  return { message: `done ✅ ${howLong(parsed.data.days)}. ${parts.join(" · ")}` };
+}
+
+export async function revokePremiumAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const g = await staffGuard();
+  if (!g.ok) return g.state;
+  const parsed = revokePremiumSchema.safeParse({ user_id: form.get("user_id") });
+  if (!parsed.success) return { error: first(parsed.error) };
+  const { data, error } = await g.supabase.rpc("admin_revoke_premium", { p_user: parsed.data.user_id });
+  if (error) return { error: friendlyDbError(error, "couldn't remove premium. try again.") };
+  refreshPremiumPages();
+  return { message: data ? "premium removed. they're on free now." : "nothing to remove: they had no free or manual premium." };
+}
+
+export async function revokeInviteAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const g = await staffGuard();
+  if (!g.ok) return g.state;
+  const parsed = revokeInviteSchema.safeParse({ invite_id: form.get("invite_id") });
+  if (!parsed.success) return { error: first(parsed.error) };
+  const { data, error } = await g.supabase.rpc("admin_revoke_invite", { p_invite: parsed.data.invite_id });
+  if (error) return { error: friendlyDbError(error, "couldn't cancel that invite. try again.") };
+  refreshPremiumPages();
+  return { message: data ? "invite cancelled." : "that invite was already used or cancelled." };
 }
 
 // ---- messages ----------------------------------------------------------------------------

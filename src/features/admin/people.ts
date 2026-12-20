@@ -12,6 +12,8 @@ export type AdminUserRow = {
   roles: string[];
   premium_until: string | null;
   papers: number;
+  premium_lifetime: boolean;
+  premium_label: string | null;
 };
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;

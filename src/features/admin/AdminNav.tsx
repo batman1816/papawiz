@@ -8,6 +8,7 @@ const ITEMS = [
   { href: "/admin", label: "overview", emoji: "📊", color: "bg-c1", adminOnly: false },
   { href: "/admin/requests", label: "requests", emoji: "💸", color: "bg-c6", adminOnly: true },
   { href: "/admin/users", label: "users", emoji: "👥", color: "bg-c5", adminOnly: true },
+  { href: "/admin/free-premium", label: "free premium", emoji: "🎁", color: "bg-c2", adminOnly: true },
   { href: "/admin/messages", label: "messages", emoji: "💌", color: "bg-c2", adminOnly: false },
   { href: "/admin/review", label: "review", emoji: "🧐", color: "bg-c3", adminOnly: false },
   { href: "/admin/settings", label: "settings", emoji: "⚙️", color: "bg-c4", adminOnly: true },

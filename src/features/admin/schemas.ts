@@ -9,15 +9,55 @@ export const decideRequestSchema = z.object({
   note,
 });
 
-export const grantPremiumSchema = z.object({
-  user_id: id,
-  days: z.coerce
-    .number({ error: "enter a number of days." })
-    .int("whole days only.")
-    .min(1, "at least 1 day.")
-    .max(3660, "10 years (3660 days) max."),
-  note,
-});
+export const DURATIONS = [
+  { value: "7", label: "7-day trial" },
+  { value: "14", label: "14-day trial" },
+  { value: "30", label: "1 month" },
+  { value: "90", label: "3 months" },
+  { value: "180", label: "6 months" },
+  { value: "365", label: "1 year" },
+  { value: "lifetime", label: "lifetime (never ends)" },
+  { value: "custom", label: "custom number of days" },
+] as const;
+
+const label = z.string().trim().max(80, "labels can be up to 80 characters.");
+
+const durationFields = {
+  duration: z.enum(DURATIONS.map((d) => d.value) as [string, ...string[]], { error: "choose how long." }),
+  custom_days: z.string().trim().optional(),
+};
+
+/** "lifetime" -> null; a preset or custom number of days -> that number. */
+function resolveDays(d: { duration: string; custom_days?: string | undefined }, ctx: z.RefinementCtx): number | null {
+  if (d.duration === "lifetime") return null;
+  const raw = d.duration === "custom" ? (d.custom_days ?? "") : d.duration;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > 3660) {
+    ctx.addIssue({ code: "custom", message: "days must be a whole number from 1 to 3660.", path: ["custom_days"] });
+    return null;
+  }
+  return n;
+}
+
+export const grantPremiumSchema = z
+  .object({ user_id: id, ...durationFields, label, note })
+  .transform((d, ctx) => ({ user_id: d.user_id, days: resolveDays(d, ctx), label: d.label, note: d.note }));
+
+export function parseEmails(text: string): string[] {
+  return [...new Set(text.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+}
+
+export const invitePremiumSchema = z
+  .object({ emails: z.string().max(40000, "that list is too long."), ...durationFields, label, note })
+  .transform((d, ctx) => {
+    const emails = parseEmails(d.emails);
+    if (emails.length === 0) ctx.addIssue({ code: "custom", message: "add at least one email address.", path: ["emails"] });
+    if (emails.length > 500) ctx.addIssue({ code: "custom", message: "500 emails at a time, max.", path: ["emails"] });
+    return { emails, days: resolveDays(d, ctx), label: d.label, note: d.note };
+  });
+
+export const revokePremiumSchema = z.object({ user_id: id });
+export const revokeInviteSchema = z.object({ invite_id: id });
 
 export const messageStatusSchema = z.object({
   message_id: id,

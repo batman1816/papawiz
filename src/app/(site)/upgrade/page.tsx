@@ -77,7 +77,7 @@ export default async function UpgradePage({ searchParams }: { searchParams: Sear
           <Notice tone="success" title="premium is on 💜">
             {premiumUntil
               ? `it runs until ${formatDate(premiumUntil)} (${daysUntil(premiumUntil)} days left). anything you pay now starts when that ends.`
-              : "it doesn't have an end date."}
+              : "it's lifetime premium, so there's nothing to pay. enjoy 🎉"}
           </Notice>
         ) : null}
       </div>

@@ -5,7 +5,8 @@ import { Badge, Notice } from "@/components/ui/misc";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { AdminHeader, AdminOnly } from "@/features/admin/AdminHeader";
-import { grantPremiumAction } from "@/features/admin/actions";
+import { grantPremiumAction, revokePremiumAction } from "@/features/admin/actions";
+import { DurationFields } from "@/features/admin/DurationFields";
 import { listUsers } from "@/features/admin/people";
 import { friendlyDbError } from "@/lib/action-state";
 import { isStaff, requireStaff } from "@/lib/auth";
@@ -42,7 +43,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   return (
     <>
       <AdminHeader section="users" title="users">
-        search by email or name. grant premium by hand for schools or payments that came in another way.
+        search by email or name. grant premium by hand (any length, or lifetime). to give many people premium at once, use free premium.
       </AdminHeader>
 
       <form method="get" action="/admin/users" role="search" className="mt-8 flex gap-2">
@@ -71,7 +72,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
       ) : (
         <ul className="mt-6 grid gap-3 xl:grid-cols-2">
           {users.map((u) => {
-            const premium = u.premium_until && new Date(u.premium_until).getTime() > now;
+            const premium = u.premium_lifetime || (u.premium_until && new Date(u.premium_until).getTime() > now);
             return (
               <li key={u.id} className="flex flex-col rounded-3xl border border-white/10 bg-[#0d0d0d] p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -80,7 +81,8 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                     <p className="text-sm text-white/55">{u.display_name || "no name set"}</p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {premium ? <Badge tone="accent">premium</Badge> : <Badge>free</Badge>}
+                    {premium ? <Badge tone="accent">{u.premium_lifetime ? "premium · lifetime" : "premium"}</Badge> : <Badge>free</Badge>}
+                    {premium && u.premium_label ? <Badge>{u.premium_label}</Badge> : null}
                     {!u.email_confirmed ? <Badge tone="warn">unconfirmed</Badge> : null}
                     {u.roles.map((r) => (
                       <Badge key={r} tone="success">
@@ -93,7 +95,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                   <Item k="joined" v={formatDate(u.created_at)} />
                   <Item k="last in" v={formatDate(u.last_sign_in_at)} />
                   <Item k="papers" v={String(u.papers)} />
-                  <Item k="premium until" v={premium ? formatDate(u.premium_until) : "—"} />
+                  <Item k="premium until" v={u.premium_lifetime ? "forever" : premium ? formatDate(u.premium_until) : "—"} />
                 </dl>
                 {u.providers?.length ? <p className="label mt-3 text-white/35">signs in with {u.providers.join(", ")}</p> : null}
                 <details className="group mt-4 border-t border-white/10 pt-4">
@@ -103,12 +105,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                   </summary>
                   <ActionForm action={grantPremiumAction} className="mt-3 flex flex-wrap items-end gap-3">
                     <input type="hidden" name="user_id" value={u.id} />
-                    <div className="w-28">
-                      <label htmlFor={`days-${u.id}`} className="text-[13px] font-semibold">
-                        days
-                      </label>
-                      <Input id={`days-${u.id}`} name="days" type="number" min={1} max={3660} defaultValue={30} required className="mt-1.5" />
-                    </div>
+                    <DurationFields idPrefix={`g-${u.id}`} />
                     <div className="min-w-[160px] flex-1">
                       <label htmlFor={`gnote-${u.id}`} className="text-[13px] font-semibold">
                         why (optional)
@@ -116,8 +113,16 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                       <Input id={`gnote-${u.id}`} name="note" maxLength={500} placeholder="e.g. school deal" className="mt-1.5" />
                     </div>
                     <SubmitButton pendingLabel="granting…">grant</SubmitButton>
-                    <p className="basis-full text-[13px] text-white/45">30 = a month, 365 = a year. it stacks after any premium they have.</p>
+                    <p className="basis-full text-[13px] text-white/45">timed premium stacks after any premium they have. for many people at once, use free premium.</p>
                   </ActionForm>
+                  {premium ? (
+                    <ActionForm action={revokePremiumAction} className="mt-3">
+                      <input type="hidden" name="user_id" value={u.id} />
+                      <SubmitButton variant="ghost" size="sm" pendingLabel="removing…">
+                        remove free / manual premium
+                      </SubmitButton>
+                    </ActionForm>
+                  ) : null}
                 </details>
               </li>
             );

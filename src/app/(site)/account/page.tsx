@@ -97,7 +97,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
               <p className="mt-2 font-semibold">
                 {sub?.period_end
                   ? `until ${formatDate(sub.period_end)} · ${daysUntil(sub.period_end)} days left`
-                  : "no end date"}
+                  : "lifetime: it never ends 🎉"}
               </p>
             ) : (
               <p className="mt-2 text-white/70">unlimited papers. PDFs carry a small papawiz watermark.</p>
