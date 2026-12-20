@@ -4,7 +4,11 @@ This is the progress tracker (never `plan.md`). Updated at the end of every work
 
 ## Current phase
 
-**Phase 0: Research and technical planning. Status: blueprint drafted, awaiting owner approval.**
+**Launch push (Phases 1–4 together), started 2026-12-20.** The owner asked for the whole site to
+work at once: live database, sign-in, the free paper builder with PDF download, premium requests,
+admin panels, legal pages, and real past papers. Phase 2 is done as a one-off import script
+rather than the full Drive pipeline; Phase 5 (AI) is on hold until a provider is approved
+(decisions D-110, D-115).
 
 ## Phases, milestones and dependencies
 
@@ -36,17 +40,36 @@ Phases 2 and 3 can overlap once Phase 1 is done, because the engine can be built
   2 boards and 128 original sample questions; SQL test suite (`npm run test:db`). Supabase-only
   extensions (`pg_jsonschema`, `pgmq`, `pg_cron`) are skipped locally; see `database.md` §9.
 
-## Remaining in Phase 0
+- 2026-12-20: Supabase project `papawiz` live in Mumbai; migrations 001–021 applied (production
+  RPCs, storage buckets, premium requests, contact messages, admin claim, reference data for 63
+  syllabuses, security hardening). `npm run test:db`: 7 suites pass.
+- 2026-12-20: Next.js app: Gen Z design system, sign-in with email confirmation and Google,
+  password reset, home page with live subject list, legal pages (terms, privacy, refunds,
+  copyright with takedown), 404, robots and sitemap.
+- 2026-12-20 (in progress, helper branches): paper builder + PDF (`claude/app-generator`),
+  pricing / upgrade / account / admin / contact (`claude/app-account-admin`), past-paper import
+  (`claude/ingest`), syllabus topic trees and classifier (`claude/topics`).
 
+## Remaining before launch
+
+- [ ] Merge the four helper branches; run topic classification over the imported questions.
+- [ ] Deploy to `papawiz.vercel.app` and test the whole flow on the live site.
+- [ ] Owner: Supabase Auth settings (site URL, redirect URLs, custom SMTP, Google provider,
+      leaked-password protection); claim admin; payment numbers and prices in `/admin/settings`.
 - [ ] Owner reviews and approves `plan.md` (then it is frozen).
-- [ ] Owner answers the open questions in `decisions.md`.
-- [ ] Owner approves the architecture and roadmap.
 
 ## Known issues
 
-- None yet.
+- Supabase's built-in email sender only delivers to project team members and is rate limited;
+  sign-up confirmation emails need custom SMTP (free: Gmail app password or Brevo).
+- Google sign-in button is shown disabled until the owner enables the Google provider.
+- Vercel Hobby is non-commercial; Supabase Free has no guaranteed backups and pauses when idle.
+- Copyright: see decision D-112.
 
 ## Next steps
 
-1. Owner approval and answers to open questions.
-2. Phase 1: create the Next.js + Supabase skeleton, then migrations and seed data.
+1. Merge and deploy, then a full live walkthrough (sign up → build → download → premium request
+   → admin approval).
+2. Admin review queue for questions the importer flagged.
+3. Drive sync (Phase 2 proper) once D-005 is answered.
+4. AI engine once a provider and budget are approved.
