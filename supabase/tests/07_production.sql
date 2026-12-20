@@ -208,6 +208,22 @@ begin
   v_render := public.paper_render_data(v_paper);
   assert jsonb_array_length(v_render -> 'items') = 1, 'render data has the item';
   assert v_render #>> '{items,0,assets,0,path}' = 'qa/test-1.pdf', 'render data has the asset path';
+  -- worksheets and re-marking (migration 024)
+  assert v_render #>> '{paper,kind}' = 'exam', 'papers default to exam';
+  perform public.save_paper(v_paper, jsonb_build_object('title', 'Mock', 'kind', 'worksheet',
+    'items', jsonb_build_array(jsonb_build_object('question_id', v_q, 'marks_override', 5))));
+  v_render := public.paper_render_data(v_paper);
+  assert v_render #>> '{paper,kind}' = 'worksheet', 'kind saved';
+  assert (v_render #>> '{items,0,marks}')::int = 5, 'override replaces the mark';
+  assert (v_render #>> '{items,0,natural_marks}')::int = (select total_marks from public.questions where id = v_q), 'board mark kept';
+  assert (v_render #>> '{paper,total_marks}')::int = 5, 'paper total follows the override';
+  perform tests.expect_error(format('select public.save_paper(%L, %L::jsonb)', v_paper, jsonb_build_object('items',
+    jsonb_build_array(jsonb_build_object('question_id', v_q, 'marks_override', 0)))), '23514', 'override must be 1 or more');
+  perform tests.expect_error(format('select public.save_paper(%L, %L::jsonb)', v_paper, jsonb_build_object('kind', 'quiz',
+    'items', jsonb_build_array(jsonb_build_object('question_id', v_q)))), '23514', 'kind must be exam or worksheet');
+  perform public.save_paper(v_paper, jsonb_build_object('kind', 'exam', 'items', jsonb_build_array(jsonb_build_object('question_id', v_q))));
+  v_render := public.paper_render_data(v_paper);
+  assert (v_render #>> '{items,0,marks}')::int = (select total_marks from public.questions where id = v_q), 'override cleared';
   assert public.record_question_usage(v_paper) = 1, 'usage recorded';
   assert (select recently_used from public.engine_pool(v_ver)), 'used question is flagged';
   perform tests.logout();
