@@ -57,7 +57,7 @@ begin
   from unnest(array['questions_pool_idx', 'question_topics_node_question_idx', 'question_syllabus_validity_valid_idx',
                     'question_parts_question_sort_idx', 'question_parts_type_idx', 'syllabus_nodes_path_gist_idx',
                     'exam_papers_session_idx', 'exam_sessions_board_year_idx', 'questions_search_idx',
-                    'questions_search_text_trgm_idx', 'questions_content_hash_idx', 'source_documents_sha256_key',
+                    'questions_content_hash_idx', 'source_documents_sha256_key',
                     'source_documents_external_file_idx', 'generated_papers_user_created_idx',
                     'ai_generation_requests_user_created_idx', 'review_items_open_idx']) i
   where to_regclass('public.' || i) is null;
