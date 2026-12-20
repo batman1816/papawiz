@@ -1,0 +1,237 @@
+{
+ "syllabus_code": "0500",
+ "board": "cambridge",
+ "source": {
+  "title": "Cambridge IGCSE First Language English 0500 syllabus",
+  "edition": "2024, 2025 and 2026 (Version 1)",
+  "url": "https://www.cambridgeinternational.org/Images/635230-2024-2026-syllabus.pdf",
+  "notes": [
+   "A skills subject: the tree follows the assessment structure (papers, questions and sections), as the syllabus content is a list of reading and writing skills rather than topics. Component 3 (coursework) and the speaking and listening endorsement are not examined by question papers and are left out.",
+   "Edition for 2024-2026 exams (covers 2024 and 2025)."
+  ]
+ },
+ "nodes": [
+  {
+   "key": "nP1",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "P1",
+   "title": "Paper 1 Reading",
+   "sort_order": 1,
+   "keywords": [
+    "three texts",
+    "three compulsory",
+    "spend approximately",
+    "minutes reading",
+    "three",
+    "insert dictionaries",
+    "approximately minutes",
+    "spend",
+    "similar",
+    "length",
+    "provide",
+    "printed",
+    "minutes",
+    "insert",
+    "compulsory",
+    "approximately",
+    "written",
+    "hours",
+    "dictionaries",
+    "text"
+   ]
+  },
+  {
+   "key": "nP1.Q1",
+   "parent_key": "nP1",
+   "level": "topic",
+   "code": "P1.Q1",
+   "title": "Question 1 Comprehension and summary task",
+   "sort_order": 1,
+   "keywords": [
+    "selective summary",
+    "purposes summary",
+    "specific purposes",
+    "selective",
+    "specific",
+    "select",
+    "purposes",
+    "information",
+    "implicit meanings",
+    "respond",
+    "meanings",
+    "test",
+    "explicit meanings",
+    "sub-questions",
+    "short",
+    "continuous",
+    "structure",
+    "requires",
+    "objectives",
+    "implicit"
+   ]
+  },
+  {
+   "key": "nP1.Q2",
+   "parent_key": "nP1",
+   "level": "topic",
+   "code": "P1.Q2",
+   "title": "Question 2 Short-answer questions and language task",
+   "sort_order": 2,
+   "keywords": [
+    "writers achieve",
+    "influence readers",
+    "achieve effects",
+    "writers",
+    "influence",
+    "readers language",
+    "different lengths",
+    "readers",
+    "achieve",
+    "respond",
+    "requires",
+    "meanings",
+    "implicit meanings",
+    "explicit meanings",
+    "sub-questions",
+    "different",
+    "series",
+    "length",
+    "test",
+    "objectives"
+   ]
+  },
+  {
+   "key": "nP1.Q3",
+   "parent_key": "nP1",
+   "level": "topic",
+   "code": "P1.Q3",
+   "title": "Question 3 Extended response to reading",
+   "sort_order": 3,
+   "keywords": [
+    "words responding",
+    "types letter",
+    "text types",
+    "speech interview",
+    "report journal",
+    "letter report",
+    "journal speech",
+    "journal",
+    "interview",
+    "thought felt",
+    "develop facts",
+    "articulate experience",
+    "types",
+    "report",
+    "structure",
+    "respond",
+    "opinions",
+    "sentence structures",
+    "deliberate effect",
+    "thought"
+   ]
+  },
+  {
+   "key": "nP2",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "P2",
+   "title": "Paper 2 Directed Writing and Composition",
+   "sort_order": 2,
+   "keywords": [
+    "insert dictionaries",
+    "printed",
+    "insert",
+    "written",
+    "two",
+    "hours",
+    "dictionaries",
+    "text"
+   ]
+  },
+  {
+   "key": "nP2.A",
+   "parent_key": "nP2",
+   "level": "topic",
+   "code": "P2.A",
+   "title": "Section A Directed Writing",
+   "sort_order": 1,
+   "keywords": [
+    "two texts",
+    "totalling words",
+    "texts totalling",
+    "speech letter",
+    "persuasive speech",
+    "discursive argumentative",
+    "argumentative persuasive",
+    "spelling punctuation",
+    "totalling",
+    "persuasive",
+    "discursive",
+    "argumentative",
+    "information",
+    "develop",
+    "thought felt",
+    "specific purposes",
+    "develop facts",
+    "articulate experience",
+    "spelling",
+    "punctuation"
+   ]
+  },
+  {
+   "key": "nP2.B",
+   "parent_key": "nP2",
+   "level": "topic",
+   "code": "P2.B",
+   "title": "Section B Composition",
+   "sort_order": 2
+  },
+  {
+   "key": "nP2.B.1",
+   "parent_key": "nP2.B",
+   "level": "subtopic",
+   "code": "P2.B.1",
+   "title": "Descriptive writing",
+   "sort_order": 1
+  },
+  {
+   "key": "nP2.B.2",
+   "parent_key": "nP2.B",
+   "level": "subtopic",
+   "code": "P2.B.2",
+   "title": "Narrative writing",
+   "sort_order": 2,
+   "keywords": [
+    "cambridge igcse",
+    "teacher examiner",
+    "cambridge",
+    "cambridge international",
+    "individual talk",
+    "assignment",
+    "language devices",
+    "irony emphasis",
+    "access arrangements",
+    "teacher",
+    "tone irony",
+    "cambridge handbook",
+    "conversation",
+    "limited",
+    "statement award",
+    "specific narrative",
+    "specific descriptive",
+    "listening test",
+    "exams officer",
+    "descriptive specific"
+   ]
+  }
+ ],
+ "papers": {
+  "1": [
+   "nP1"
+  ],
+  "2": [
+   "nP2"
+  ]
+ }
+}

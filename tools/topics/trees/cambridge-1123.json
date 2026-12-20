@@ -1,0 +1,287 @@
+{
+ "syllabus_code": "1123",
+ "board": "cambridge",
+ "source": {
+  "title": "Cambridge O Level English Language 1123 syllabus",
+  "edition": "2024, 2025 and 2026 (Version 2)",
+  "url": "https://www.cambridgeinternational.org/Images/634453-2024-2026-syllabus.pdf",
+  "notes": [
+   "A skills subject: the tree follows the assessment structure (papers, sections and questions), as the syllabus content is a list of reading and writing skills rather than topics.",
+   "Edition for 2024-2026 exams (covers 2024 and 2025)."
+  ]
+ },
+ "nodes": [
+  {
+   "key": "nP1",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "P1",
+   "title": "Paper 1 Reading",
+   "sort_order": 1,
+   "keywords": [
+    "two compulsory",
+    "insert dictionaries",
+    "provided",
+    "insert",
+    "dictionaries",
+    "compulsory",
+    "written",
+    "printed",
+    "hours",
+    "two",
+    "text"
+   ]
+  },
+  {
+   "key": "nP1.A",
+   "parent_key": "nP1",
+   "level": "topic",
+   "code": "P1.A",
+   "title": "Section A Comprehension and Use of Language",
+   "sort_order": 1
+  },
+  {
+   "key": "nP1.A.1",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.1",
+   "title": "Question 1 Comprehension task",
+   "sort_order": 1,
+   "keywords": [
+    "implicit meanings",
+    "twenty-first century",
+    "narrative text",
+    "meanings text",
+    "explicit",
+    "words long",
+    "sub-questions based",
+    "explicit meanings",
+    "meanings",
+    "implicit",
+    "twenty-first",
+    "twentieth",
+    "century",
+    "approximately words",
+    "sub-questions",
+    "long",
+    "series",
+    "respond",
+    "based",
+    "attitude"
+   ]
+  },
+  {
+   "key": "nP1.A.2",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.2",
+   "title": "Question 2 Use of Language task",
+   "sort_order": 2,
+   "keywords": [
+    "writers achieve",
+    "influence readers",
+    "achieve effects",
+    "sub-questions based",
+    "writers",
+    "worth",
+    "nine",
+    "influence",
+    "author",
+    "effect",
+    "sub-questions",
+    "relating",
+    "achieve",
+    "series",
+    "respond",
+    "readers",
+    "based",
+    "short",
+    "reading",
+    "tests"
+   ]
+  },
+  {
+   "key": "nP1.B",
+   "parent_key": "nP1",
+   "level": "topic",
+   "code": "P1.B",
+   "title": "Section B Summary and Short response",
+   "sort_order": 2
+  },
+  {
+   "key": "nP1.B.1",
+   "parent_key": "nP1.B",
+   "level": "subtopic",
+   "code": "P1.B.1",
+   "title": "Question 3a Summary task",
+   "sort_order": 1,
+   "keywords": [
+    "words text",
+    "words long",
+    "specific purposes",
+    "explicit meanings",
+    "structure",
+    "continuous",
+    "sentence structures",
+    "deliberate effect",
+    "approximately words",
+    "long",
+    "explicit",
+    "words",
+    "vocabulary",
+    "specific",
+    "sentence",
+    "select",
+    "response",
+    "range",
+    "purposes",
+    "organise"
+   ]
+  },
+  {
+   "key": "nP1.B.2",
+   "parent_key": "nP1.B",
+   "level": "subtopic",
+   "code": "P1.B.2",
+   "title": "Question 3b Short response task",
+   "sort_order": 2,
+   "keywords": [
+    "implicit meanings",
+    "implicit",
+    "attitude",
+    "meanings",
+    "reading",
+    "tests",
+    "objectives",
+    "text"
+   ]
+  },
+  {
+   "key": "nP2",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "P2",
+   "title": "Paper 2 Writing",
+   "sort_order": 2,
+   "keywords": [
+    "dictionaries",
+    "written",
+    "printed",
+    "hours",
+    "two",
+    "text"
+   ]
+  },
+  {
+   "key": "nP2.A",
+   "parent_key": "nP2",
+   "level": "topic",
+   "code": "P2.A",
+   "title": "Section A Directed Writing",
+   "sort_order": 1,
+   "keywords": [
+    "two texts",
+    "totalling approximately",
+    "texts totalling",
+    "speech email",
+    "report letter",
+    "persuasive speech",
+    "email report",
+    "discursive argumentative",
+    "develop facts",
+    "argumentative persuasive",
+    "develop",
+    "thought felt",
+    "spelling punctuation",
+    "specific purposes",
+    "articulate experience",
+    "structure",
+    "opinions",
+    "information",
+    "totalling",
+    "speech"
+   ]
+  },
+  {
+   "key": "nP2.B",
+   "parent_key": "nP2",
+   "level": "topic",
+   "code": "P2.B",
+   "title": "Section B Composition",
+   "sort_order": 2,
+   "keywords": [
+    "two narrative",
+    "two descriptive",
+    "grammar descriptive",
+    "four two",
+    "descriptive",
+    "thought felt",
+    "spelling punctuation",
+    "articulate experience",
+    "structure",
+    "four",
+    "sentence structures",
+    "deliberate effect",
+    "thought",
+    "spelling",
+    "punctuation",
+    "imagined",
+    "grammar",
+    "felt",
+    "express",
+    "develop"
+   ]
+  },
+  {
+   "key": "nP2.B.1",
+   "parent_key": "nP2.B",
+   "level": "subtopic",
+   "code": "P2.B.1",
+   "title": "Descriptive writing",
+   "sort_order": 1,
+   "keywords": [
+    "picture",
+    "readers",
+    "narrative"
+   ]
+  },
+  {
+   "key": "nP2.B.2",
+   "parent_key": "nP2.B",
+   "level": "subtopic",
+   "code": "P2.B.2",
+   "title": "Narrative writing",
+   "sort_order": 2,
+   "keywords": [
+    "cambridge",
+    "cambridge igcse",
+    "access arrangements",
+    "english language",
+    "command words",
+    "exams officer",
+    "english",
+    "exams",
+    "igcse english",
+    "cambridge international",
+    "entries",
+    "changes",
+    "arrangements",
+    "subject code",
+    "administrative zones",
+    "access",
+    "subject",
+    "igcse",
+    "grade",
+    "language"
+   ]
+  }
+ ],
+ "papers": {
+  "1": [
+   "nP1"
+  ],
+  "2": [
+   "nP2"
+  ]
+ }
+}
