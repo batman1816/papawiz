@@ -22,3 +22,8 @@
   GitHub). Never buy domains, plans, credits or top-ups; never call paid APIs (e.g. paid AI
   provider / AI Gateway usage) that would bill the owner. If a step needs money, skip it, build
   the free path, and note it in `docs/roadmap.md`.
+
+## Save usage (owner, 2026-12-20)
+- Bulk work (crawl, download, upload, extract) = background scripts with logs; never read PDFs into context, only sample outputs.
+- Routine subtasks go to Agent with the lightest model (haiku, else sonnet); keep Opus for architecture, generator, auth, billing, hard bugs.
+- Keep sessions focused (backend / corpus pipeline / app UI) and start from `HANDOFF.md`.
