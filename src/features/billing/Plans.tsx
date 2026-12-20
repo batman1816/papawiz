@@ -108,7 +108,7 @@ export function PlanCards({
             </li>
           ))}
         </ul>
-        <div className="relative z-10 mt-auto pt-8">
+        <div className="relative z-10 mt-auto pb-6 pt-8 sm:pb-0 sm:pr-16">
           <Link href={premiumHref} className={darkButton}>
             {currentPlan === "premium" ? "add more time ↗" : "get premium ↗"}
           </Link>
@@ -120,7 +120,7 @@ export function PlanCards({
           aria-hidden="true"
           width={110}
           height={110}
-          className="sticker pointer-events-none absolute -right-5 -top-5 w-[88px] rotate-12 sm:w-[110px]"
+          className="sticker pointer-events-none absolute -bottom-5 -right-5 w-[88px] rotate-12 sm:w-[110px]"
         />
       </article>
     </div>

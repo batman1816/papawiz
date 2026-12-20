@@ -56,7 +56,7 @@ export function MegaHeader({
             height={96}
             className={cn(
               "sticker pointer-events-none absolute rotate-12",
-              size === "lg" ? "-right-6 -top-6 w-16 sm:-right-20 sm:-top-4 sm:w-24" : "-right-5 -top-5 w-14 sm:-right-16 sm:-top-3 sm:w-20",
+              size === "lg" ? "-right-3 -top-14 w-14 sm:-right-20 sm:-top-4 sm:w-24" : "-right-3 -top-12 w-12 sm:-right-16 sm:-top-3 sm:w-20",
             )}
           />
         ) : null}

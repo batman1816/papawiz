@@ -84,7 +84,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
           </Panel>
         </div>
 
-        <aside className="min-w-0 space-y-5">
+        <aside className="order-first min-w-0 space-y-5 lg:order-none">
           <section
             aria-labelledby="plan-title"
             className={cn("relative overflow-hidden rounded-3xl p-6 sm:p-7", isPremium ? "bg-c4 text-black" : "border border-white/10 bg-[#0d0d0d]")}
