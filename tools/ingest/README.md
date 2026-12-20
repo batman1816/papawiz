@@ -46,5 +46,4 @@ cut-offs moved by tier/A2), so each paper with 3+ questions has easy, medium and
 
     $PY -I tools/ingest/rediff.py [--syllabus 0580]          # dry run: before/after counts per syllabus
     $PY -I tools/ingest/rediff.py --apply                    # writes (PATCH in chunks of 80)
-
 Tests: `$PY -I -m unittest discover -s tools/ingest/tests`.
