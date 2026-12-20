@@ -19,17 +19,19 @@ Supabase project `bkzlyvhtwaxnmmfhowzk`; no personal data in external requests).
 - Vercel project `papawiz` (team `team_J6L1K9jJVM0c3cDs5TD5UKvT`, region bom1); test build OK.
 - Real past papers importing (0580 P42 2023, 4PH1 1P 2023 verified).
 
-## In progress (branches, worktrees under /home/user)
-| Branch | Worktree | What |
-|---|---|---|
-| claude/app-generator | papawiz-gen | /generate, /papers, PDF route |
-| claude/app-account-admin | papawiz-acct | /pricing, /upgrade, /account, /admin/*, /contact |
-| claude/ingest | papawiz-ingest | import script (`tools/ingest/README.md`); batch status: `/tmp/claude-0/s/711542353282/scratchpad/ingest/status.txt` |
-| claude/topics | papawiz-topics | topic trees + `tools/topics/classify.py` |
+## Live (2026-12-20)
+- https://papawiz.vercel.app = main @ fea65cd (all 4 branches merged: generator + PDF, pricing/account/admin/contact, importer, topics).
+  Production deploy: Vercel MCP `create_deployment` (target production, gitSource main sha), then
+  `assign_alias` papawiz.vercel.app → the new deployment (it does not move by itself yet).
+- Checked live: public pages 200, private pages redirect to /login, bot login → /generate, /papers, PDF download (200).
+- Import runs on its own (no model): status `/tmp/claude-0/s/711542353282/scratchpad/ingest/status.txt`,
+  resume command in `tools/ingest/README.md`. After it finishes: `python3 -I tools/topics/classify.py --all`.
+- Known gaps: 2025 + some late-2024 Cambridge PDFs skipped (scrambled fonts); essay/IAL mark-scheme
+  matching weak (more needs_review); no easy-rated 0580 questions; iframe PDF preview untested.
 
 ## Next
-1. Review + merge the 4 branches into main; run `python3 tools/topics/classify.py --all` after import.
-2. Production deploy (Vercel MCP `create_deployment`, gitSource main sha, target production), live walkthrough.
+1. Owner decision on board permissions (docs/past-paper-rules.md): both boards forbid web publishing/charging without written permission.
+2. Admin review queue for needs_review questions; difficulty spread.
 3. Owner actions: Supabase Auth site/redirect URLs, custom SMTP, Google provider, leaked-password
    protection; claim admin at /admin/claim; payment numbers + prices in /admin/settings.
 4. Before charging: read `docs/past-paper-rules.md` (board rules on reusing past papers).
