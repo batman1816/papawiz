@@ -149,6 +149,9 @@ def main(argv=None) -> int:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--redo", action="store_true", help="re-ingest jobs already done")
     ap.add_argument("--retry-failed", action="store_true", help="retry jobs whose last state is failed")
+    ap.add_argument("--retry-skipped", nargs="?", const="layout not recognised", default=None, metavar="TEXT",
+                    help="also retry jobs recorded as skipped whose reason contains TEXT (default: 'layout not "
+                         "recognised', i.e. scrambled-font papers; use after the OCR fallback was added)")
     ap.add_argument("--dry-run", action="store_true", help="no upload/RPC; write payload + crops to --out")
     ap.add_argument("--out", default=None)
     ap.add_argument("--workers", type=int, default=3)
@@ -181,7 +184,9 @@ def main(argv=None) -> int:
     todo = []
     for j in jobs:
         st = state.get(j["key"], {}).get("status")
-        if st in ("ingested", "skipped") and not a.redo:
+        retry_sk = (st == "skipped" and a.retry_skipped
+                    and a.retry_skipped in (state.get(j["key"], {}).get("reason") or ""))
+        if st in ("ingested", "skipped") and not a.redo and not retry_sk:
             continue
         if st == "failed" and not (a.retry_failed or a.redo or a.only):
             continue

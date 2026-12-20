@@ -27,3 +27,24 @@ because the downloaded PDFs are untrusted:
 - **Credentials:** read from `$S/../sb/env.sh` and `$S/../sb/secrets.env`, and never printed.
 - **Files:** `manifest.py` (jobs), `fetch.py`, `pdfmodel.py`, `segment.py` (questions, parts, marks),
   `crop.py`, `markscheme.py`, `build.py` (payload and heuristics), `sbclient.py`, `ingest.py`.
+
+## Scrambled-font papers (OCR fallback)
+`pdfmodel.load` detects pages whose text layer is garbage (halfwidth-katakana/`(cid:)` output, or a text-heavy
+page with no ordinary English words) and replaces their words with tesseract OCR (`ocr.py`: 300 dpi, three
+page-segmentation passes merged, edge-bar/barcode junk dropped). Crops still come from the PDF itself.
+Needs `apt-get install -y tesseract-ocr` (free, local; already installed here). Costs about 40 s per paper.
+Such papers mostly land as `needs_review` because OCR misses a few `[n]` marks, so the paper mark-sum check fails.
+Re-run for papers skipped as "layout not recognised" (`--retry-skipped` takes optional reason text):
+
+    $PY -I tools/ingest/ingest.py run --recent-first --retry-skipped \
+        --log-file $S/ocr.log --status-file $S/status_ocr.txt > $S/ocr.stdout 2>&1 < /dev/null &
+
+## Difficulty (v2) and recompute
+`difficulty.py` ranks questions inside each paper (0.6 position + 0.4 marks rank, percentiles ~30/40/30,
+cut-offs moved by tier/A2), so each paper with 3+ questions has easy, medium and hard.
+`rediff.py` applies it to questions already in the bank (REST + staff login; skips non-heuristic sources):
+
+    $PY -I tools/ingest/rediff.py [--syllabus 0580]          # dry run: before/after counts per syllabus
+    $PY -I tools/ingest/rediff.py --apply                    # writes (PATCH in chunks of 80)
+
+Tests: `$PY -I -m unittest discover -s tools/ingest/tests`.

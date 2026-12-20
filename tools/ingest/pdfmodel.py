@@ -8,6 +8,12 @@ from dataclasses import dataclass, field
 
 import pdfplumber
 
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ocr  # noqa: E402
+
 BOLD_RE = re.compile(r"bold|black|heavy|semibold|demi|-b$|,b$|-bd|\.b$", re.I)
 
 
@@ -100,8 +106,14 @@ def group_lines(words: list, ytol: float = 2.5) -> list:
     return lines
 
 
+def _ocr_words(rows: list) -> list:
+    """OCR rows -> Words with uniform font data (size/bold are unknown, so keep them constant)."""
+    return [Word(t, x0, x1, top, bottom, "ocr", 11.0, False, False) for t, x0, top, x1, bottom in rows]
+
+
 def load(path: str, max_pages: int = 80) -> list:
     pages = []
+    garbled = {}
     with pdfplumber.open(path) as pdf:
         for i, p in enumerate(pdf.pages[:max_pages]):
             try:
@@ -118,6 +130,10 @@ def load(path: str, max_pages: int = 80) -> list:
                           float(w.get("size") or 0), bool(BOLD_RE.search(w.get("fontname", "") or "")),
                           _is_gray(w.get("non_stroking_color")))
                 (words if w.get("upright", True) else side).append(ww)
+            if words and ocr.is_garbled([w.text for w in words + side]) and not getattr(p, "rotation", 0):
+                words, side = [], []
+                mb0, cb0 = p.mediabox, getattr(p, "cropbox", None) or p.mediabox
+                garbled[i] = (float(cb0[0]) - float(mb0[0]), float(mb0[3]) - float(cb0[3]))
             gfx = []
             for kind, objs in (("rect", p.rects), ("line", p.lines), ("curve", p.curves), ("image", p.images)):
                 for o in objs:
@@ -133,6 +149,14 @@ def load(path: str, max_pages: int = 80) -> list:
             pages.append(Page(i, float(p.width), float(p.height), words, group_lines(words), side, gfx,
                               (dx, dy), (float(cb[2]) - float(cb[0]), float(cb[3]) - float(cb[1])),
                               int(getattr(p, "rotation", 0) or 0)))
+    if garbled:
+        if not ocr.available():
+            raise RuntimeError("text layer is scrambled and tesseract is not installed (apt install tesseract-ocr)")
+        for i, rows in ocr.ocr_pages(path, garbled).items():
+            pg = pages[i]
+            pg.words = _ocr_words(rows)
+            pg.lines = group_lines(pg.words)
+            pg.tags.add("ocr")
     return pages
 
 

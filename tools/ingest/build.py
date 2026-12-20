@@ -13,6 +13,7 @@ import re
 import time
 
 import crop
+import difficulty
 import markscheme
 import pdfmodel
 import segment
@@ -94,28 +95,8 @@ def a2_paper(job: dict) -> bool:
 
 
 def difficulties(questions: list, job: dict, tier: str | None) -> list:
-    """questions: [(number, marks)] in order -> [(slug, score)]. Heuristic: later and
-    higher-mark questions are harder; ranks split ~30/40/30, shifted by tier / A2."""
-    n = len(questions)
-    if n == 0:
-        return []
-    mk = sorted(m for _, m in questions)
-    out = []
-    shift = 0.0
-    if tier in ("core", "foundation"):
-        shift = -0.15
-    elif tier in ("extended", "higher"):
-        shift = 0.08
-    if a2_paper(job):
-        shift += 0.12
-    for i, (num, m) in enumerate(questions):
-        pos = i / max(1, n - 1)
-        mrank = (mk.index(m) + mk.count(m) / 2) / n
-        base = 0.65 * pos + 0.35 * mrank
-        score = min(1.0, max(0.0, 0.1 + 0.8 * base + shift))
-        slug = "easy" if score < 0.37 else ("medium" if score < 0.67 else "hard")
-        out.append((slug, round(score, 3)))
-    return out
+    """questions: [(number, marks)] in order -> [(slug, score)]; within-paper ranking (difficulty.py)."""
+    return difficulty.rank([m for _, m in questions], difficulty.shift_for(tier, a2_paper(job)))
 
 
 def title_for(job: dict, cover: dict, pages: list) -> str:
@@ -387,7 +368,7 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
             "type": qtype, "difficulty": diff, "difficulty_score": dscore, "status": status,
             "page_start": pages_used[0] if pages_used else None, "page_end": pages_used[-1] if pages_used else None,
             "content_hash": norm_hash(f"{job['syllabus']}|{q.text}"), "extraction_confidence": conf,
-            "provenance": {"qp_pages": pages_used, "method": METHOD, "difficulty": "heuristic v1 (position, marks, tier)",
+            "provenance": {"qp_pages": pages_used, "method": METHOD, "difficulty": difficulty.VERSION,
                            "type": "heuristic v1 (keywords)", "parts": problem or "ok",
                            **({"insert_pages": True} if uses_insert else {}),
                            **({"crop_widened_left": True} if widened else {}), **({"choice_paper": True} if choice else {})},
