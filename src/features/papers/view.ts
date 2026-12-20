@@ -13,6 +13,9 @@ export type PaperViewItem = {
   questionId: string;
   number: number;
   marks: number;
+  /** What the exam board gave this question; `marks` differs when the teacher re-marked it. */
+  naturalMarks: number;
+  marksOverride: number | null;
   difficulty: string | null;
   type: string | null;
   topic: string | null;
@@ -24,6 +27,7 @@ export type PaperViewItem = {
 export type PaperView = {
   id: string;
   title: string;
+  kind: "exam" | "worksheet";
   durationMinutes: number | null;
   targetMarks: number | null;
   totalMarks: number;
@@ -79,6 +83,7 @@ export async function loadPaperView(supabase: SupabaseClient, id: string, userId
   return {
     id: render.paper.id,
     title: render.paper.title,
+    kind: (render.paper as { kind?: string }).kind === "worksheet" ? "worksheet" : "exam",
     durationMinutes: render.paper.duration_minutes,
     targetMarks: render.paper.target_marks,
     totalMarks: render.paper.total_marks,
@@ -101,6 +106,8 @@ export async function loadPaperView(supabase: SupabaseClient, id: string, userId
         questionId: it.question_id,
         number: i + 1,
         marks: it.marks,
+        naturalMarks: (it as { natural_marks?: number | null }).natural_marks ?? it.marks,
+        marksOverride: (it as { marks_override?: number | null }).marks_override ?? null,
         difficulty: it.difficulty,
         type: it.type,
         topic: topicTitle(poolById.get(it.question_id), nodes),
