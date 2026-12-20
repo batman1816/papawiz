@@ -1,31 +1,24 @@
-import { ChapterNav } from "@/features/landing/ChapterNav";
-import { Hero } from "@/features/landing/Hero";
-import { TabChaos } from "@/features/landing/TabChaos";
-import { BuildDemo } from "@/features/landing/BuildDemo";
-import { FreeChapter } from "@/features/landing/FreeChapter";
-import { WizardChapter } from "@/features/landing/WizardChapter";
-import { BoardsChapter } from "@/features/landing/BoardsChapter";
-import { YourTurn, Footer } from "@/features/landing/YourTurn";
-import { StickerPlay } from "@/features/landing/StickerPlay";
+import { Faq } from "@/features/home/Faq";
+import { FinalCta } from "@/features/home/FinalCta";
+import { Hero } from "@/features/home/Hero";
+import { HowItWorks } from "@/features/home/HowItWorks";
+import { PlansTeaser } from "@/features/home/PlansTeaser";
+import { Reveal } from "@/features/home/Reveal";
+import { SubjectIndex } from "@/features/home/SubjectIndex";
+import { getCatalog, getPublicSettings, getPublicStats } from "@/lib/public-data";
 
-export default function Home() {
+export default async function HomePage() {
+  const [catalog, stats, settings] = await Promise.all([getCatalog(), getPublicStats(), getPublicSettings()]);
   return (
     <>
-      <a href="#build" className="label sr-only z-[60] rounded bg-white px-3 py-2 text-black focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
-        skip to the demo
-      </a>
-      <ChapterNav />
-      <main>
-        <Hero />
-        <TabChaos />
-        <BuildDemo />
-        <FreeChapter />
-        <WizardChapter />
-        <BoardsChapter />
-        <YourTurn />
-      </main>
-      <Footer />
-      <StickerPlay />
+      <Hero stats={stats} />
+      <Reveal>
+        <HowItWorks />
+        <SubjectIndex catalog={catalog} />
+        <PlansTeaser prices={settings.prices} />
+        <Faq />
+        <FinalCta />
+      </Reveal>
     </>
   );
 }
