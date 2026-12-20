@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth";
+import { first, type SearchParams } from "@/lib/search-params";
+import { createClient } from "@/lib/supabase/server";
+import { Head } from "@/features/generator/Head";
+import { Editor } from "@/features/papers/Editor";
+import { loadPaperView } from "@/features/papers/view";
+
+export const metadata: Metadata = { title: "Paper" };
+
+export default async function PaperPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+  const { id } = await params;
+  const sp = await searchParams;
+  if (!z.guid().safeParse(id).success) notFound();
+  const user = await requireUser(`/papers/${id}`);
+  const supabase = await createClient();
+  const view = await loadPaperView(supabase, id, user.id);
+  if (!view) notFound();
+
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
+      <Head
+        label={view.syllabus ? `${view.syllabus.board} · ${view.syllabus.code} ${view.syllabus.subject.toLowerCase()}` : "paper"}
+        color="var(--color-c6)"
+        title={view.title}
+        sticker={first(sp.new) ? "party" : "printer"}
+      />
+      <Editor initial={view} isNew={Boolean(first(sp.new))} />
+    </div>
+  );
+}
