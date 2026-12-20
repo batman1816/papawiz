@@ -1,20 +1,27 @@
 /**
- * Builds the paper PDF with pdf-lib: a cover page, the question crops flowed down A4 pages,
- * and (teacher copy) answers, mark schemes and sources. Layout maths live in ./layout.ts.
+ * Builds the paper PDFs with pdf-lib. Three copies:
+ *  - student: cover (exams) or compact header (worksheets), then the question crops.
+ *  - teacher: the same, with each question followed by its answer / mark scheme block, then an
+ *    answer grid and the sources.
+ *  - markscheme: a standalone mark scheme for handing out.
+ * Layout maths live in ./layout.ts, the answer text in ./answer.ts.
  */
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFEmbeddedPage, type PDFFont, type PDFPage } from "pdf-lib";
 import { instructionLines, sourceLong, typeLabel } from "@/features/papers/format";
-import { A4, CONTENT, MARGIN, centredRotatedText, formatDuration, gridCells, gridRows, layoutQuestions, type QuestionBox } from "./layout";
-import { contentToText, toWinAnsi, truncateToWidth, wrapText } from "./text";
-import { cropAsset, type RenderData, type RenderItem } from "./types";
+import { A4, CONTENT, MARGIN, SPACING, centredRotatedText, formatDuration, gridCells, gridRows, layoutQuestions, type QuestionBox } from "./layout";
+import { buildAnswerLines, type AnswerFont, type AnswerLine } from "./answer";
+import { toWinAnsi, truncateToWidth, wrapText } from "./text";
+import { cropAsset, isRemarked, marksLabel, paperKind, totalMarks, type PdfCopy, type RenderData, type RenderItem } from "./types";
 
 export type RenderOptions = {
   /** Free plan: diagonal watermark and "made free with" footer. */
   watermark: boolean;
   /** Premium branding: printed on the cover and in the header. */
   institution: string | null;
-  /** Append answers, mark schemes and sources. */
-  teacher: boolean;
+  /** Which document to build. Default: student (or teacher when the legacy `teacher` flag is set). */
+  copy?: PdfCopy;
+  /** @deprecated use `copy: "teacher"`. */
+  teacher?: boolean;
   /** Crop PDF bytes per item (same order as `data.items`); null when it couldn't be fetched. */
   crops: Array<Uint8Array | null>;
   siteHost?: string;
@@ -24,9 +31,12 @@ const INK = rgb(0, 0, 0);
 const GREY = rgb(0.38, 0.38, 0.4);
 const LIGHT = rgb(0.75, 0.75, 0.77);
 const PLACEHOLDER = { width: 420, height: 64 };
+const TINT = rgb(0.955, 0.96, 0.97);
+const ACCENT = rgb(0.16, 0.18, 0.24);
 
 type Fonts = { regular: PDFFont; bold: PDFFont; italic: PDFFont; number: PDFFont };
-type PageKind = "cover" | "questions" | "answers";
+/** Pages that draw their own header (cover, worksheet / mark scheme first page) skip the running one. */
+type PageInfo = { bare?: boolean };
 
 type Segment = { embedded: PDFEmbeddedPage | null; width: number; height: number; x: number | null };
 
@@ -56,14 +66,145 @@ function width(font: PDFFont, s: string, size: number) {
   return font.widthOfTextAtSize(toWinAnsi(s), size);
 }
 
-function stripOriginalNumber(label: string | null, original: string | null): string {
-  if (!label) return "";
-  const l = label.trim();
-  if (original && l.startsWith(original)) return l.slice(original.length).trim();
-  return l;
+function fontOf(f: Fonts, name: AnswerFont): PDFFont {
+  return name === "bold" ? f.bold : name === "italic" ? f.italic : f.regular;
+}
+
+/** Wrapped answer lines of every item, for the width of the answer block (or full width for the mark scheme). */
+function answerLinesFor(data: RenderData, f: Fonts, mode: "teacher" | "markscheme", textWidth: number): AnswerLine[][] {
+  return data.items.map((item, i) =>
+    buildAnswerLines(item, { number: i + 1, mode, width: textWidth }, (font, size, t) => fontOf(f, font).widthOfTextAtSize(t, size)),
+  );
+}
+
+const rowsOf = (lines: AnswerLine[]) => lines.map((l) => ({ height: l.leading, keepNext: l.keepNext }));
+
+/** Baseline that centres a line of `size` in a row of `height`. */
+const baselineIn = (rowBottom: number, height: number, size: number) => rowBottom + (height - size) / 2 + size * 0.2;
+
+/** Custom instructions only: the default exam instructions don't belong on a worksheet. */
+function worksheetNotes(instructions: unknown): string {
+  const lines = Array.isArray(instructions)
+    ? instructions
+    : instructions && typeof instructions === "object" && Array.isArray((instructions as { lines?: unknown }).lines)
+      ? (instructions as { lines: unknown[] }).lines
+      : [];
+  return lines
+    .filter((l): l is string => typeof l === "string" && l.trim().length > 0)
+    .map((l) => l.trim())
+    .slice(0, 20)
+    .join(" ");
+}
+
+type HeaderPlan = { bottom: number; draw: (page: PDFPage) => void };
+
+/** Compact worksheet header: title, name / date / score line, optional notes. */
+function planWorksheetHeader(data: RenderData, f: Fonts, right: string): HeaderPlan {
+  const ops: Array<(page: PDFPage) => void> = [];
+  const left = CONTENT.left;
+  const w = CONTENT.width;
+  let y = CONTENT.top + 6;
+  const rightW = right ? width(f.bold, right, 8.5) : 0;
+  if (right) ops.push((p) => text(p, right, CONTENT.right - rightW, A4.height - MARGIN.top + 16, 8.5, f.bold, GREY));
+
+  const titleLines = wrapText(toWinAnsi(data.paper.title || "Untitled worksheet"), w - rightW - 16, (t) => f.bold.widthOfTextAtSize(t, 17)).slice(0, 2);
+  for (const line of titleLines) {
+    y -= 18;
+    const at = y;
+    ops.push((p) => text(p, line, left, at, 17, f.bold));
+    y -= 4;
+  }
+  if (data.syllabus) {
+    const s = data.syllabus;
+    const sub = `${s.qualification} \u00b7 ${s.subject} (${s.code})`;
+    const line = truncateToWidth(toWinAnsi(sub), w, (t) => f.regular.widthOfTextAtSize(t, 9.5));
+    y -= 11;
+    const at = y;
+    ops.push((p) => text(p, line, left, at, 9.5, f.regular, GREY));
+    y -= 3;
+  }
+
+  // Name ______  Date ______  Score ___ / total
+  y -= 24;
+  const at = y;
+  const total = String(totalMarks(data));
+  const labelGap = 5;
+  const dateLine = 96;
+  const scoreLine = 34;
+  const gap = 20;
+  const nameW = width(f.bold, "Name", 10.5);
+  const dateW = width(f.bold, "Date", 10.5);
+  const scoreW = width(f.bold, "Score", 10.5);
+  const totalW = width(f.bold, `/ ${total}`, 10.5);
+  const fixed = nameW + labelGap + gap + dateW + labelGap + dateLine + gap + scoreW + labelGap + scoreLine + 6 + totalW;
+  const nameLine = Math.max(90, w - fixed);
+  ops.push((p) => {
+    let x = left;
+    const field = (label: string, lw: number, line: number) => {
+      text(p, label, x, at, 10.5, f.bold);
+      p.drawLine({ start: { x: x + lw + labelGap, y: at - 2 }, end: { x: x + lw + labelGap + line, y: at - 2 }, thickness: 0.75, color: INK });
+      x += lw + labelGap + line + gap;
+    };
+    field("Name", nameW, nameLine);
+    field("Date", dateW, dateLine);
+    text(p, "Score", x, at, 10.5, f.bold);
+    p.drawLine({ start: { x: x + scoreW + labelGap, y: at - 2 }, end: { x: x + scoreW + labelGap + scoreLine, y: at - 2 }, thickness: 0.75, color: INK });
+    text(p, `/ ${total}`, x + scoreW + labelGap + scoreLine + 6, at, 10.5, f.bold);
+  });
+
+  const notes = worksheetNotes(data.paper.instructions);
+  if (notes) {
+    const lines = wrapText(toWinAnsi(`Notes: ${notes}`), w, (t) => f.italic.widthOfTextAtSize(t, 9)).slice(0, 3);
+    y -= 8;
+    for (const line of lines) {
+      y -= 12;
+      const ly = y;
+      ops.push((p) => text(p, line, left, ly, 9, f.italic, GREY));
+    }
+  }
+  y -= 9;
+  const ruleY = y;
+  ops.push((p) => p.drawLine({ start: { x: left, y: ruleY }, end: { x: CONTENT.right, y: ruleY }, thickness: 1, color: INK }));
+  return { bottom: y, draw: (p) => ops.forEach((o) => o(p)) };
+}
+
+/** Header of the standalone mark scheme: label, title, board / subject, totals. */
+function planMarkschemeHeader(data: RenderData, f: Fonts): HeaderPlan {
+  const ops: Array<(page: PDFPage) => void> = [];
+  const left = CONTENT.left;
+  const w = CONTENT.width;
+  let y = CONTENT.top + 6;
+  y -= 10;
+  let at = y;
+  ops.push((p) => text(p, "MARK SCHEME", left, at, 9, f.bold, GREY));
+  y -= 8;
+  for (const line of wrapText(toWinAnsi(data.paper.title || "Untitled paper"), w, (t) => f.bold.widthOfTextAtSize(t, 19)).slice(0, 3)) {
+    y -= 20;
+    at = y;
+    ops.push((p) => text(p, line, left, at, 19, f.bold));
+    y -= 3;
+  }
+  if (data.syllabus) {
+    const s = data.syllabus;
+    const sub = `${s.board_short ?? s.board} \u00b7 ${s.qualification} \u00b7 ${s.subject} (${s.code})`;
+    for (const line of wrapText(toWinAnsi(sub), w, (t) => f.regular.widthOfTextAtSize(t, 10.5)).slice(0, 2)) {
+      y -= 14;
+      at = y;
+      ops.push((p) => text(p, line, left, at, 10.5, f.regular, GREY));
+    }
+  }
+  y -= 14;
+  at = y;
+  const n = data.items.length;
+  ops.push((p) => text(p, `${n} question${n === 1 ? "" : "s"} \u00b7 ${marksLabel(totalMarks(data))} in total`, left, at, 9.5, f.regular, GREY));
+  y -= 10;
+  const ruleY = y;
+  ops.push((p) => p.drawLine({ start: { x: left, y: ruleY }, end: { x: CONTENT.right, y: ruleY }, thickness: 1, color: INK }));
+  return { bottom: y, draw: (p) => ops.forEach((o) => o(p)) };
 }
 
 export async function buildPaperPdf(data: RenderData, opts: RenderOptions): Promise<Uint8Array> {
+  const copy: PdfCopy = opts.copy ?? (opts.teacher ? "teacher" : "student");
   const doc = await PDFDocument.create();
   const fonts: Fonts = {
     regular: await doc.embedFont(StandardFonts.Helvetica),
@@ -73,53 +214,23 @@ export async function buildPaperPdf(data: RenderData, opts: RenderOptions): Prom
     number: await doc.embedFont(/pearson|edexcel/i.test(`${data.syllabus?.board ?? ""} ${data.syllabus?.board_short ?? ""}`) ? StandardFonts.HelveticaBold : StandardFonts.TimesRomanBold),
   };
   const title = data.paper.title || "Untitled paper";
-  const kinds: PageKind[] = [];
+  const brandRight = opts.institution ?? (data.syllabus ? `${data.syllabus.code} ${data.syllabus.subject}` : "");
+  const runningRight = copy === "teacher" ? "Teacher copy" : copy === "markscheme" ? "Mark scheme" : brandRight;
+  const pageInfo: PageInfo[] = [];
+  const addPages = (from: number, info: PageInfo = {}) => {
+    for (let i = from; i < doc.getPageCount(); i++) pageInfo.push(info);
+  };
 
-  // Embed every crop first: the layout needs their sizes.
-  const segments = await Promise.all(data.items.map((item, i) => embedCrop(doc, item, opts.crops[i] ?? null)));
-
-  drawCover(doc, data, opts, fonts);
-  kinds.push("cover");
-
-  // Questions
-  const boxes: QuestionBox[] = data.items.map((item, i) => {
-    const segs = segments[i];
-    const numberX = cropAsset(item)?.meta?.number_x_pt;
-    if (!segs) return { numberX: numberX ?? null, segments: [{ ...PLACEHOLDER }] };
-    return { numberX: numberX ?? null, segments: segs.map((s) => ({ width: s.width, height: s.height, x: s.x })) };
-  });
-  const layout = layoutQuestions(boxes);
-  const questionPages: PDFPage[] = [];
-  for (let p = 0; p < layout.pages; p++) {
-    questionPages.push(doc.addPage([A4.width, A4.height]));
-    kinds.push("questions");
-  }
-  for (const pl of layout.placements) {
-    const page = questionPages[pl.page]!;
-    const seg = segments[pl.question]?.[pl.segment];
-    if (seg?.embedded) {
-      page.drawPage(seg.embedded, { x: pl.x, y: pl.y, width: pl.width, height: pl.height });
-    } else {
-      page.drawRectangle({ x: pl.x, y: pl.y, width: pl.width, height: pl.height, borderColor: LIGHT, borderWidth: 1, borderDashArray: [4, 3] });
-      text(page, "This question couldn't be loaded. Please download the paper again.", pl.x + 12, pl.y + pl.height / 2 - 4, 10, fonts.italic, GREY);
-    }
-    if (pl.number) text(page, String(pl.question + 1), pl.number.x, pl.number.y, 11.5, fonts.number);
-  }
-
-  if (opts.teacher) {
-    const before = doc.getPageCount();
-    drawTeacherSection(doc, data, fonts);
-    for (let i = before; i < doc.getPageCount(); i++) kinds.push("answers");
-  }
+  if (copy === "markscheme") drawMarkscheme(doc, data, fonts, pageInfo);
+  else await drawPaper(doc, data, opts, fonts, copy, runningRight, pageInfo, addPages);
 
   // Header, footer and watermark on every page (the watermark goes on top: crops are opaque).
   const pages = doc.getPages();
   const total = pages.length;
-  const brandRight = opts.institution ?? (data.syllabus ? `${data.syllabus.code} ${data.syllabus.subject}` : "");
   pages.forEach((page, i) => {
-    const kind = kinds[i] ?? "questions";
-    if (kind !== "cover") {
-      const right = kind === "answers" ? "Teacher copy" : brandRight;
+    const info = pageInfo[i] ?? {};
+    if (!info.bare) {
+      const right = runningRight;
       const rightW = right ? width(fonts.bold, right, 8) : 0;
       const t = truncateToWidth(toWinAnsi(title), CONTENT.width - rightW - 24, (s) => fonts.regular.widthOfTextAtSize(s, 8));
       text(page, t, CONTENT.left, A4.height - MARGIN.top + 22, 8, fonts.regular, GREY);
@@ -139,7 +250,7 @@ export async function buildPaperPdf(data: RenderData, opts: RenderOptions): Prom
     }
   });
 
-  doc.setTitle(toWinAnsi(title));
+  doc.setTitle(toWinAnsi(copy === "markscheme" ? `${title} - mark scheme` : title));
   doc.setAuthor(opts.institution ? toWinAnsi(opts.institution) : "papawiz");
   doc.setCreator("papawiz");
   doc.setProducer("papawiz");
@@ -148,9 +259,137 @@ export async function buildPaperPdf(data: RenderData, opts: RenderOptions): Prom
 }
 
 // ---------------------------------------------------------------------------------------------
+// Student and teacher copies
+
+async function drawPaper(
+  doc: PDFDocument,
+  data: RenderData,
+  opts: RenderOptions,
+  fonts: Fonts,
+  copy: PdfCopy,
+  runningRight: string,
+  pageInfo: PageInfo[],
+  addPages: (from: number, info?: PageInfo) => void,
+) {
+  const teacher = copy === "teacher";
+  const worksheet = paperKind(data) === "worksheet";
+
+  // Embed every crop first: the layout needs their sizes.
+  const segments = await Promise.all(data.items.map((item, i) => embedCrop(doc, item, opts.crops[i] ?? null)));
+
+  let header: HeaderPlan | null = null;
+  if (worksheet) {
+    header = planWorksheetHeader(data, fonts, runningRight);
+  } else {
+    drawCover(doc, data, opts, fonts, teacher);
+    pageInfo.push({ bare: true });
+  }
+
+  const blockPad = 10;
+  const lines = teacher ? answerLinesFor(data, fonts, "teacher", CONTENT.width - blockPad * 2) : [];
+  const boxes: QuestionBox[] = data.items.map((item, i) => {
+    const segs = segments[i];
+    const numberX = cropAsset(item)?.meta?.number_x_pt ?? null;
+    const base = { numberX, badge: isRemarked(item), rows: teacher ? rowsOf(lines[i]!) : undefined };
+    if (!segs) return { ...base, segments: [{ ...PLACEHOLDER }] };
+    return { ...base, segments: segs.map((s) => ({ width: s.width, height: s.height, x: s.x })) };
+  });
+  const layout = layoutQuestions(boxes, { firstPageTop: header?.bottom, keepTogether: worksheet });
+
+  const first = doc.getPageCount();
+  const questionPages: PDFPage[] = [];
+  for (let p = 0; p < layout.pages; p++) questionPages.push(doc.addPage([A4.width, A4.height]));
+  addPages(first);
+  if (worksheet && questionPages[0]) {
+    pageInfo[first] = { bare: true };
+    header!.draw(questionPages[0]);
+  }
+
+  for (const pl of layout.placements) {
+    const page = questionPages[pl.page]!;
+    const seg = segments[pl.question]?.[pl.segment];
+    if (seg?.embedded) {
+      page.drawPage(seg.embedded, { x: pl.x, y: pl.y, width: pl.width, height: pl.height });
+    } else {
+      page.drawRectangle({ x: pl.x, y: pl.y, width: pl.width, height: pl.height, borderColor: LIGHT, borderWidth: 1, borderDashArray: [4, 3] });
+      text(page, "This question couldn't be loaded. Please download the paper again.", pl.x + 12, pl.y + pl.height / 2 - 4, 10, fonts.italic, GREY);
+    }
+    if (pl.number) text(page, String(pl.question + 1), pl.number.x, pl.number.y, 11.5, fonts.number);
+    if (pl.badge) {
+      // The board's marks are printed inside the crop; this shows the teacher's re-mark.
+      const label = `[${marksLabel(data.items[pl.question]!.marks)}]`;
+      const bw = width(fonts.bold, label, 8.5) + 10;
+      const bx = CONTENT.right - bw;
+      const by = pl.badge.y + 1.5;
+      page.drawRectangle({ x: bx, y: by, width: bw, height: pl.badge.height - 3, color: rgb(1, 1, 1), borderColor: INK, borderWidth: 0.8 });
+      text(page, label, bx + 5, by + 3.2, 8.5, fonts.bold);
+    }
+  }
+
+  if (teacher) drawAnswerBlocks(questionPages, layout.rowPlacements, lines, fonts, true);
+
+  if (teacher) {
+    const before = doc.getPageCount();
+    drawTeacherBackMatter(doc, data, fonts);
+    addPages(before);
+  }
+}
+
+/** Draw the rows the layout placed. `tinted`: the teacher's shaded block; otherwise plain text (mark scheme). */
+function drawAnswerBlocks(pages: PDFPage[], rows: ReturnType<typeof layoutQuestions>["rowPlacements"], lines: AnswerLine[][], f: Fonts, tinted: boolean) {
+  const pad = tinted ? 10 : 0;
+  if (tinted) {
+    const extents = new Map<string, { page: number; min: number; max: number }>();
+    for (const r of rows) {
+      const key = `${r.question}:${r.page}`;
+      const e = extents.get(key) ?? { page: r.page, min: Infinity, max: -Infinity };
+      e.min = Math.min(e.min, r.y);
+      e.max = Math.max(e.max, r.y + r.height);
+      extents.set(key, e);
+    }
+    for (const e of extents.values()) {
+      const page = pages[e.page]!;
+      page.drawRectangle({ x: CONTENT.left, y: e.min - 4, width: CONTENT.width, height: e.max - e.min + 8, color: TINT, borderColor: LIGHT, borderWidth: 0.5 });
+      page.drawRectangle({ x: CONTENT.left, y: e.min - 4, width: 3, height: e.max - e.min + 8, color: ACCENT });
+    }
+  }
+  for (const r of rows) {
+    const page = pages[r.page]!;
+    if (r.row < 0) {
+      text(page, `Answer / mark scheme, question ${r.question + 1} (continued)`, CONTENT.left + pad, baselineIn(r.y, r.height, 8.5), 8.5, f.italic, GREY);
+      continue;
+    }
+    const line = lines[r.question]![r.row]!;
+    if (!tinted && line.heading && r.y + r.height < CONTENT.top - 4) {
+      page.drawLine({ start: { x: CONTENT.left, y: r.y + r.height + 3 }, end: { x: CONTENT.right, y: r.y + r.height + 3 }, thickness: 0.5, color: LIGHT });
+    }
+    text(page, line.text, CONTENT.left + pad + line.indent, baselineIn(r.y, r.height, line.size), line.size, fontOf(f, line.font), line.grey ? GREY : INK);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Standalone mark scheme
+
+function drawMarkscheme(doc: PDFDocument, data: RenderData, f: Fonts, pageInfo: PageInfo[]) {
+  const header = planMarkschemeHeader(data, f);
+  const lines = answerLinesFor(data, f, "markscheme", CONTENT.width);
+  const layout = layoutQuestions(
+    data.items.map((_, i) => ({ segments: [], rows: rowsOf(lines[i]!) })),
+    { firstPageTop: header.bottom },
+  );
+  const pages: PDFPage[] = [];
+  for (let p = 0; p < layout.pages; p++) {
+    pages.push(doc.addPage([A4.width, A4.height]));
+    pageInfo.push(p === 0 ? { bare: true } : {});
+  }
+  header.draw(pages[0]!);
+  drawAnswerBlocks(pages, layout.rowPlacements, lines, f, false);
+}
+
+// ---------------------------------------------------------------------------------------------
 // Cover
 
-function drawCover(doc: PDFDocument, data: RenderData, opts: RenderOptions, f: Fonts) {
+function drawCover(doc: PDFDocument, data: RenderData, opts: RenderOptions, f: Fonts, teacher: boolean) {
   const page = doc.addPage([A4.width, A4.height]);
   const left = CONTENT.left;
   const right = CONTENT.right;
@@ -170,6 +409,7 @@ function drawCover(doc: PDFDocument, data: RenderData, opts: RenderOptions, f: F
   }
   y -= 14;
   page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 2, color: INK });
+  if (teacher) text(page, "TEACHER COPY", right - width(f.bold, "TEACHER COPY", 9), y - 14, 9, f.bold, GREY);
 
   // Title
   y -= 44;
@@ -193,7 +433,7 @@ function drawCover(doc: PDFDocument, data: RenderData, opts: RenderOptions, f: F
   y -= 22;
   const facts: Array<[string, string]> = [
     ["Time", formatDuration(data.paper.duration_minutes) || "-"],
-    ["Total marks", String(data.paper.total_marks)],
+    ["Total marks", String(totalMarks(data))],
     ["Questions", String(data.items.length)],
   ];
   const cellW = w / facts.length;
@@ -237,14 +477,14 @@ function drawCover(doc: PDFDocument, data: RenderData, opts: RenderOptions, f: F
   }
   y -= 12;
   heading("Information");
-  bullet(`The total mark for this paper is ${data.paper.total_marks}.`);
+  bullet(`The total mark for this paper is ${totalMarks(data)}.`);
   bullet(`This paper has ${data.items.length} question${data.items.length === 1 ? "" : "s"}.`);
 }
 
 // ---------------------------------------------------------------------------------------------
-// Teacher copy: answers, mark schemes and sources
+// Teacher copy back matter: answer grid and sources
 
-function drawTeacherSection(doc: PDFDocument, data: RenderData, f: Fonts) {
+function drawTeacherBackMatter(doc: PDFDocument, data: RenderData, f: Fonts) {
   const left = CONTENT.left;
   const w = CONTENT.width;
   let page = doc.addPage([A4.width, A4.height]);
@@ -265,7 +505,7 @@ function drawTeacherSection(doc: PDFDocument, data: RenderData, f: Fonts) {
     }
   };
 
-  line("Answers, mark scheme & sources", 18, f.bold, INK, 0, 24);
+  line("Answer grid & sources", 18, f.bold, INK, 0, 24);
   line("Teacher copy. Keep this part away from students.", 9.5, f.italic, GREY);
   y -= 10;
 
@@ -300,38 +540,13 @@ function drawTeacherSection(doc: PDFDocument, data: RenderData, f: Fonts) {
     y -= 16;
   }
 
+  ensure(60);
+  line("Sources", 11, f.bold);
+  y -= 2;
   const s = data.syllabus;
   data.items.forEach((item, i) => {
-    const n = i + 1;
-    ensure(60);
-    page.drawLine({ start: { x: left, y: y + 10 }, end: { x: left + w, y: y + 10 }, thickness: 0.5, color: LIGHT });
-    y -= 6;
-    const headline = `Question ${n}`;
-    text(page, headline, left, y, 11.5, f.bold);
-    const facts = [`${item.marks} mark${item.marks === 1 ? "" : "s"}`, item.difficulty ?? "", typeLabel(item.type)].filter(Boolean).join(" \u00b7 ");
-    text(page, facts, left + width(f.bold, headline, 11.5) + 10, y, 9.5, f.regular, GREY);
-    y -= 15;
-    line(`Source: ${sourceLong(s ? (s.board_short ?? s.board) : null, s?.code ?? null, item.source, item.question_number)}`, 9, f.regular, GREY);
-
-    const labels = new Map(item.parts.map((p) => [p.id, stripOriginalNumber(p.label, item.question_number)]));
-    const answers = item.answers.filter((a) => a.value && a.value.trim());
-    for (const a of answers) {
-      const label = a.part_id ? labels.get(a.part_id) : "";
-      line(`Answer${label ? ` ${n}${label}` : ""}: ${a.value!.trim()}`, 9.5, f.bold, INK, 0);
-    }
-
-    const schemes = item.mark_scheme
-      .map((m) => ({ label: m.part_id ? labels.get(m.part_id) ?? "" : "", text: contentToText(m.content), guidance: typeof m.guidance === "string" ? m.guidance.trim() : contentToText(m.guidance) }))
-      .filter((m) => m.text || m.guidance);
-    if (schemes.length > 0) {
-      for (const m of schemes) {
-        if (m.label) line(`${n}${m.label}`, 9.5, f.bold, INK, 0, 13);
-        if (m.text) line(m.text, 9.5, f.regular, INK, m.label ? 10 : 0, 12.5);
-        if (m.guidance) line(`Guidance: ${m.guidance}`, 9, f.italic, GREY, m.label ? 10 : 0, 12);
-      }
-    } else if (!(item.type === "multiple_choice" && answers.length > 0)) {
-      line("Mark scheme not available for this question.", 9.5, f.italic, GREY);
-    }
-    y -= 14;
+    const facts = [item.difficulty ?? "", typeLabel(item.type)].filter(Boolean).join(", ");
+    const src = sourceLong(s ? (s.board_short ?? s.board) : null, s?.code ?? null, item.source, item.question_number);
+    line(`${i + 1}.  ${src}${facts ? ` (${facts})` : ""}`, 9, f.regular, GREY, 0, 12.5);
   });
 }

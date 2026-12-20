@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const Query = z.object({
-  copy: z.enum(["student", "teacher"]).default("student"),
+  copy: z.enum(["student", "teacher", "markscheme"]).default("student"),
   download: z.enum(["0", "1"]).default("0"),
 });
 
@@ -32,7 +32,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   const url = new URL(request.url);
   const query = Query.safeParse({ copy: url.searchParams.get("copy") ?? undefined, download: url.searchParams.get("download") ?? undefined });
   if (!query.success) return plain(400, "bad request");
-  const teacher = query.data.copy === "teacher";
+  const copy = query.data.copy;
   const download = query.data.download === "1";
 
   const supabase = await createClient();
@@ -46,15 +46,16 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   const institution =
     hasEntitlement(account, "pdf.custom_branding") && account?.profile?.institution?.trim() ? account.profile.institution.trim() : null;
 
-  const crops = await fetchCrops(render.items);
+  // The standalone mark scheme has no question crops: skip the downloads.
+  const crops = copy === "markscheme" ? render.items.map(() => null) : await fetchCrops(render.items);
   let bytes: Uint8Array;
   try {
-    bytes = await buildPaperPdf(render, { watermark, institution, teacher, crops, siteHost: "papawiz.vercel.app" });
+    bytes = await buildPaperPdf(render, { watermark, institution, copy, crops, siteHost: "papawiz.vercel.app" });
   } catch {
     return plain(500, "couldn't build the pdf. try again in a moment.");
   }
 
-  if (download && !teacher) {
+  if (download && copy === "student") {
     // Feeds "avoid questions I've used". Never block the download on it.
     await supabase.rpc("record_question_usage", { p_paper: id }).then(
       () => undefined,
@@ -62,7 +63,8 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
     );
   }
 
-  const stem = `${fileStem(render.paper.title)}${teacher ? "-teacher-copy" : ""}`;
+  const suffix = copy === "teacher" ? "-teacher-copy" : copy === "markscheme" ? "-mark-scheme" : "";
+  const stem = `${fileStem(render.paper.title)}${suffix}`;
   const body = new Blob([bytes as BlobPart], { type: "application/pdf" });
   return new Response(body, {
     headers: {
