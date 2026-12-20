@@ -479,3 +479,10 @@ made while writing them:
 
 Remaining Supabase advisor warnings are the intended public and signed-in RPCs above, plus
 "leaked password protection", which the owner turns on in the dashboard.
+- **022** drops the unused trigram index (free-tier budget).
+- **023** free premium from admins: `premium_invites` (email, days or null = lifetime, label);
+  `admin_invite_premium(emails[], days, label, note)` grants confirmed accounts now and invites the
+  rest; invites are claimed by trigger `zz_claim_premium_invites` on `auth.users` only once the
+  email is confirmed. `admin_grant_premium(user, days|null, note, label)`, `admin_revoke_premium`,
+  `admin_revoke_invite`, `admin_list_grants`; `subscriptions.grant_label`; lifetime = active
+  subscription with no end date. UI: `/admin/free-premium` and `/admin/users`.

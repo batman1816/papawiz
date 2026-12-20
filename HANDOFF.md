@@ -20,7 +20,7 @@ Supabase project `bkzlyvhtwaxnmmfhowzk`; no personal data in external requests).
 - Real past papers importing (0580 P42 2023, 4PH1 1P 2023 verified).
 
 ## Live (2026-12-20)
-- https://papawiz.vercel.app = main @ fea65cd (all 4 branches merged: generator + PDF, pricing/account/admin/contact, importer, topics).
+- https://papawiz.vercel.app = main @ 0ea73a2 (+ free premium admin, migration 023) (all 4 branches merged: generator + PDF, pricing/account/admin/contact, importer, topics).
   Production deploy: Vercel MCP `create_deployment` (target production, gitSource main sha), then
   `assign_alias` papawiz.vercel.app → the new deployment (it does not move by itself yet).
 - Checked live: public pages 200, private pages redirect to /login, bot login → /generate, /papers, PDF download (200).
