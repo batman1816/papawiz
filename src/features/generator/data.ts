@@ -1,0 +1,98 @@
+import "server-only";
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
+import type { CatalogBoard, CatalogQualification, CatalogSyllabus } from "@/lib/public-data";
+import type { EnginePoolRow } from "./pool";
+
+export type TreeRow = {
+  id: string;
+  parent_id: string | null;
+  level: string;
+  code: string | null;
+  title: string;
+  sort_order: number;
+  depth: number;
+  questions: number;
+};
+
+export type SourceRow = {
+  year: number;
+  session_id: string;
+  series: string | null;
+  paper_number: string | null;
+  variant: string | null;
+  questions: number;
+};
+
+export type QuestionType = { id: string; slug: string; name: string };
+
+export type SyllabusPick = { board: CatalogBoard; qualification: CatalogQualification; syllabus: CatalogSyllabus };
+
+export function findSyllabus(catalog: readonly CatalogBoard[], syllabusId: string | undefined | null): SyllabusPick | null {
+  if (!syllabusId) return null;
+  for (const board of catalog) {
+    for (const qualification of board.qualifications) {
+      const syllabus = qualification.syllabuses.find((s) => s.id === syllabusId);
+      if (syllabus) return { board, qualification, syllabus };
+    }
+  }
+  return null;
+}
+
+export function findByVersion(catalog: readonly CatalogBoard[], versionId: string): SyllabusPick | null {
+  for (const board of catalog) {
+    for (const qualification of board.qualifications) {
+      const syllabus = qualification.syllabuses.find((s) => s.version_id === versionId);
+      if (syllabus) return { board, qualification, syllabus };
+    }
+  }
+  return null;
+}
+
+export const loadTree = cache(async (versionId: string): Promise<TreeRow[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("syllabus_tree", { p_version: versionId });
+  if (error || !Array.isArray(data)) return [];
+  return data as TreeRow[];
+});
+
+export const loadSources = cache(async (versionId: string): Promise<SourceRow[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("syllabus_sources", { p_version: versionId });
+  if (error || !Array.isArray(data)) return [];
+  return data as SourceRow[];
+});
+
+/** Candidate pool rows (metadata only). Throws if the database can't be reached. */
+export async function loadPoolRows(versionId: string, years?: number[] | null, papers?: string[] | null): Promise<EnginePoolRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("engine_pool", {
+    p_version: versionId,
+    p_years: years && years.length > 0 ? years : null,
+    p_paper_numbers: papers && papers.length > 0 ? papers : null,
+  });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as EnginePoolRow[];
+}
+
+/** The seeded question types (fallback if the table can't be read). */
+const FALLBACK_TYPES: QuestionType[] = [
+  { id: "6a3a0f80-9090-56cd-a850-696db104b5f9", slug: "multiple_choice", name: "Multiple choice" },
+  { id: "4377bb8e-c983-52e8-b9f6-b3bf3c578bde", slug: "short_answer", name: "Short answer" },
+  { id: "294b9250-525d-5c8d-ae0c-b77804eb2cca", slug: "structured", name: "Structured" },
+  { id: "4744bdf2-e2f8-5453-84e6-f410383cfbaa", slug: "essay", name: "Extended response" },
+  { id: "6e75a250-8603-5a49-91ef-f345bf31fdec", slug: "calculation", name: "Calculation" },
+  { id: "bfbe5c29-a9c9-56d8-9c57-105f0bd7cf04", slug: "data_response", name: "Data response" },
+  { id: "dd71f010-be93-5f4e-b8cd-8ce582231e7f", slug: "diagram_based", name: "Diagram based" },
+];
+
+export const loadQuestionTypes = cache(async (): Promise<QuestionType[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("question_types").select("id, slug, name").order("name");
+  if (error || !data || data.length === 0) return FALLBACK_TYPES;
+  return data as QuestionType[];
+});
+
+export function mcqTypeIds(types: readonly QuestionType[]): string[] {
+  return types.filter((t) => t.slug === "multiple_choice").map((t) => t.id);
+}

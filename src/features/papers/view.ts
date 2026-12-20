@@ -1,0 +1,113 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { getCatalog } from "@/lib/public-data";
+import { findByVersion, loadPoolRows, loadQuestionTypes, loadTree, type TreeRow } from "@/features/generator/data";
+import type { EnginePoolRow } from "@/features/generator/pool";
+import { explainAll, type PlainShortfall } from "@/features/generator/shortfall";
+import { cropUrl } from "@/features/pdf/fetch";
+import { cropAsset, type RenderData } from "@/features/pdf/types";
+import type { Shortfall } from "@/services/exam-engine";
+import { DEFAULT_INSTRUCTIONS, instructionLines, sourceLabel } from "./format";
+
+export type PaperViewItem = {
+  questionId: string;
+  number: number;
+  marks: number;
+  difficulty: string | null;
+  type: string | null;
+  topic: string | null;
+  source: string;
+  locked: boolean;
+  cropUrl: string | null;
+};
+
+export type PaperView = {
+  id: string;
+  title: string;
+  durationMinutes: number | null;
+  targetMarks: number | null;
+  totalMarks: number;
+  instructions: string[];
+  customInstructions: boolean;
+  createdAt: string;
+  syllabus: { id: string | null; code: string; subject: string; qualification: string; board: string } | null;
+  notes: PlainShortfall[];
+  items: PaperViewItem[];
+};
+
+type PaperRow = { id: string; syllabus_version_id: string; shortfall: unknown; request: Record<string, unknown> | null };
+
+/** The deepest primary topic of a question (else its deepest topic), as a title. */
+export function topicTitle(row: EnginePoolRow | undefined, titles: Map<string, TreeRow>): string | null {
+  const topics = row?.topics ?? [];
+  if (topics.length === 0) return null;
+  const pool = topics.some((t) => t.primary) ? topics.filter((t) => t.primary) : topics;
+  const best = [...pool].sort((a, b) => (b.path?.split(".").length ?? 0) - (a.path?.split(".").length ?? 0))[0];
+  return best ? (titles.get(best.id)?.title ?? null) : null;
+}
+
+/** Everything the paper page shows. Null when the paper isn't the caller's. */
+export async function loadPaperView(supabase: SupabaseClient, id: string, userId: string): Promise<PaperView | null> {
+  const [{ data: renderData, error }, { data: row }] = await Promise.all([
+    supabase.rpc("paper_render_data", { p_paper: id }),
+    supabase.from("generated_papers").select("id, syllabus_version_id, shortfall, request").eq("id", id).maybeSingle<PaperRow>(),
+  ]);
+  if (error) throw new Error(error.message);
+  const render = renderData as RenderData | null;
+  if (!render || !row || render.paper.user_id !== userId) return null;
+
+  const versionId = row.syllabus_version_id;
+  const sources = (row.request?.sources ?? null) as { years?: number[]; paperNumbers?: string[] } | null;
+  const [tree, poolRows, types, catalog] = await Promise.all([
+    loadTree(versionId),
+    loadPoolRows(versionId, sources?.years ?? null, sources?.paperNumbers ?? null).catch(() => [] as EnginePoolRow[]),
+    loadQuestionTypes(),
+    getCatalog(),
+  ]);
+  const nodes = new Map(tree.map((n) => [n.id, n]));
+  const poolById = new Map(poolRows.map((r) => [r.question_id, r]));
+  const pick = findByVersion(catalog, versionId);
+  const code = render.syllabus?.code ?? null;
+
+  const storedShortfall = Array.isArray(row.shortfall) ? (row.shortfall as Shortfall[]) : [];
+  // Marks shortfalls are shown live (total vs target); keep the notes about the mix.
+  const notes = explainAll(
+    storedShortfall.filter((s) => !["TOTAL_UNDER_TARGET", "EXACT_TOTAL_UNREACHABLE", "TOTAL_MARKS_UNAVAILABLE"].includes(s.code)),
+    { topic: (k) => nodes.get(k)?.title, type: (k) => types.find((t) => t.id === k)?.name },
+  );
+
+  return {
+    id: render.paper.id,
+    title: render.paper.title,
+    durationMinutes: render.paper.duration_minutes,
+    targetMarks: render.paper.target_marks,
+    totalMarks: render.paper.total_marks,
+    instructions: instructionLines(render.paper.instructions),
+    customInstructions: instructionLines(render.paper.instructions).join("\n") !== DEFAULT_INSTRUCTIONS.join("\n"),
+    createdAt: render.paper.created_at,
+    syllabus: render.syllabus
+      ? {
+          id: pick?.syllabus.id ?? null,
+          code: render.syllabus.code,
+          subject: render.syllabus.subject,
+          qualification: render.syllabus.qualification,
+          board: render.syllabus.board_short ?? render.syllabus.board,
+        }
+      : null,
+    notes,
+    items: render.items.map((it, i) => {
+      const asset = cropAsset(it);
+      return {
+        questionId: it.question_id,
+        number: i + 1,
+        marks: it.marks,
+        difficulty: it.difficulty,
+        type: it.type,
+        topic: topicTitle(poolById.get(it.question_id), nodes),
+        source: sourceLabel(code, it.source, it.question_number),
+        locked: it.locked,
+        cropUrl: asset ? cropUrl(asset.path) : null,
+      };
+    }),
+  };
+}

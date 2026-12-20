@@ -1,0 +1,293 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { loadPoolRows, loadQuestionTypes, loadTree, mcqTypeIds } from "@/features/generator/data";
+import { nodePathsFromTree, toCandidateUnits } from "@/features/generator/pool";
+import {
+  GenerateRequestSchema,
+  ENGINE_VERSION,
+  recalcTotals,
+  regenerate,
+  replaceItem,
+  type CandidateUnit,
+  type GenerateRequestInput,
+  type GenerateResult,
+  type PaperItem,
+} from "@/services/exam-engine";
+import { itemFromUnit } from "@/services/exam-engine/paper";
+import { emptyRemovalCounts } from "@/services/exam-engine/pool";
+import { loadPaperView, type PaperView } from "./view";
+
+export type EditResponse = { ok: true; view: PaperView; message?: string } | { ok: false; message: string };
+
+const id = z.guid();
+
+const EditsSchema = z.object({
+  title: z.string().trim().min(1, { error: "give your paper a name." }).max(120, { error: "keep the name under 120 characters." }),
+  durationMinutes: z.number().int().min(5, { error: "at least 5 minutes." }).max(480, { error: "at most 480 minutes." }),
+  /** Empty = the default instructions. */
+  instructions: z.array(z.string().trim().max(300)).max(20),
+  items: z
+    .array(z.object({ questionId: z.guid(), locked: z.boolean() }))
+    .min(1, { error: "a paper needs at least one question." })
+    .max(200),
+});
+export type PaperEdits = z.input<typeof EditsSchema>;
+
+type Row = {
+  id: string;
+  title: string;
+  syllabus_version_id: string;
+  request: Record<string, unknown> | null;
+  seed: number | null;
+  target_marks: number | null;
+  duration_minutes: number | null;
+  generated_paper_items: Array<{ position: number; question_id: string | null; locked: boolean; marks: number }>;
+};
+
+async function loadRow(paperId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("generated_papers")
+    .select("id, title, syllabus_version_id, request, seed, target_marks, duration_minutes, generated_paper_items(position, question_id, locked, marks)")
+    .eq("id", paperId)
+    .maybeSingle<Row>();
+  if (error) throw new Error(error.message);
+  if (data) data.generated_paper_items.sort((a, b) => a.position - b.position);
+  return { supabase, row: data };
+}
+
+function cleanInstructions(lines: string[]): string[] | null {
+  const kept = lines.map((l) => l.trim()).filter(Boolean);
+  return kept.length > 0 ? kept : null;
+}
+
+/** The stored engine request, brought up to date with the paper's own fields. */
+function requestFor(row: Row, edits?: { title: string; durationMinutes: number }): GenerateRequestInput {
+  const stored = GenerateRequestSchema.safeParse(row.request ?? {});
+  const base: GenerateRequestInput = stored.success
+    ? stored.data
+    : { syllabusVersionId: row.syllabus_version_id, title: row.title, durationMinutes: row.duration_minutes ?? 60, targetMarks: row.target_marks ?? 40, difficultyMix: "any" };
+  return {
+    ...base,
+    syllabusVersionId: row.syllabus_version_id,
+    title: edits?.title ?? row.title,
+    durationMinutes: edits?.durationMinutes ?? row.duration_minutes ?? base.durationMinutes,
+    targetMarks: row.target_marks ?? base.targetMarks,
+    allowParts: false,
+    lockedItems: [],
+  };
+}
+
+function storedRequest(row: Row, request: GenerateRequestInput) {
+  const builder = (row.request as { builder?: unknown } | null)?.builder;
+  return builder ? { ...request, builder } : request;
+}
+
+/** Engine paper for the stored items; items missing from the pool are rebuilt from what we stored. */
+function paperFromRow(row: Row, pool: CandidateUnit[], request: GenerateRequestInput, opts: { nodePaths: Record<string, string>; mcqTypeIds: string[] }): GenerateResult {
+  const byId = new Map(pool.map((u) => [u.questionId, u]));
+  const items: PaperItem[] = row.generated_paper_items
+    .filter((i): i is typeof i & { question_id: string } => Boolean(i.question_id))
+    .map((i, idx) => {
+      const unit = byId.get(i.question_id);
+      if (unit) return itemFromUnit(unit, idx + 1, i.locked);
+      return {
+        number: idx + 1,
+        unitId: i.question_id,
+        questionId: i.question_id,
+        partIds: null,
+        marks: i.marks,
+        difficulty: "medium",
+        typeId: null,
+        topicIds: [],
+        locked: i.locked,
+        recentlyUsed: false,
+        suggestedMinutes: 0,
+      };
+    });
+  const { totals, summary } = recalcTotals(pool, request, items, opts);
+  return {
+    engineVersion: ENGINE_VERSION,
+    seed: Number(row.seed ?? 1),
+    ordering: (request.ordering ?? "progressive") as GenerateResult["ordering"],
+    items,
+    totals,
+    summary,
+    shortfall: [],
+    stats: { pool: { input: pool.length, candidates: pool.length, questions: pool.length, removed: emptyRemovalCounts() }, cost: 0, restarts: 0 },
+  };
+}
+
+async function engineContext(row: Row) {
+  const request = requestFor(row);
+  const sources = request.sources;
+  const [rows, tree, types] = await Promise.all([
+    loadPoolRows(row.syllabus_version_id, sources?.years ?? null, sources?.paperNumbers ?? null),
+    loadTree(row.syllabus_version_id),
+    loadQuestionTypes(),
+  ]);
+  const opts = { nodePaths: nodePathsFromTree(tree), mcqTypeIds: mcqTypeIds(types) };
+  const pool = toCandidateUnits(rows);
+  return { request, pool, opts, paper: paperFromRow(row, pool, request, opts) };
+}
+
+async function finish(paperId: string, userId: string, message?: string): Promise<EditResponse> {
+  revalidatePath("/papers");
+  const supabase = await createClient();
+  const view = await loadPaperView(supabase, paperId, userId);
+  if (!view) return { ok: false, message: "paper not found." };
+  return { ok: true, view, message };
+}
+
+/** Save title, time, instructions and the (reordered, trimmed, locked) question list. */
+export async function savePaperEdits(paperId: string, raw: PaperEdits): Promise<EditResponse> {
+  const user = await getUser();
+  if (!user) return { ok: false, message: "you're signed out. sign in again." };
+  if (!id.safeParse(paperId).success) return { ok: false, message: "paper not found." };
+  const parsed = EditsSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "check your changes." };
+  const edits = parsed.data;
+  try {
+    const { supabase, row } = await loadRow(paperId);
+    if (!row) return { ok: false, message: "paper not found." };
+    // Edits may only drop, reorder or (un)lock questions already in the paper.
+    const current = new Set(row.generated_paper_items.map((i) => i.question_id));
+    const ids = edits.items.map((i) => i.questionId);
+    if (new Set(ids).size !== ids.length || ids.some((q) => !current.has(q))) {
+      return { ok: false, message: "this paper changed somewhere else. reload the page." };
+    }
+    const request = requestFor(row, edits);
+    const { error } = await supabase.rpc("save_paper", {
+      p_paper: paperId,
+      p: {
+        title: edits.title,
+        duration_minutes: edits.durationMinutes,
+        instructions: cleanInstructions(edits.instructions),
+        request: storedRequest(row, request),
+        items: edits.items.map((i) => ({ question_id: i.questionId, locked: i.locked })),
+      },
+    });
+    if (error) return { ok: false, message: "couldn't save that. try again." };
+    return await finish(paperId, user.id);
+  } catch {
+    return { ok: false, message: "couldn't reach the database. try again." };
+  }
+}
+
+const ReplaceSchema = z.object({ questionId: z.guid(), avoid: z.array(z.guid()).max(200).default([]) });
+
+/** Swap one question for a similar one (same filters, never over the target, never a duplicate). */
+export async function replaceQuestion(paperId: string, raw: z.input<typeof ReplaceSchema>): Promise<EditResponse> {
+  const user = await getUser();
+  if (!user) return { ok: false, message: "you're signed out. sign in again." };
+  if (!id.safeParse(paperId).success) return { ok: false, message: "paper not found." };
+  const parsed = ReplaceSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: "couldn't read that request." };
+  try {
+    const { supabase, row } = await loadRow(paperId);
+    if (!row) return { ok: false, message: "paper not found." };
+    const ctx = await engineContext(row);
+    const target = ctx.paper.items.find((i) => i.questionId === parsed.data.questionId);
+    if (!target) return { ok: false, message: "that question isn't in this paper anymore. reload the page." };
+    const inPaper = new Set(ctx.paper.items.map((i) => i.questionId));
+    const avoid = new Set(parsed.data.avoid);
+    const pool = ctx.pool.filter((u) => inPaper.has(u.questionId) || !avoid.has(u.questionId));
+    const { paper, replacement } = replaceItem(pool, ctx.request, ctx.paper, target.unitId, ctx.opts);
+    if (!replacement) return { ok: false, message: "no other question fits there (same settings, without going over your total)." };
+    const { error } = await supabase.rpc("save_paper", {
+      p_paper: paperId,
+      p: { items: paper.items.map((i) => ({ question_id: i.questionId, locked: i.locked })) },
+    });
+    if (error) return { ok: false, message: "couldn't save that. try again." };
+    return await finish(paperId, user.id, `swapped question ${target.number}.`);
+  } catch {
+    return { ok: false, message: "couldn't reach the question bank. try again." };
+  }
+}
+
+/** New seed for everything that isn't locked. */
+export async function rerollUnlocked(paperId: string): Promise<EditResponse> {
+  const user = await getUser();
+  if (!user) return { ok: false, message: "you're signed out. sign in again." };
+  if (!id.safeParse(paperId).success) return { ok: false, message: "paper not found." };
+  try {
+    const { supabase, row } = await loadRow(paperId);
+    if (!row) return { ok: false, message: "paper not found." };
+    const ctx = await engineContext(row);
+    const result = regenerate(ctx.pool, ctx.request, ctx.paper, ctx.opts);
+    if (result.items.length === 0) return { ok: false, message: "the bank couldn't make a fresh set with these settings." };
+    const { error } = await supabase.rpc("save_paper", {
+      p_paper: paperId,
+      p: {
+        seed: result.seed,
+        request: storedRequest(row, { ...ctx.request, seed: result.seed }),
+        shortfall: result.shortfall.length > 0 ? result.shortfall : null,
+        items: result.items.map((i) => ({ question_id: i.questionId, locked: i.locked })),
+      },
+    });
+    if (error) return { ok: false, message: "couldn't save that. try again." };
+    const locked = result.items.filter((i) => i.locked).length;
+    return await finish(paperId, user.id, locked > 0 ? `rerolled. kept your ${locked} locked.` : "rerolled the whole paper.");
+  } catch {
+    return { ok: false, message: "couldn't reach the question bank. try again." };
+  }
+}
+
+export async function deletePaper(paperId: string): Promise<{ ok: boolean; message?: string }> {
+  const user = await getUser();
+  if (!user) return { ok: false, message: "you're signed out. sign in again." };
+  if (!id.safeParse(paperId).success) return { ok: false, message: "paper not found." };
+  const supabase = await createClient();
+  const { error, count } = await supabase.from("generated_papers").delete({ count: "exact" }).eq("id", paperId).eq("user_id", user.id);
+  if (error) return { ok: false, message: "couldn't delete it. try again." };
+  if (!count) return { ok: false, message: "paper not found." };
+  revalidatePath("/papers");
+  return { ok: true };
+}
+
+/** Copy a paper (same questions and settings) and open the copy. */
+export async function duplicatePaper(paperId: string): Promise<{ ok: false; message: string }> {
+  const user = await getUser();
+  if (!user) return { ok: false, message: "you're signed out. sign in again." };
+  if (!id.safeParse(paperId).success) return { ok: false, message: "paper not found." };
+  let newId: string;
+  try {
+    const supabase = await createClient();
+    const { data: row, error } = await supabase
+      .from("generated_papers")
+      .select("title, syllabus_version_id, request, seed, engine_version, target_marks, duration_minutes, instructions, shortfall, generated_paper_items(position, question_id, locked)")
+      .eq("id", paperId)
+      .maybeSingle();
+    if (error || !row) return { ok: false, message: "paper not found." };
+    const items = [...(row.generated_paper_items as Array<{ position: number; question_id: string | null; locked: boolean }>)]
+      .sort((a, b) => a.position - b.position)
+      .filter((i) => i.question_id);
+    const title = `${String(row.title).slice(0, 112)} (copy)`;
+    const { data, error: saveError } = await supabase.rpc("save_paper", {
+      p_paper: null,
+      p: {
+        title,
+        syllabus_version_id: row.syllabus_version_id,
+        request: row.request,
+        seed: row.seed,
+        engine_version: row.engine_version,
+        target_marks: row.target_marks,
+        duration_minutes: row.duration_minutes,
+        instructions: row.instructions,
+        shortfall: row.shortfall,
+        items: items.map((i) => ({ question_id: i.question_id, locked: i.locked })),
+      },
+    });
+    if (saveError || typeof data !== "string") return { ok: false, message: "couldn't copy it. try again." };
+    newId = data;
+  } catch {
+    return { ok: false, message: "couldn't reach the database. try again." };
+  }
+  revalidatePath("/papers");
+  redirect(`/papers/${newId}`);
+}
