@@ -175,12 +175,12 @@ function planMarkschemeHeader(data: RenderData, f: Fonts): HeaderPlan {
   const w = CONTENT.width;
   let y = CONTENT.top + 6;
   y -= 10;
-  let at = y;
-  ops.push((p) => text(p, "MARK SCHEME", left, at, 9, f.bold, GREY));
+  const labelAt = y;
+  ops.push((p) => text(p, "MARK SCHEME", left, labelAt, 9, f.bold, GREY));
   y -= 8;
   for (const line of wrapText(toWinAnsi(data.paper.title || "Untitled paper"), w, (t) => f.bold.widthOfTextAtSize(t, 19)).slice(0, 3)) {
     y -= 20;
-    at = y;
+    const at = y;
     ops.push((p) => text(p, line, left, at, 19, f.bold));
     y -= 3;
   }
@@ -189,14 +189,14 @@ function planMarkschemeHeader(data: RenderData, f: Fonts): HeaderPlan {
     const sub = `${s.board_short ?? s.board} \u00b7 ${s.qualification} \u00b7 ${s.subject} (${s.code})`;
     for (const line of wrapText(toWinAnsi(sub), w, (t) => f.regular.widthOfTextAtSize(t, 10.5)).slice(0, 2)) {
       y -= 14;
-      at = y;
+      const at = y;
       ops.push((p) => text(p, line, left, at, 10.5, f.regular, GREY));
     }
   }
   y -= 14;
-  at = y;
+  const totalsAt = y;
   const n = data.items.length;
-  ops.push((p) => text(p, `${n} question${n === 1 ? "" : "s"} \u00b7 ${marksLabel(totalMarks(data))} in total`, left, at, 9.5, f.regular, GREY));
+  ops.push((p) => text(p, `${n} question${n === 1 ? "" : "s"} \u00b7 ${marksLabel(totalMarks(data))} in total`, left, totalsAt, 9.5, f.regular, GREY));
   y -= 10;
   const ruleY = y;
   ops.push((p) => p.drawLine({ start: { x: left, y: ruleY }, end: { x: CONTENT.right, y: ruleY }, thickness: 1, color: INK }));
@@ -360,7 +360,7 @@ function drawAnswerBlocks(pages: PDFPage[], rows: ReturnType<typeof layoutQuesti
       continue;
     }
     const line = lines[r.question]![r.row]!;
-    if (!tinted && line.heading && r.y + r.height < CONTENT.top - 4) {
+    if (!tinted && line.heading && r.question > 0) {
       page.drawLine({ start: { x: CONTENT.left, y: r.y + r.height + 3 }, end: { x: CONTENT.right, y: r.y + r.height + 3 }, thickness: 0.5, color: LIGHT });
     }
     text(page, line.text, CONTENT.left + pad + line.indent, baselineIn(r.y, r.height, line.size), line.size, fontOf(f, line.font), line.grey ? GREY : INK);

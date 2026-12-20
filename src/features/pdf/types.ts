@@ -66,7 +66,14 @@ export type RenderData = {
   items: RenderItem[];
 };
 
-export type PdfCopy = "student" | "teacher" | "markscheme";
+export const PDF_COPIES = ["student", "teacher", "markscheme"] as const;
+export type PdfCopy = (typeof PDF_COPIES)[number];
+
+/** `?copy=` value to a copy: missing means student, anything unknown is null (bad request). */
+export function parsePdfCopy(value: string | null | undefined): PdfCopy | null {
+  if (value === null || value === undefined || value === "") return "student";
+  return (PDF_COPIES as readonly string[]).includes(value) ? (value as PdfCopy) : null;
+}
 
 export function paperKind(data: RenderData): "exam" | "worksheet" {
   return data.paper.kind === "worksheet" ? "worksheet" : "exam";

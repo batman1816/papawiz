@@ -4,13 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchCrops } from "@/features/pdf/fetch";
 import { buildPaperPdf } from "@/features/pdf/render";
 import { fileStem } from "@/features/pdf/text";
-import type { RenderData } from "@/features/pdf/types";
+import { parsePdfCopy, type RenderData } from "@/features/pdf/types";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const Query = z.object({
-  copy: z.enum(["student", "teacher", "markscheme"]).default("student"),
   download: z.enum(["0", "1"]).default("0"),
 });
 
@@ -30,9 +29,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   }
 
   const url = new URL(request.url);
-  const query = Query.safeParse({ copy: url.searchParams.get("copy") ?? undefined, download: url.searchParams.get("download") ?? undefined });
-  if (!query.success) return plain(400, "bad request");
-  const copy = query.data.copy;
+  const query = Query.safeParse({ download: url.searchParams.get("download") ?? undefined });
+  const copy = parsePdfCopy(url.searchParams.get("copy"));
+  if (!query.success || !copy) return plain(400, "bad request");
   const download = query.data.download === "1";
 
   const supabase = await createClient();
