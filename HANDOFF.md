@@ -54,3 +54,13 @@ Free tiers only · Gen Z look everywhere · sign in to build papers · one Premi
 - **Backend:** "Read HANDOFF.md. Area: Supabase schema, RPCs, RLS, migrations, advisors. Task: …"
 - **Corpus pipeline:** "Read HANDOFF.md and tools/ingest/README.md. Area: import/crop/topics scripts. Task: …"
 - **App UI:** "Read HANDOFF.md. Area: Next.js pages in the Gen Z design system (src/components/ui). Task: …"
+
+## Update 2026-12-20 evening (worksheets, re-marking, solved copies, builder v2)
+- Migration 024 (live): `generated_papers.kind` ('exam'|'worksheet'); `generated_paper_items.marks_override` + `natural_marks` (marks = override or board mark; paper total follows). `save_paper` takes `kind` and per-item `marks_override`; `paper_render_data` returns them. Tests in `supabase/tests/07_production.sql`.
+- PDF route `/papers/[id]/pdf?copy=student|teacher|markscheme`. Teacher copy = each question followed by its mark scheme block (text from `mark_schemes.content`); markscheme copy is the standalone hand-out; worksheet kind has no cover (Name/Date/Score header). Override badge `[N marks]` above the crop (the crop image still shows the board's mark).
+- Paper editor: exam/worksheet switch, per-question marks +/- with reset, three download buttons. Any code that calls `save_paper` must pass `marks_override` through or it is lost (see `overrideOf` in `src/features/papers/actions.ts`).
+- Builder v2 (`src/features/generator`): random / pick questions / yearwise, exam vs worksheet, topic tree down to subtopics with counts, session/year/paper/type/difficulty filters, live estimate. Topic counts only fill once `tools/topics/classify.py --all` has run on new questions (re-run after imports).
+- Syllabus picker opens on a qualification that has questions (Edexcel used to open on the empty A Level tab); labels via `qual-label.ts`.
+- Admin review: "accept all" (confirm step; only questions with a crop and a cleared licence) and a "rejected" list with restore (`restoreQuestionAction`).
+- Not done: real question rewriting for new marks and freshly written worked solutions need an AI provider (on hold: no paid services). Mark scheme "image" crops do not exist yet (only question crops); the importer would need to crop mark scheme regions. The pick list has no question text preview (`search_text` is staff-only under RLS).
+- Import: after the main batch died at restart, the OCR/retry pass (`after-batch.sh`) is the live run (log `scratchpad/ingest/ocr.log`); papers in DB ~800 and rising. Restart commands are in the section above.
