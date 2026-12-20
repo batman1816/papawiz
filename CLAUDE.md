@@ -5,7 +5,7 @@
   `/handoff` skill after finishing each task the user asked for, and whenever context is
   compacted (a SessionStart hook reminds you). A PreCompact hook refreshes its auto-snapshot
   block before every compaction; never edit that block by hand.
-- Start of a new session: read `handoff.md` first.
+- Start of a new session: read `HANDOFF.md` (short) first; `handoff.md` has the detailed snapshot.
 
 ## PapaWiz rules
 - `plan.md` is the permanent project vision. Never modify, overwrite, rename or regenerate it
