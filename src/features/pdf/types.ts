@@ -22,7 +22,12 @@ export type RenderItem = {
   position: number;
   question_id: string;
   part_ids: string[] | null;
+  /** Effective marks: the teacher's override when set, else the board's. */
   marks: number;
+  /** What the exam board gave this question. Absent on old data. */
+  natural_marks?: number | null;
+  /** The teacher's re-mark, or null. */
+  marks_override?: number | null;
   locked: boolean;
   question_number: string | null;
   source: { year: number | null; series: string | null; paper: string | null; variant: string | null; component: string | null } | null;
@@ -39,6 +44,8 @@ export type RenderData = {
     id: string;
     title: string;
     status: string;
+    /** 'exam' (default) or 'worksheet'. Absent on old data. */
+    kind?: "exam" | "worksheet" | null;
     total_marks: number;
     target_marks: number | null;
     duration_minutes: number | null;
@@ -58,6 +65,28 @@ export type RenderData = {
   } | null;
   items: RenderItem[];
 };
+
+export type PdfCopy = "student" | "teacher" | "markscheme";
+
+export function paperKind(data: RenderData): "exam" | "worksheet" {
+  return data.paper.kind === "worksheet" ? "worksheet" : "exam";
+}
+
+/** True when the teacher set marks that differ from the board's. */
+export function isRemarked(item: RenderItem): boolean {
+  const o = item.marks_override;
+  const n = item.natural_marks;
+  return typeof o === "number" && Number.isFinite(o) && typeof n === "number" && Number.isFinite(n) && o !== n;
+}
+
+/** Total of the effective marks (what the paper is really worth). */
+export function totalMarks(data: RenderData): number {
+  return data.items.reduce((a, i) => a + (Number.isFinite(i.marks) ? i.marks : 0), 0);
+}
+
+export function marksLabel(n: number): string {
+  return `${n} mark${n === 1 ? "" : "s"}`;
+}
 
 /** The question's printable crop: a PDF asset (first `page_crop` if several). */
 export function cropAsset(item: RenderItem): RenderAsset | null {

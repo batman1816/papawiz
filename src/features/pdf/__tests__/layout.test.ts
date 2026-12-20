@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { A4, CONTENT, DEFAULT_NUMBER_X, SPACING, centredRotatedText, formatDuration, gridCells, gridRows, layoutQuestions } from "../layout";
 
+const rows = (n: number, height = 14) => Array.from({ length: n }, () => ({ height }));
+
 const seg = (width: number, height: number, x?: number) => ({ width, height, x });
 
 describe("layoutQuestions", () => {
@@ -72,7 +74,7 @@ describe("layoutQuestions", () => {
   });
 
   it("returns no pages for no questions", () => {
-    expect(layoutQuestions([])).toEqual({ pages: 0, placements: [] });
+    expect(layoutQuestions([])).toEqual({ pages: 0, placements: [], rowPlacements: [] });
   });
 
   it("never overlaps two placements on the same page", () => {
@@ -111,5 +113,70 @@ describe("grid and misc maths", () => {
     expect(formatDuration(120)).toBe("2 hours");
     expect(formatDuration(61)).toBe("1 hour 1 minute");
     expect(formatDuration(null)).toBe("");
+  });
+});
+
+describe("layoutQuestions: badge, rows and worksheet options", () => {
+  it("reserves a badge row above a re-marked question and moves the number down with the crop", () => {
+    const { placements } = layoutQuestions([{ segments: [seg(400, 100)], badge: true }]);
+    const p = placements[0]!;
+    expect(p.badge).toEqual({ y: CONTENT.top - SPACING.badge, height: SPACING.badge });
+    expect(p.y).toBeCloseTo(CONTENT.top - SPACING.badge - 100);
+    expect(p.number!.y).toBeCloseTo(CONTENT.top - SPACING.badge - SPACING.firstBaseline);
+    expect(layoutQuestions([{ segments: [seg(400, 100)] }]).placements[0]!.badge).toBeUndefined();
+  });
+
+  it("places answer rows directly under the crop and flows them onto the next page", () => {
+    const { pages, placements, rowPlacements } = layoutQuestions([{ segments: [seg(400, 600)], rows: rows(20) }]);
+    const crop = placements[0]!;
+    expect(rowPlacements[0]!.y).toBeCloseTo(crop.y - SPACING.block - 14);
+    expect(pages).toBe(2);
+    const second = rowPlacements.filter((r) => r.page === 1);
+    // the continuation line comes first on the new page, then the remaining rows
+    expect(second[0]!.row).toBe(-1);
+    expect(second[0]!.y + second[0]!.height).toBeCloseTo(CONTENT.top);
+    expect(second.length).toBeGreaterThan(1);
+    for (const r of rowPlacements) expect(r.y).toBeGreaterThanOrEqual(CONTENT.bottom - 1e-6);
+    // every row appears exactly once, in order
+    expect(rowPlacements.filter((r) => r.row >= 0).map((r) => r.row)).toEqual(Array.from({ length: 20 }, (_, i) => i));
+  });
+
+  it("keeps a heading row with the row after it", () => {
+    const fill = CONTENT.height - 40;
+    const { rowPlacements } = layoutQuestions([{ segments: [seg(400, fill - SPACING.block)], rows: [{ height: 20, keepNext: true }, { height: 30 }] }]);
+    // heading would fit (40 - 8 >= 20) but heading + next (50) would not: both go to page 1
+    expect(rowPlacements.map((r) => r.page)).toEqual([1, 1]);
+    expect(rowPlacements.every((r) => r.row >= 0)).toBe(true);
+  });
+
+  it("lays out questions that are rows only (mark scheme) under a header", () => {
+    const top = CONTENT.top - 100;
+    const { pages, rowPlacements } = layoutQuestions([{ segments: [], rows: rows(3) }, { segments: [], rows: rows(3) }], { firstPageTop: top });
+    expect(pages).toBe(1);
+    expect(rowPlacements[0]!.y + 14).toBeLessThanOrEqual(top);
+    // question gap between the two blocks
+    expect(rowPlacements[2]!.y - rowPlacements[3]!.y - 14).toBeCloseTo(SPACING.question);
+  });
+
+  it("starts the first question below a header (firstPageTop) and pushes it on when it doesn't fit", () => {
+    const top = CONTENT.top - 120;
+    const fits = layoutQuestions([{ segments: [seg(400, 200)] }], { firstPageTop: top });
+    expect(fits.placements[0]!.y + 200).toBeLessThan(top);
+    const tall = layoutQuestions([{ segments: [seg(400, 700)] }], { firstPageTop: top });
+    expect(tall.pages).toBe(2);
+    expect(tall.placements[0]!.page).toBe(1);
+  });
+
+  it("keepTogether moves a multi-segment question that fits on one page, only when asked", () => {
+    const qs = [{ segments: [seg(400, 400)] }, { segments: [seg(400, 250), seg(400, 250)] }];
+    const flowing = layoutQuestions(qs);
+    expect(flowing.placements.map((p) => p.page)).toEqual([0, 0, 1]);
+    const together = layoutQuestions(qs, { keepTogether: true });
+    expect(together.placements.map((p) => p.page)).toEqual([0, 1, 1]);
+  });
+
+  it("keepTogether doesn't loop on a question taller than a page", () => {
+    const { pages } = layoutQuestions([{ segments: [seg(400, 300)] }, { segments: [seg(400, 500), seg(400, 500)] }], { keepTogether: true });
+    expect(pages).toBeGreaterThanOrEqual(2);
   });
 });
