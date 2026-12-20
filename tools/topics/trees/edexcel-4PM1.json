@@ -1,0 +1,778 @@
+{
+ "syllabus_code": "4PM1",
+ "board": "edexcel",
+ "source": {
+  "title": "Pearson Edexcel International GCSE in Further Pure Mathematics (9-1) specification",
+  "edition": "Issue 1, January 2016 (first examination June 2019)",
+  "url": "https://qualifications.pearson.com/content/dam/pdf/International GCSE/Further Pure Mathematics/2016/Specification and sample assessments/international-gcse-in-further-pure-mathematics-spec.pdf",
+  "notes": [
+   "Chapters are the ten content sections; topics are the lettered statements of 'What students need to learn' (codes are section number + letter). Both papers examine the whole specification."
+  ]
+ },
+ "nodes": [
+  {
+   "key": "n1",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "1",
+   "title": "Logarithmic functions and indices",
+   "sort_order": 1,
+   "keywords": [
+    "learn"
+   ]
+  },
+  {
+   "key": "n1A",
+   "parent_key": "n1",
+   "level": "topic",
+   "code": "1A",
+   "title": "The functions a^x and log_b x (where b is a natural number greater than one)",
+   "sort_order": 1,
+   "keywords": [
+    "formal expression",
+    "formal",
+    "logb",
+    "gradient",
+    "expressions",
+    "expected"
+   ]
+  },
+  {
+   "key": "n1B",
+   "parent_key": "n1",
+   "level": "topic",
+   "code": "1B",
+   "title": "Use and properties of indices and logarithms, including change of base",
+   "sort_order": 2,
+   "keywords": [
+    "logarithm log",
+    "log",
+    "formulae logarithm",
+    "base formulae",
+    "xy logarithm",
+    "log logarithm",
+    "xy",
+    "solution",
+    "formulae",
+    "equation"
+   ]
+  },
+  {
+   "key": "n1C",
+   "parent_key": "n1",
+   "level": "topic",
+   "code": "1C",
+   "title": "Simple manipulation of surds",
+   "sort_order": 3,
+   "keywords": [
+    "exact",
+    "represent"
+   ]
+  },
+  {
+   "key": "n1D",
+   "parent_key": "n1",
+   "level": "topic",
+   "code": "1D",
+   "title": "Rationalising the denominator",
+   "sort_order": 4,
+   "keywords": [
+    "times"
+   ]
+  },
+  {
+   "key": "n2",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "2",
+   "title": "The quadratic function",
+   "sort_order": 2,
+   "keywords": [
+    "learn"
+   ]
+  },
+  {
+   "key": "n2A",
+   "parent_key": "n2",
+   "level": "topic",
+   "code": "2A",
+   "title": "The manipulation of quadratic expressions",
+   "sort_order": 1,
+   "keywords": [
+    "square",
+    "complete"
+   ]
+  },
+  {
+   "key": "n2B",
+   "parent_key": "n2",
+   "level": "topic",
+   "code": "2B",
+   "title": "The roots of a quadratic equation",
+   "sort_order": 2,
+   "keywords": [
+    "real",
+    "unequal real",
+    "real unequal",
+    "equal real",
+    "unequal",
+    "discriminant",
+    "equality"
+   ]
+  },
+  {
+   "key": "n2C",
+   "parent_key": "n2",
+   "level": "topic",
+   "code": "2C",
+   "title": "Simple examples involving functions of the roots of a quadratic equation",
+   "sort_order": 3,
+   "keywords": [
+    "alpha beta",
+    "beta",
+    "alpha",
+    "roots alpha",
+    "plus minus",
+    "ax bx",
+    "expressed",
+    "plus",
+    "minus",
+    "bx",
+    "ac",
+    "ax"
+   ]
+  },
+  {
+   "key": "n3",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "3",
+   "title": "Identities and inequalities",
+   "sort_order": 3,
+   "keywords": [
+    "learn"
+   ]
+  },
+  {
+   "key": "n3A",
+   "parent_key": "n3",
+   "level": "topic",
+   "code": "3A",
+   "title": "Simple algebraic division",
+   "sort_order": 1,
+   "keywords": [
+    "ax",
+    "required"
+   ]
+  },
+  {
+   "key": "n3B",
+   "parent_key": "n3",
+   "level": "topic",
+   "code": "3B",
+   "title": "The factor and remainder theorems",
+   "sort_order": 2,
+   "keywords": [
+    "factorise cubic",
+    "cubic expressions",
+    "ax",
+    "polynomial",
+    "familiar",
+    "factorise",
+    "cubic",
+    "quotient",
+    "provided",
+    "expressions",
+    "divided",
+    "required"
+   ]
+  },
+  {
+   "key": "n3C",
+   "parent_key": "n3",
+   "level": "topic",
+   "code": "3C",
+   "title": "Solutions of equations, extended to include the simultaneous solution of one linear and one quadratic equation in two variables",
+   "sort_order": 3,
+   "keywords": [
+    "rational root",
+    "containing",
+    "rational",
+    "roots",
+    "set"
+   ]
+  },
+  {
+   "key": "n3D",
+   "parent_key": "n3",
+   "level": "topic",
+   "code": "3D",
+   "title": "Simple inequalities, linear and quadratic",
+   "sort_order": 4,
+   "keywords": [
+    "sx tx",
+    "px qx",
+    "inequality sx",
+    "tx",
+    "sx",
+    "qx",
+    "px",
+    "inequality"
+   ]
+  },
+  {
+   "key": "n3E",
+   "parent_key": "n3",
+   "level": "topic",
+   "code": "3E",
+   "title": "The graphical representation of linear inequalities in two variables",
+   "sort_order": 5,
+   "keywords": [
+    "test fundamental",
+    "linear programming",
+    "fundamental principles",
+    "programming",
+    "fundamental",
+    "test",
+    "design",
+    "problems",
+    "principles",
+    "set"
+   ]
+  },
+  {
+   "key": "n4",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "4",
+   "title": "Graphs",
+   "sort_order": 4,
+   "keywords": [
+    "learn"
+   ]
+  },
+  {
+   "key": "n4A",
+   "parent_key": "n4",
+   "level": "topic",
+   "code": "4A",
+   "title": "Graphs of polynomials and rational functions with linear denominators",
+   "sort_order": 1,
+   "keywords": [
+    "coordinate axes",
+    "axes",
+    "coordinate",
+    "expected"
+   ]
+  },
+  {
+   "key": "n4B",
+   "parent_key": "n4",
+   "level": "topic",
+   "code": "4B",
+   "title": "The solution of equations and transcendental functions by graphical methods",
+   "sort_order": 2,
+   "keywords": [
+    "required methods",
+    "graphical required",
+    "required"
+   ]
+  },
+  {
+   "key": "n5",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "5",
+   "title": "Series",
+   "sort_order": 5,
+   "keywords": [
+    "learn"
+   ]
+  },
+  {
+   "key": "n5A",
+   "parent_key": "n5",
+   "level": "topic",
+   "code": "5A",
+   "title": "Use of the ∑ notation",
+   "sort_order": 1,
+   "keywords": [
+    "seems desirable",
+    "wherever",
+    "seems",
+    "desirable"
+   ]
+  },
+  {
+   "key": "n5B",
+   "parent_key": "n5",
+   "level": "topic",
+   "code": "5B",
+   "title": "Arithmetic and geometric series",
+   "sort_order": 2,
+   "keywords": [
+    "sum",
+    "required",
+    "required proofs",
+    "finite geometric",
+    "convergent geometric",
+    "proofs",
+    "finite",
+    "convergent",
+    "infinity",
+    "general",
+    "inequality"
+   ]
+  },
+  {
+   "key": "n6",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "6",
+   "title": "The binomial series",
+   "sort_order": 6,
+   "keywords": [
+    "learn"
+   ]
+  },
+  {
+   "key": "n6A",
+   "parent_key": "n6",
+   "level": "topic",
+   "code": "6A",
+   "title": "Use of the binomial series (1 + x)^n",
+   "sort_order": 1,
+   "keywords": [
+    "ii",
+    "validity condition",
+    "positive integer",
+    "integer ii",
+    "condition",
+    "validity",
+    "positive",
+    "integer",
+    "rational",
+    "inequality",
+    "expected"
+   ]
+  },
+  {
+   "key": "n7",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "7",
+   "title": "Scalar and vector quantities",
+   "sort_order": 7,
+   "keywords": [
+    "learn"
+   ]
+  },
+  {
+   "key": "n7A",
+   "parent_key": "n7",
+   "level": "topic",
+   "code": "7A",
+   "title": "The addition and subtraction of coplanar vectors and the multiplication of a vector by a scalar",
+   "sort_order": 1,
+   "keywords": [
+    "beta",
+    "alpha",
+    "non-parallel vectors",
+    "non-parallel",
+    "expected"
+   ]
+  },
+  {
+   "key": "n7B",
+   "parent_key": "n7",
+   "level": "topic",
+   "code": "7B",
+   "title": "Components and resolved parts of a vector",
+   "sort_order": 2,
+   "keywords": [
+    "expected"
+   ]
+  },
+  {
+   "key": "n7C",
+   "parent_key": "n7",
+   "level": "topic",
+   "code": "7C",
+   "title": "Magnitude of a vector",
+   "sort_order": 3
+  },
+  {
+   "key": "n7D",
+   "parent_key": "n7",
+   "level": "topic",
+   "code": "7D",
+   "title": "Position vector",
+   "sort_order": 4
+  },
+  {
+   "key": "n7E",
+   "parent_key": "n7",
+   "level": "topic",
+   "code": "7E",
+   "title": "Unit vector",
+   "sort_order": 5
+  },
+  {
+   "key": "n7F",
+   "parent_key": "n7",
+   "level": "topic",
+   "code": "7F",
+   "title": "Use of vectors to establish simple properties of geometrical figures",
+   "sort_order": 6,
+   "keywords": [
+    "position vector",
+    "involve collinearity",
+    "concurrency position",
+    "collinearity parallel",
+    "point dividing",
+    "parallel",
+    "concurrency",
+    "collinearity",
+    "position",
+    "point",
+    "involve",
+    "divided",
+    "ab",
+    "ratio",
+    "expected"
+   ]
+  },
+  {
+   "key": "n8",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "8",
+   "title": "Rectangular Cartesian coordinates",
+   "sort_order": 8,
+   "keywords": [
+    "learn"
+   ]
+  },
+  {
+   "key": "n8A",
+   "parent_key": "n8",
+   "level": "topic",
+   "code": "8A",
+   "title": "The distance between two points",
+   "sort_order": 1
+  },
+  {
+   "key": "n8B",
+   "parent_key": "n8",
+   "level": "topic",
+   "code": "8B",
+   "title": "The point dividing a line in a given ratio",
+   "sort_order": 2,
+   "keywords": [
+    "nx mx",
+    "mx ny",
+    "ny",
+    "nx",
+    "mx",
+    "joining"
+   ]
+  },
+  {
+   "key": "n8C",
+   "parent_key": "n8",
+   "level": "topic",
+   "code": "8C",
+   "title": "Gradient of a straight line joining two points",
+   "sort_order": 3
+  },
+  {
+   "key": "n8D",
+   "parent_key": "n8",
+   "level": "topic",
+   "code": "8D",
+   "title": "The straight line and its equation",
+   "sort_order": 4,
+   "keywords": [
+    "expected",
+    "ax"
+   ]
+  },
+  {
+   "key": "n8E",
+   "parent_key": "n8",
+   "level": "topic",
+   "code": "8E",
+   "title": "The condition for two lines to be parallel or to be perpendicular",
+   "sort_order": 5
+  },
+  {
+   "key": "n9",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "9",
+   "title": "Calculus",
+   "sort_order": 9,
+   "keywords": [
+    "learn"
+   ]
+  },
+  {
+   "key": "n9A",
+   "parent_key": "n9",
+   "level": "topic",
+   "code": "9A",
+   "title": "Differentiation and integration of sums of multiples of powers of x (excluding integration of 1/x), sin ax, cos ax and e^ax",
+   "sort_order": 1,
+   "keywords": [
+    "required trigonometry",
+    "eax",
+    "required"
+   ]
+  },
+  {
+   "key": "n9B",
+   "parent_key": "n9",
+   "level": "topic",
+   "code": "9B",
+   "title": "Differentiation of a product, quotient and simple cases of a function of a function",
+   "sort_order": 2
+  },
+  {
+   "key": "n9C",
+   "parent_key": "n9",
+   "level": "topic",
+   "code": "9C",
+   "title": "Applications to simple linear kinematics and to determination of areas and volumes",
+   "sort_order": 3,
+   "keywords": [
+    "volumes velocity",
+    "coordinate axes",
+    "velocity",
+    "obtained",
+    "acceleration",
+    "revolution",
+    "calculus",
+    "axes",
+    "related",
+    "coordinate"
+   ]
+  },
+  {
+   "key": "n9D",
+   "parent_key": "n9",
+   "level": "topic",
+   "code": "9D",
+   "title": "Stationary points and turning points",
+   "sort_order": 4
+  },
+  {
+   "key": "n9E",
+   "parent_key": "n9",
+   "level": "topic",
+   "code": "9E",
+   "title": "Maxima and minima",
+   "sort_order": 5,
+   "keywords": [
+    "problem justification",
+    "practical problem",
+    "practical",
+    "justification",
+    "problems",
+    "set",
+    "expected"
+   ]
+  },
+  {
+   "key": "n9F",
+   "parent_key": "n9",
+   "level": "topic",
+   "code": "9F",
+   "title": "The equations of tangents and normals to the curve y = f(x)",
+   "sort_order": 6,
+   "keywords": [
+    "differentiation",
+    "expected"
+   ]
+  },
+  {
+   "key": "n9G",
+   "parent_key": "n9",
+   "level": "topic",
+   "code": "9G",
+   "title": "Application of calculus to rates of change and connected rates of change",
+   "sort_order": 7,
+   "keywords": [
+    "dx",
+    "dy",
+    "test principles",
+    "small dx",
+    "principles dy",
+    "dy dx",
+    "small",
+    "test",
+    "principles",
+    "expected"
+   ]
+  },
+  {
+   "key": "n10",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "10",
+   "title": "Trigonometry",
+   "sort_order": 10,
+   "keywords": [
+    "learn"
+   ]
+  },
+  {
+   "key": "n10A",
+   "parent_key": "n10",
+   "level": "topic",
+   "code": "10A",
+   "title": "Radian measure, including use for arc length and area of sector",
+   "sort_order": 1,
+   "keywords": [
+    "theta angle",
+    "theta",
+    "circle",
+    "angle",
+    "expected"
+   ]
+  },
+  {
+   "key": "n10B",
+   "parent_key": "n10",
+   "level": "topic",
+   "code": "10B",
+   "title": "The three basic trigonometric ratios of angles of any magnitude (in degrees or radians) and their graphs",
+   "sort_order": 2,
+   "keywords": [
+    "related values",
+    "radian equivalents",
+    "values",
+    "tangent",
+    "equivalents",
+    "related",
+    "cosine"
+   ]
+  },
+  {
+   "key": "n10C",
+   "parent_key": "n10",
+   "level": "topic",
+   "code": "10C",
+   "title": "Applications to simple problems in two or three dimensions (including angles between a line and a plane and between two planes)",
+   "sort_order": 3
+  },
+  {
+   "key": "n10D",
+   "parent_key": "n10",
+   "level": "topic",
+   "code": "10D",
+   "title": "Use of the sine and cosine formulae",
+   "sort_order": 4,
+   "keywords": [
+    "angle trigonometry",
+    "theta angle",
+    "trigonometry sin",
+    "sin theta",
+    "cos theta",
+    "trigonometry",
+    "theta",
+    "trigonometry cos",
+    "identity trigonometry",
+    "sin",
+    "angle",
+    "ab trigonometry",
+    "cos",
+    "identity",
+    "triangle",
+    "ab",
+    "area",
+    "expected",
+    "required"
+   ]
+  },
+  {
+   "key": "n10E",
+   "parent_key": "n10",
+   "level": "topic",
+   "code": "10E",
+   "title": "The identity cos²θ + sin²θ = 1",
+   "sort_order": 5,
+   "keywords": [
+    "provided",
+    "formulae"
+   ]
+  },
+  {
+   "key": "n10F",
+   "parent_key": "n10",
+   "level": "topic",
+   "code": "10F",
+   "title": "Use of the identity tan θ = sin θ / cos θ",
+   "sort_order": 6
+  },
+  {
+   "key": "n10G",
+   "parent_key": "n10",
+   "level": "topic",
+   "code": "10G",
+   "title": "The use of the basic addition formulae of trigonometry",
+   "sort_order": 7,
+   "keywords": [
+    "trigonometry sin",
+    "trigonometry cos",
+    "sin acosb",
+    "involving excessive",
+    "explicitly involving",
+    "excessive manipulation",
+    "cos asinb",
+    "asinb long",
+    "acosb trigonometry",
+    "sin",
+    "trigonometry tan",
+    "formula sheet",
+    "set",
+    "cos",
+    "long",
+    "explicitly",
+    "excessive",
+    "asinb",
+    "acosb",
+    "tan"
+   ]
+  },
+  {
+   "key": "n10H",
+   "parent_key": "n10",
+   "level": "topic",
+   "code": "10H",
+   "title": "Solution of simple trigonometric equations for a given interval",
+   "sort_order": 8,
+   "keywords": [
+    "qualifications",
+    "access arrangements",
+    "international gcse",
+    "logarithm log",
+    "skills",
+    "pearson",
+    "trigonometry tan",
+    "malpractice",
+    "reasonable adjustments",
+    "element set",
+    "percent",
+    "examinations",
+    "appendix",
+    "access",
+    "special consideration",
+    "pure mathematics",
+    "trigonometry sin",
+    "adjustment",
+    "mathematics",
+    "international"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,143 @@
+{
+ "syllabus_code": "3204",
+ "board": "cambridge",
+ "source": {
+  "title": "Cambridge O Level Bengali 3204 syllabus",
+  "edition": "For examination in June 2023 (Version 1)",
+  "url": "https://www.cambridgeinternational.org/Images/611606-2023-syllabus.pdf",
+  "notes": [
+   "A language subject: the tree follows the assessment structure (papers and sections). The June 2023 edition is the only official edition inside the 2023-2025 window that was found."
+  ]
+ },
+ "nodes": [
+  {
+   "key": "nP1",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "P1",
+   "title": "Paper 1: Composition",
+   "sort_order": 1,
+   "keywords": [
+    "hours"
+   ]
+  },
+  {
+   "key": "nP1.A",
+   "parent_key": "nP1",
+   "level": "topic",
+   "code": "P1.A",
+   "title": "Section A: Letter, report, dialogue or speech",
+   "sort_order": 1,
+   "keywords": [
+    "two",
+    "choice",
+    "bengali",
+    "words"
+   ]
+  },
+  {
+   "key": "nP1.B",
+   "parent_key": "nP1",
+   "level": "topic",
+   "code": "P1.B",
+   "title": "Section B: Essay",
+   "sort_order": 2,
+   "keywords": [
+    "three",
+    "choice",
+    "bengali",
+    "words"
+   ]
+  },
+  {
+   "key": "nP2",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "P2",
+   "title": "Paper 2: Language Usage and Comprehension",
+   "sort_order": 2,
+   "keywords": [
+    "hours"
+   ]
+  },
+  {
+   "key": "nP2.A",
+   "parent_key": "nP2",
+   "level": "topic",
+   "code": "P2.A",
+   "title": "Section A: Language Usage",
+   "sort_order": 1,
+   "keywords": [
+    "words idioms",
+    "sentence transformation",
+    "pairs sentence",
+    "idioms proverbs",
+    "cloze passage",
+    "transformation",
+    "separation",
+    "sentence",
+    "proverbs",
+    "pairs",
+    "idioms",
+    "cloze",
+    "combination",
+    "passage",
+    "words"
+   ]
+  },
+  {
+   "key": "nP2.B",
+   "parent_key": "nP2",
+   "level": "topic",
+   "code": "P2.B",
+   "title": "Section B: Comprehension (multiple-choice questions)",
+   "sort_order": 2,
+   "keywords": [
+    "seven",
+    "prose passage",
+    "prose",
+    "based",
+    "passage",
+    "words"
+   ]
+  },
+  {
+   "key": "nP2.C",
+   "parent_key": "nP2",
+   "level": "topic",
+   "code": "P2.C",
+   "title": "Section C: Comprehension (open-ended questions) and Vocabulary",
+   "sort_order": 3,
+   "keywords": [
+    "cambridge",
+    "administrative zone",
+    "entries",
+    "grades",
+    "zone",
+    "standard",
+    "results",
+    "option",
+    "information",
+    "exams",
+    "components",
+    "arrangements",
+    "access",
+    "submitting entries",
+    "option codes",
+    "making entries",
+    "exams officers",
+    "entry option",
+    "access arrangements",
+    "qualification"
+   ]
+  }
+ ],
+ "papers": {
+  "1": [
+   "nP1"
+  ],
+  "2": [
+   "nP2"
+  ]
+ }
+}

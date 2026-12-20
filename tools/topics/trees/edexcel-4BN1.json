@@ -1,0 +1,352 @@
+{
+ "syllabus_code": "4BN1",
+ "board": "edexcel",
+ "source": {
+  "title": "Pearson Edexcel International GCSE (9-1) Bangla specification",
+  "edition": "Issue 3, June 2019 (first examination June 2019; the cover lists the qualification code 4BA0)",
+  "url": "https://qualifications.pearson.com/content/dam/pdf/International GCSE/Bangla/2017/Specification and Sample Assessment Material/international-gcse-bangla-specification.pdf",
+  "notes": [
+   "A language subject with one paper: the tree has the three paper sections (skills) and the five themes with their topics, so a question can carry a section as one tag and a theme as another."
+  ]
+ },
+ "nodes": [
+  {
+   "key": "nA",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "A",
+   "title": "Section A: Reading",
+   "sort_order": 1,
+   "keywords": [
+    "short response",
+    "multiple choice",
+    "multiple",
+    "mcq",
+    "response",
+    "short",
+    "choice",
+    "set",
+    "five"
+   ]
+  },
+  {
+   "key": "nB",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "B",
+   "title": "Section B: Writing",
+   "sort_order": 2,
+   "keywords": [
+    "tasks set",
+    "two",
+    "tasks",
+    "set",
+    "five"
+   ]
+  },
+  {
+   "key": "nC",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "C",
+   "title": "Section C: Translation",
+   "sort_order": 3,
+   "keywords": [
+    "kiv",
+    "bv",
+    "iqv",
+    "fv jv",
+    "hviqv",
+    "vi",
+    "kv",
+    "jv",
+    "divide",
+    "access arrangements",
+    "niqv",
+    "power",
+    "av",
+    "time",
+    "go",
+    "qv",
+    "iv",
+    "wk",
+    "shop",
+    "ev"
+   ]
+  },
+  {
+   "key": "nT1",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "T1",
+   "title": "Home and abroad",
+   "sort_order": 4
+  },
+  {
+   "key": "nT1.1",
+   "parent_key": "nT1",
+   "level": "topic",
+   "code": "T1.1",
+   "title": "Life in the town and rural life",
+   "sort_order": 1
+  },
+  {
+   "key": "nT1.2",
+   "parent_key": "nT1",
+   "level": "topic",
+   "code": "T1.2",
+   "title": "Holidays, tourist information and directions",
+   "sort_order": 2
+  },
+  {
+   "key": "nT1.3",
+   "parent_key": "nT1",
+   "level": "topic",
+   "code": "T1.3",
+   "title": "Services (e.g. bank, post office)",
+   "sort_order": 3
+  },
+  {
+   "key": "nT1.4",
+   "parent_key": "nT1",
+   "level": "topic",
+   "code": "T1.4",
+   "title": "Customs",
+   "sort_order": 4
+  },
+  {
+   "key": "nT1.5",
+   "parent_key": "nT1",
+   "level": "topic",
+   "code": "T1.5",
+   "title": "Everyday life, traditions and communities",
+   "sort_order": 5
+  },
+  {
+   "key": "nT2",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "T2",
+   "title": "Education and employment",
+   "sort_order": 5
+  },
+  {
+   "key": "nT2.1",
+   "parent_key": "nT2",
+   "level": "topic",
+   "code": "T2.1",
+   "title": "School life and routine",
+   "sort_order": 1
+  },
+  {
+   "key": "nT2.2",
+   "parent_key": "nT2",
+   "level": "topic",
+   "code": "T2.2",
+   "title": "School rules and pressures",
+   "sort_order": 2
+  },
+  {
+   "key": "nT2.3",
+   "parent_key": "nT2",
+   "level": "topic",
+   "code": "T2.3",
+   "title": "School trips, events and exchanges",
+   "sort_order": 3
+  },
+  {
+   "key": "nT2.4",
+   "parent_key": "nT2",
+   "level": "topic",
+   "code": "T2.4",
+   "title": "Work, careers and volunteering",
+   "sort_order": 4
+  },
+  {
+   "key": "nT2.5",
+   "parent_key": "nT2",
+   "level": "topic",
+   "code": "T2.5",
+   "title": "Future plans",
+   "sort_order": 5
+  },
+  {
+   "key": "nT3",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "T3",
+   "title": "Personal life and relationships",
+   "sort_order": 6
+  },
+  {
+   "key": "nT3.1",
+   "parent_key": "nT3",
+   "level": "topic",
+   "code": "T3.1",
+   "title": "House and home",
+   "sort_order": 1
+  },
+  {
+   "key": "nT3.2",
+   "parent_key": "nT3",
+   "level": "topic",
+   "code": "T3.2",
+   "title": "Daily routines and helping at home",
+   "sort_order": 2
+  },
+  {
+   "key": "nT3.3",
+   "parent_key": "nT3",
+   "level": "topic",
+   "code": "T3.3",
+   "title": "Role models",
+   "sort_order": 3
+  },
+  {
+   "key": "nT3.4",
+   "parent_key": "nT3",
+   "level": "topic",
+   "code": "T3.4",
+   "title": "Relationships with family and friends",
+   "sort_order": 4
+  },
+  {
+   "key": "nT3.5",
+   "parent_key": "nT3",
+   "level": "topic",
+   "code": "T3.5",
+   "title": "Childhood",
+   "sort_order": 5
+  },
+  {
+   "key": "nT4",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "T4",
+   "title": "The world around us",
+   "sort_order": 7
+  },
+  {
+   "key": "nT4.1",
+   "parent_key": "nT4",
+   "level": "topic",
+   "code": "T4.1",
+   "title": "Environmental issues",
+   "sort_order": 1
+  },
+  {
+   "key": "nT4.2",
+   "parent_key": "nT4",
+   "level": "topic",
+   "code": "T4.2",
+   "title": "Weather and climate",
+   "sort_order": 2
+  },
+  {
+   "key": "nT4.3",
+   "parent_key": "nT4",
+   "level": "topic",
+   "code": "T4.3",
+   "title": "Travel and transport",
+   "sort_order": 3
+  },
+  {
+   "key": "nT4.4",
+   "parent_key": "nT4",
+   "level": "topic",
+   "code": "T4.4",
+   "title": "The media",
+   "sort_order": 4
+  },
+  {
+   "key": "nT4.5",
+   "parent_key": "nT4",
+   "level": "topic",
+   "code": "T4.5",
+   "title": "Information and communication technology",
+   "sort_order": 5
+  },
+  {
+   "key": "nT5",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "T5",
+   "title": "Social activities, fitness and health",
+   "sort_order": 8
+  },
+  {
+   "key": "nT5.1",
+   "parent_key": "nT5",
+   "level": "topic",
+   "code": "T5.1",
+   "title": "Special occasions",
+   "sort_order": 1
+  },
+  {
+   "key": "nT5.2",
+   "parent_key": "nT5",
+   "level": "topic",
+   "code": "T5.2",
+   "title": "Hobbies, interests, sports and exercise",
+   "sort_order": 2
+  },
+  {
+   "key": "nT5.3",
+   "parent_key": "nT5",
+   "level": "topic",
+   "code": "T5.3",
+   "title": "Shopping and money matters",
+   "sort_order": 3
+  },
+  {
+   "key": "nT5.4",
+   "parent_key": "nT5",
+   "level": "topic",
+   "code": "T5.4",
+   "title": "Accidents, injuries, common ailments and health issues",
+   "sort_order": 4
+  },
+  {
+   "key": "nT5.5",
+   "parent_key": "nT5",
+   "level": "topic",
+   "code": "T5.5",
+   "title": "Food and drink",
+   "sort_order": 5,
+   "keywords": [
+    "objective ao",
+    "bangla",
+    "translation",
+    "reading",
+    "vocabulary",
+    "required",
+    "range",
+    "worth",
+    "convey",
+    "written bangla",
+    "multiple-choice short-response",
+    "texts",
+    "written",
+    "tasks",
+    "three",
+    "spoken",
+    "structures",
+    "list",
+    "grammar",
+    "accurately"
+   ]
+  }
+ ],
+ "papers": {
+  "1": [
+   "nA",
+   "nB",
+   "nC",
+   "nT1",
+   "nT2",
+   "nT3",
+   "nT4",
+   "nT5"
+  ]
+ }
+}
