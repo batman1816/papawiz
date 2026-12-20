@@ -40,8 +40,8 @@ DEFAULTS = {
     "catalog": f"{SCRATCH}/ingest/catalog.json",
 }
 BUCKET = "question-assets"
-STORAGE_LIMIT = 900 * 1024 * 1024
-DB_LIMIT = 470 * 1024 * 1024
+STORAGE_LIMIT = 850 * 1000 * 1000
+DB_LIMIT = 400 * 1000 * 1000
 
 
 def now() -> str:
@@ -152,6 +152,10 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="no upload/RPC; write payload + crops to --out")
     ap.add_argument("--out", default=None)
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--recent-first", action="store_true",
+                    help="all syllabuses' 2023-2025 papers first (priority order), then 2021-2022")
+    ap.add_argument("--log-file", default=None, help="progress log (default: logs/run-<time>.log)")
+    ap.add_argument("--status-file", default=None, help="one-line status file rewritten after every job")
     for k, v in DEFAULTS.items():
         ap.add_argument("--" + k.replace("_", "-"), default=v)
     a = ap.parse_args(argv)
@@ -182,12 +186,31 @@ def main(argv=None) -> int:
         if st == "failed" and not (a.retry_failed or a.redo or a.only):
             continue
         todo.append(j)
+    if a.recent_first:
+        todo.sort(key=lambda j: j["year"] < 2023)        # stable: keeps priority order inside each pass
     if a.limit:
         todo = todo[: a.limit]
 
     os.makedirs(a.log_dir, exist_ok=True)
     os.makedirs(a.pdf_dir, exist_ok=True)
-    log = Log(os.path.join(a.log_dir, time.strftime("run-%Y%m%d-%H%M%S.log")))
+    log = Log(a.log_file or os.path.join(a.log_dir, time.strftime("run-%Y%m%d-%H%M%S.log")))
+    last_budget = [0, 0]
+
+    def write_status(note=""):
+        if not a.status_file:
+            return
+        line = (f"{now()} done {done_n[0]}/{len(todo)} ingested {counters['ingested']} skipped {counters['skipped']} "
+                f"failed {counters['failed']} | DB {last_budget[1] / 1e6:.1f} MB (stop {DB_LIMIT / 1e6:.0f}) | "
+                f"storage {last_budget[0] / 1e6:.1f} MB (+{counters['crop_bytes'] / 1e6:.1f} MB since check, stop "
+                f"{STORAGE_LIMIT / 1e6:.0f}) | last {last_syll[0]} {note}")
+        try:
+            with slock:
+                tmp = a.status_file + ".tmp"
+                with open(tmp, "w") as f:
+                    f.write(line.strip() + "\n")
+                os.replace(tmp, a.status_file)
+        except OSError:
+            pass
     log(f"start: {len(todo)} jobs to do (of {len(jobs)}), dry_run={a.dry_run}")
 
     from fetch import Fetcher, FetchError
@@ -201,6 +224,7 @@ def main(argv=None) -> int:
         if missing:
             log("no syllabus version for", missing, "- those jobs are skipped")
         sto, dbb = budget(sb)
+        last_budget[:] = [sto, dbb]
         log(f"budget at start: storage {sto / 1e6:.1f} MB, database {dbb / 1e6:.1f} MB")
         if sto > STORAGE_LIMIT or dbb > DB_LIMIT:
             log("budget already reached; nothing done")
@@ -311,6 +335,7 @@ def main(argv=None) -> int:
         extra = f"q={rec.get('questions')} ok={rec.get('approved')} rev={rec.get('needs_review')} " \
                 f"crops={rec.get('crop_bytes', 0) / 1e6:.2f}MB" if rec["status"] in ("ingested", "dry") else rec.get("reason", "")
         log(f"[{done_n[0]}/{len(todo)}] {job['key']} {rec['status']} {extra} {rec.get('secs')}s")
+        write_status()
 
     def pipeline(job):
         t0 = time.time()
@@ -348,9 +373,12 @@ def main(argv=None) -> int:
             since_check = 0
             try:
                 sto, dbb = budget(sb)
+                last_budget[:] = [sto, dbb]
+                counters["crop_bytes"] = 0
                 log(f"budget: storage {sto / 1e6:.1f} MB, database {dbb / 1e6:.1f} MB")
                 if sto > STORAGE_LIMIT or dbb > DB_LIMIT:
                     log("budget reached: stopping before", job["key"])
+                    write_status("STOPPED: budget reached")
                     stop.set()
                     break
             except Exception as e:  # noqa: BLE001
@@ -371,6 +399,9 @@ def main(argv=None) -> int:
         try:
             sto, dbb = budget(sb)
             log(f"budget at end: storage {sto / 1e6:.1f} MB, database {dbb / 1e6:.1f} MB")
+            last_budget[:] = [sto, dbb]
+            counters["crop_bytes"] = 0
+            write_status("FINISHED" if not stop.is_set() else "STOPPED: budget reached")
         except Exception:  # noqa: BLE001
             pass
     return 0

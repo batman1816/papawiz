@@ -20,7 +20,7 @@ STRICT_MARK = re.compile(r"^(?:d?M|DM|A|B)(\d)(?:ft|FT|\*)?$")
 TOTAL_RE = re.compile(r"total\s+for\s+question\s+(\d{1,2})\s*(?:=|is)\s*(\d{1,3})\s*marks?", re.I)
 HEADER_Q = re.compile(r"^(question|qu\.?|q)$", re.I)
 HEADER_M = re.compile(r"^marks?$", re.I)
-MAX_TEXT = 2000
+MAX_TEXT = 900
 
 
 @dataclass

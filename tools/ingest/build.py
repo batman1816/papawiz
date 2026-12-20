@@ -24,7 +24,7 @@ LICENCE = {
 }
 LICENCE_NOTES = ("Past paper imported at the platform owner's instruction from a public index; "
                  "redistribution rights not verified.")
-MAX_Q_TEXT = 1500
+MAX_Q_TEXT = 500           # search text only (the crop is the question); keeps the trigram index small
 INSERT_REF = re.compile(r"\binsert\b|\bsource\s+[A-H1-9]\b|\btext\s+[A-D]\b|\bpassage\b|\bcase study\b|\bextract\b", re.I)
 
 # ---------------------------------------------------------------- small helpers
