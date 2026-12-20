@@ -109,3 +109,17 @@ describe("helpers", () => {
     expect(daysUntil("2000-01-01")).toBe(0);
   });
 });
+
+import { approveAllSchema, restoreQuestionSchema } from "../schemas";
+
+describe("review undo and accept all", () => {
+  it("accept all needs an explicit yes", () => {
+    expect(approveAllSchema.safeParse({ confirm: "yes" }).success).toBe(true);
+    expect(approveAllSchema.safeParse({ confirm: "" }).success).toBe(false);
+    expect(approveAllSchema.safeParse({}).success).toBe(false);
+  });
+  it("restore takes one question id", () => {
+    expect(restoreQuestionSchema.safeParse({ question_id: "010ef8de-c4ce-4cd4-bbc9-49a0c7a3e162" }).success).toBe(true);
+    expect(restoreQuestionSchema.safeParse({ question_id: "nope" }).success).toBe(false);
+  });
+});

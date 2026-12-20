@@ -69,6 +69,10 @@ export const reviewQuestionSchema = z.object({
   decision: z.enum(["approve", "reject"], { error: "choose approve or reject." }),
 });
 
+export const restoreQuestionSchema = z.object({ question_id: id });
+
+export const approveAllSchema = z.object({ confirm: z.literal("yes", { error: "confirm first." }) });
+
 export const reviewItemSchema = z.object({
   item_id: id,
   outcome: z.enum(["resolved", "dismissed"], { error: "choose resolve or dismiss." }),
