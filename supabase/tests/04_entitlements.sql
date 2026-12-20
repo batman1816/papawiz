@@ -6,7 +6,7 @@ do $$
 declare
   u uuid := '00000000-0000-4000-8000-00000000000a';
   v uuid := '00000000-0000-4000-8000-00000000000b';
-  v_premium uuid := (select id from public.plans where slug = 'premium_monthly');
+  v_premium uuid := (select id from public.plans where slug = 'premium');
   v_sub uuid;
 begin
   -- free user (no subscription): no premium features; nothing to count for paper generation

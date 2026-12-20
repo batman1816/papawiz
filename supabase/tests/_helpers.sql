@@ -81,7 +81,7 @@ declare
 begin
   select v.id into v_ver
   from public.syllabus_versions v join public.syllabuses s on s.id = v.syllabus_id
-  where s.code = '0580' and v.status = 'active';
+  where s.code = '0580' and s.board_id = (select id from public.exam_boards where slug = 'cambridge-international') and v.status = 'active';
   select d.id into v_doc from public.source_documents d where d.kind = 'syllabus' limit 1;
   insert into public.questions (source_document_id, syllabus_version_id, question_number, status, licence_status,
                                 verified_at, stem)

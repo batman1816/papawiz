@@ -5,41 +5,41 @@
 begin;
 
 -- lookups
-insert into public.question_types (id, slug, name, description) values ('6a3a0f80-9090-56cd-a850-696db104b5f9', 'multiple_choice', 'Multiple choice', 'One correct option from a list');
-insert into public.question_types (id, slug, name, description) values ('4377bb8e-c983-52e8-b9f6-b3bf3c578bde', 'short_answer', 'Short answer', 'A brief written or numerical answer');
-insert into public.question_types (id, slug, name, description) values ('294b9250-525d-5c8d-ae0c-b77804eb2cca', 'structured', 'Structured', 'Several linked parts building on each other');
-insert into public.question_types (id, slug, name, description) values ('4744bdf2-e2f8-5453-84e6-f410383cfbaa', 'essay', 'Extended response', 'Explain, describe or discuss in sentences');
-insert into public.question_types (id, slug, name, description) values ('6e75a250-8603-5a49-91ef-f345bf31fdec', 'calculation', 'Calculation', 'Numerical working leading to a value');
-insert into public.question_types (id, slug, name, description) values ('bfbe5c29-a9c9-56d8-9c57-105f0bd7cf04', 'data_response', 'Data response', 'Answers based on a table, graph or data set');
-insert into public.question_types (id, slug, name, description) values ('dd71f010-be93-5f4e-b8cd-8ce582231e7f', 'diagram_based', 'Diagram based', 'Answers based on a given diagram');
-insert into public.difficulty_levels (id, slug, name, rank) values ('e2a4d51f-fb55-5ccb-b246-d8f14226a56c', 'easy', 'Easy', 1);
-insert into public.difficulty_levels (id, slug, name, rank) values ('89591b97-b289-514d-b599-4dfd7ee43efb', 'medium', 'Medium', 2);
-insert into public.difficulty_levels (id, slug, name, rank) values ('8d0a9cc3-9a21-505a-92dd-876c69c6789c', 'hard', 'Hard', 3);
+insert into public.question_types (id, slug, name, description) values ('6a3a0f80-9090-56cd-a850-696db104b5f9', 'multiple_choice', 'Multiple choice', 'One correct option from a list') on conflict do nothing;
+insert into public.question_types (id, slug, name, description) values ('4377bb8e-c983-52e8-b9f6-b3bf3c578bde', 'short_answer', 'Short answer', 'A brief written or numerical answer') on conflict do nothing;
+insert into public.question_types (id, slug, name, description) values ('294b9250-525d-5c8d-ae0c-b77804eb2cca', 'structured', 'Structured', 'Several linked parts building on each other') on conflict do nothing;
+insert into public.question_types (id, slug, name, description) values ('4744bdf2-e2f8-5453-84e6-f410383cfbaa', 'essay', 'Extended response', 'Explain, describe or discuss in sentences') on conflict do nothing;
+insert into public.question_types (id, slug, name, description) values ('6e75a250-8603-5a49-91ef-f345bf31fdec', 'calculation', 'Calculation', 'Numerical working leading to a value') on conflict do nothing;
+insert into public.question_types (id, slug, name, description) values ('bfbe5c29-a9c9-56d8-9c57-105f0bd7cf04', 'data_response', 'Data response', 'Answers based on a table, graph or data set') on conflict do nothing;
+insert into public.question_types (id, slug, name, description) values ('dd71f010-be93-5f4e-b8cd-8ce582231e7f', 'diagram_based', 'Diagram based', 'Answers based on a given diagram') on conflict do nothing;
+insert into public.difficulty_levels (id, slug, name, rank) values ('e2a4d51f-fb55-5ccb-b246-d8f14226a56c', 'easy', 'Easy', 1) on conflict do nothing;
+insert into public.difficulty_levels (id, slug, name, rank) values ('89591b97-b289-514d-b599-4dfd7ee43efb', 'medium', 'Medium', 2) on conflict do nothing;
+insert into public.difficulty_levels (id, slug, name, rank) values ('8d0a9cc3-9a21-505a-92dd-876c69c6789c', 'hard', 'Hard', 3) on conflict do nothing;
 insert into public.tags (id, slug, name) values ('eed4c80b-f250-5304-88db-ca059856c92b', 'calculator', 'Calculator');
 insert into public.tags (id, slug, name) values ('71582482-ee40-5acd-afc7-fd4046ae3a75', 'non-calculator', 'Non-calculator');
 insert into public.tags (id, slug, name) values ('0c97c810-25d9-572b-a970-7da175923347', 'multi-step', 'Multi-step');
 insert into public.tags (id, slug, name) values ('1499d15b-bd57-5a3e-8daf-651e2fe65571', 'practical', 'Practical skills');
 
 -- plans and features (the free plan has no feature rows: paper generation is unlimited)
-insert into public.plans (id, slug, name, is_active) values ('3661636e-1356-508c-952d-c467b1be7d4c', 'free', 'Free', true);
-insert into public.plans (id, slug, name, is_active) values ('53908696-51d1-528f-8359-762afc3823dc', 'premium_monthly', 'Premium (monthly)', true);
-insert into public.plan_features (plan_id, feature_key, limit_value) values ('53908696-51d1-528f-8359-762afc3823dc', 'pdf.no_platform_watermark', null);
-insert into public.plan_features (plan_id, feature_key, limit_value) values ('53908696-51d1-528f-8359-762afc3823dc', 'pdf.custom_watermark', null);
-insert into public.plan_features (plan_id, feature_key, limit_value) values ('53908696-51d1-528f-8359-762afc3823dc', 'pdf.custom_branding', null);
-insert into public.plan_features (plan_id, feature_key, limit_value) values ('53908696-51d1-528f-8359-762afc3823dc', 'templates.save', 50);
-insert into public.plan_features (plan_id, feature_key, limit_value) values ('53908696-51d1-528f-8359-762afc3823dc', 'ai.generate', null);
-insert into public.plan_features (plan_id, feature_key, limit_value) values ('53908696-51d1-528f-8359-762afc3823dc', 'ai.answers', null);
-insert into public.plan_features (plan_id, feature_key, limit_value) values ('53908696-51d1-528f-8359-762afc3823dc', 'ai.mark_schemes', null);
-insert into public.plan_features (plan_id, feature_key, limit_value) values ('53908696-51d1-528f-8359-762afc3823dc', 'ai.monthly_credits', 200);
-insert into public.paper_templates (id, owner_user_id, name, settings, schema_version) values ('bd1342d7-ac8e-5a6a-91de-52e785a509e6', null, 'Classic exam paper', '{"cover":{"show":true},"header":{"left":"{title}","right":"{date}"},"footer":{"center":"Page {page} of {pages}"},"typography":{"font":"serif","size_pt":11},"margins_mm":[20,18,20,18],"watermark":{"kind":"platform"}}'::jsonb, 1);
+insert into public.plans (id, slug, name, is_active) values ('3661636e-1356-508c-952d-c467b1be7d4c', 'free', 'Free', true) on conflict do nothing;
+insert into public.plans (id, slug, name, is_active) values ('f0a4d8e3-1240-520b-9c10-b1e735b72eb7', 'premium', 'Premium', true) on conflict do nothing;
+insert into public.plan_features (plan_id, feature_key, limit_value) values ('f0a4d8e3-1240-520b-9c10-b1e735b72eb7', 'pdf.no_platform_watermark', null) on conflict do nothing;
+insert into public.plan_features (plan_id, feature_key, limit_value) values ('f0a4d8e3-1240-520b-9c10-b1e735b72eb7', 'pdf.custom_watermark', null) on conflict do nothing;
+insert into public.plan_features (plan_id, feature_key, limit_value) values ('f0a4d8e3-1240-520b-9c10-b1e735b72eb7', 'pdf.custom_branding', null) on conflict do nothing;
+insert into public.plan_features (plan_id, feature_key, limit_value) values ('f0a4d8e3-1240-520b-9c10-b1e735b72eb7', 'templates.save', 50) on conflict do nothing;
+insert into public.plan_features (plan_id, feature_key, limit_value) values ('f0a4d8e3-1240-520b-9c10-b1e735b72eb7', 'ai.generate', null) on conflict do nothing;
+insert into public.plan_features (plan_id, feature_key, limit_value) values ('f0a4d8e3-1240-520b-9c10-b1e735b72eb7', 'ai.answers', null) on conflict do nothing;
+insert into public.plan_features (plan_id, feature_key, limit_value) values ('f0a4d8e3-1240-520b-9c10-b1e735b72eb7', 'ai.mark_schemes', null) on conflict do nothing;
+insert into public.plan_features (plan_id, feature_key, limit_value) values ('f0a4d8e3-1240-520b-9c10-b1e735b72eb7', 'ai.monthly_credits', 200) on conflict do nothing;
+insert into public.paper_templates (id, owner_user_id, name, settings, schema_version) values ('bd1342d7-ac8e-5a6a-91de-52e785a509e6', null, 'Classic exam paper', '{"cover":{"show":true},"header":{"left":"{title}","right":"{date}"},"footer":{"center":"Page {page} of {pages}"},"typography":{"font":"serif","size_pt":11},"margins_mm":[20,18,20,18],"watermark":{"kind":"platform"}}'::jsonb, 1) on conflict do nothing;
 
 -- academic structure
 insert into public.exam_boards (id, slug, name, short_name, country_code, website_url) values ('2b678a30-0f2b-5c3a-9f93-10c7f96ed05d', 'cambridge-international', 'Cambridge International (sample)', 'CIE', 'GB', 'https://example.org/sample-board-a');
 insert into public.exam_boards (id, slug, name, short_name, country_code, website_url) values ('dca07ad2-7169-5ea5-9643-28ddedf6317a', 'pearson-edexcel', 'Pearson Edexcel (sample)', 'Edexcel', 'GB', 'https://example.org/sample-board-b');
 insert into public.qualifications (id, board_id, slug, name, level_label) values ('a22eaa59-e13f-5a64-8369-90d6355504f7', '2b678a30-0f2b-5c3a-9f93-10c7f96ed05d', 'igcse', 'IGCSE', 'Level 1/2');
 insert into public.qualifications (id, board_id, slug, name, level_label) values ('cbebc2d2-a920-550e-906e-0dacf116bfa6', 'dca07ad2-7169-5ea5-9643-28ddedf6317a', 'international-gcse', 'International GCSE', 'Level 1/2');
-insert into public.subjects (id, slug, name) values ('42f6b8ce-f6b4-5843-9de9-83fc9846cd8d', 'mathematics', 'Mathematics');
-insert into public.subjects (id, slug, name) values ('c990a094-4ef7-56ca-b566-b14b0cb5bb1a', 'physics', 'Physics');
+insert into public.subjects (id, slug, name) values ('42f6b8ce-f6b4-5843-9de9-83fc9846cd8d', 'mathematics', 'Mathematics') on conflict do nothing;
+insert into public.subjects (id, slug, name) values ('c990a094-4ef7-56ca-b566-b14b0cb5bb1a', 'physics', 'Physics') on conflict do nothing;
 insert into public.syllabuses (id, board_id, qualification_id, subject_id, code, title) values ('44bb622e-2d20-57ad-917a-d88303982c2a', '2b678a30-0f2b-5c3a-9f93-10c7f96ed05d', 'a22eaa59-e13f-5a64-8369-90d6355504f7', '42f6b8ce-f6b4-5843-9de9-83fc9846cd8d', '0580', 'Mathematics (sample syllabus)');
 insert into public.source_documents (id, kind, exam_paper_id, storage_provider, external_file_id, external_folder_id, file_name, mime_type, size_bytes, page_count, sha256, licence_status, rights_holder, provenance, ingestion_status) values ('0ec94899-a805-5958-80c0-f5d0c514fc00', 'syllabus', null, 'gdrive', 'fake-drive-005b36e4d4868254d4077412', 'fake-folder-23517248c5ac', '0580_syllabus_2020-2022_sample.pdf', 'application/pdf', 201013, 40, 'd914379e6d94b63ba3b54faa58031eb1a7d662e8281829c5424a6272d22c12b4', 'permitted', 'PapaWiz sample data', '{"source":"original sample written for testing"}'::jsonb, 'processed');
 insert into public.syllabus_versions (id, syllabus_id, version_label, first_exam_year, last_exam_year, effective_from, effective_to, status, syllabus_document_id) values ('8d6794b9-102c-5eb1-9472-901e93383d92', '44bb622e-2d20-57ad-917a-d88303982c2a', '2020–2022', 2020, 2022, '2019-09-01', '2022-12-31', 'retired', '0ec94899-a805-5958-80c0-f5d0c514fc00');

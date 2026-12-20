@@ -42,12 +42,15 @@ begin
                             or not exists (select 1 from public.mark_schemes m where m.part_id = p.id and m.marks = p.marks))),
     'leaf parts need answers and mark schemes';
 
-  -- academic structure
-  assert (select count(*) from public.exam_boards) = 2, '2 boards';
-  assert (select count(*) from public.qualifications) = 2, '2 qualifications';
-  assert (select count(*) from public.subjects) = 2, '2 subjects';
-  assert (select count(*) from public.syllabuses) = 2, '2 syllabuses';
-  assert (select bool_and(c = 2) from (select count(*) c from public.syllabus_versions group by syllabus_id) x), '2 versions each';
+  -- academic structure (the sample boards; real reference boards come from the 018 migration)
+  assert (select count(*) from public.exam_boards where name like '%(sample)') = 2, '2 sample boards';
+  assert (select count(*) from public.qualifications q join public.exam_boards b on b.id = q.board_id
+          where b.name like '%(sample)') = 2, '2 sample qualifications';
+  assert (select count(*) from public.syllabuses s join public.exam_boards b on b.id = s.board_id
+          where b.name like '%(sample)') = 2, '2 sample syllabuses';
+  assert (select bool_and(c = 2) from (select count(*) c from public.syllabus_versions v
+          join public.syllabuses s on s.id = v.syllabus_id join public.exam_boards b on b.id = s.board_id
+          where b.name like '%(sample)' group by v.syllabus_id) x), '2 versions each';
   assert (select max(nlevel(path)) from public.syllabus_nodes) = 3, 'topic trees are 3 levels deep';
   assert (select array_agg(distinct year order by year) from public.exam_sessions) = array[2022, 2023, 2024, 2025], 'sessions 2022-2025';
   assert (select count(*) from public.exam_papers) >= 30, 'exam papers seeded';
@@ -58,7 +61,7 @@ begin
     'Drive ids are fake';
 
   -- plans
-  assert (select array_agg(slug order by slug) from public.plans) = array['free', 'premium_monthly'], 'plans';
+  assert (select array_agg(slug order by slug) from public.plans) = array['free', 'premium'], 'plans';
   assert not exists (select 1 from public.plan_features f join public.plans p on p.id = f.plan_id where p.slug = 'free'),
     'free plan has no feature rows';
 

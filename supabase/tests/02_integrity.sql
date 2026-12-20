@@ -19,8 +19,8 @@ do $$
 declare
   v_v1 uuid; v_v2 uuid; v_parent_v1 uuid; v_chapter uuid; v_sub uuid;
 begin
-  select v.id into v_v1 from public.syllabus_versions v join public.syllabuses s on s.id = v.syllabus_id where s.code = '0580' and v.status = 'retired';
-  select v.id into v_v2 from public.syllabus_versions v join public.syllabuses s on s.id = v.syllabus_id where s.code = '0580' and v.status = 'active';
+  select v.id into v_v1 from public.syllabus_versions v join public.syllabuses s on s.id = v.syllabus_id where s.code = '0580' and s.board_id = (select id from public.exam_boards where slug = 'cambridge-international') and v.status = 'retired';
+  select v.id into v_v2 from public.syllabus_versions v join public.syllabuses s on s.id = v.syllabus_id where s.code = '0580' and s.board_id = (select id from public.exam_boards where slug = 'cambridge-international') and v.status = 'active';
   select id into v_parent_v1 from public.syllabus_nodes where syllabus_version_id = v_v1 and code = 'C1';
   perform tests.expect_error(format(
     'insert into public.syllabus_nodes (syllabus_version_id, parent_id, level, title) values (%L, %L, %L, %L)',

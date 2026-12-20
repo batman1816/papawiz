@@ -22,7 +22,7 @@ begin
   insert into ids values ('req_a', v_req);
   insert into public.ai_generation_requests (user_id, status) values (b, 'succeeded');
   insert into public.subscriptions (user_id, plan_id, status, current_period_end)
-    values (b, (select id from public.plans where slug = 'premium_monthly'), 'active', now() + interval '30 days');
+    values (b, (select id from public.plans where slug = 'premium'), 'active', now() + interval '30 days');
   -- one inactive board that nobody outside staff may see
   insert into public.exam_boards (slug, name, is_active) values ('hidden-board', 'Hidden board', false);
 end $$;
@@ -31,7 +31,7 @@ end $$;
 do $$
 begin
   perform tests.login_anon();
-  assert (select count(*) from public.exam_boards) = 2, 'anon sees the 2 active boards';
+  assert (select count(*) from public.exam_boards) = 4, 'anon sees the 4 active boards (2 sample, 2 reference)';
   assert not exists (select 1 from public.exam_boards where slug = 'hidden-board'), 'anon does not see inactive boards';
   assert (select count(*) from public.syllabus_nodes) > 0, 'anon reads the topic tree';
   assert (select count(*) from public.question_types) = 7, 'anon reads question types';
@@ -58,7 +58,7 @@ begin
   perform tests.login(a);
 
   -- catalogue yes, question content no
-  assert (select count(*) from public.exam_boards) = 2, 'user sees active boards';
+  assert (select count(*) from public.exam_boards) = 4, 'user sees active boards';
   assert (select count(*) from public.questions) = 0, 'user cannot read questions';
   assert (select count(*) from public.question_parts) = 0, 'user cannot read parts';
   assert (select count(*) from public.question_assets) = 0, 'user cannot read assets';
@@ -103,7 +103,7 @@ begin
   -- subscriptions / entitlements / roles: read own at most, never write
   assert (select count(*) from public.subscriptions) = 0, 'a has no subscription and cannot see b''s';
   perform tests.expect_error(format('insert into public.subscriptions (user_id, plan_id, status) values (%L, %L, %L)',
-    a, (select id from public.plans where slug = 'premium_monthly'), 'active'), '42501', 'user cannot grant itself premium');
+    a, (select id from public.plans where slug = 'premium'), 'active'), '42501', 'user cannot grant itself premium');
   perform tests.expect_error(format('insert into public.entitlement_overrides (user_id, feature_key) values (%L, %L)', a, 'ai.generate'), '42501', 'user cannot add overrides');
   perform tests.expect_error(format('insert into public.user_roles (user_id, role) values (%L, %L)', a, 'admin'), '42501', 'user cannot make itself admin');
   assert (select count(*) from public.plans) = 2, 'signed-in users read the plan catalogue';
@@ -158,7 +158,7 @@ begin
   assert (select count(*) from public.audit_log) = 0, 'audit log is admin-only';
   assert (select count(*) from public.ai_provider_configs) = 0, 'AI provider config is admin-only';
   perform tests.expect_error(format('insert into public.subscriptions (user_id, plan_id, status) values (%L, %L, %L)',
-    editor, (select id from public.plans where slug = 'premium_monthly'), 'active'), '42501', 'editor cannot grant subscriptions');
+    editor, (select id from public.plans where slug = 'premium'), 'active'), '42501', 'editor cannot grant subscriptions');
   perform tests.logout();
 
   -- reviewer: reads and approves, cannot create content
@@ -176,7 +176,7 @@ begin
   perform tests.login(admin);
   assert (select count(*) from public.audit_log) > 0, 'admin reads audit log';
   insert into public.user_roles (user_id, role) values ('00000000-0000-4000-8000-00000000000b', 'reviewer');
-  insert into public.subscriptions (user_id, plan_id, status) values ('00000000-0000-4000-8000-00000000000a', (select id from public.plans where slug = 'premium_monthly'), 'active');
+  insert into public.subscriptions (user_id, plan_id, status) values ('00000000-0000-4000-8000-00000000000a', (select id from public.plans where slug = 'premium'), 'active');
   perform tests.expect_error('update public.audit_log set action = ''delete''', '42501', 'admin cannot edit audit log');
   perform tests.logout();
 end $$;
