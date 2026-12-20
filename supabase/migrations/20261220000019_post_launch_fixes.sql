@@ -27,6 +27,7 @@ begin
 end
 $$;
 
+drop trigger if exists answers_default_content on public.answers;
 create trigger answers_default_content
   before insert or update on public.answers
   for each row execute function public.answers_default_content();
