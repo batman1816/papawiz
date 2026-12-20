@@ -1,0 +1,139 @@
+{
+ "syllabus_code": "4EB1",
+ "board": "edexcel",
+ "source": {
+  "title": "Pearson Edexcel International GCSE (9-1) English Language B specification",
+  "edition": "Issue 4 (specification first examined in June 2018)",
+  "url": "https://qualifications.pearson.com/content/dam/pdf/International GCSE/English Language B/2016/Specification and sample assessments/international-gcse-english-lang-b-specification.pdf",
+  "notes": [
+   "A skills subject: the tree follows the assessment structure of the single examined component (three sections)."
+  ]
+ },
+ "nodes": [
+  {
+   "key": "nC1",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "C1",
+   "title": "Component 1: Reading and Writing",
+   "sort_order": 1,
+   "keywords": [
+    "text types",
+    "transactional",
+    "selections",
+    "non-fiction",
+    "letters",
+    "fiction",
+    "feeds",
+    "articles",
+    "unseen extracts",
+    "types studied",
+    "techniques planning",
+    "talk letter",
+    "substantial pieces",
+    "speech talk",
+    "speeches journals",
+    "significant demands",
+    "reviews speeches",
+    "reference book",
+    "read substantial",
+    "reading study"
+   ]
+  },
+  {
+   "key": "nC1.A",
+   "parent_key": "nC1",
+   "level": "topic",
+   "code": "C1.A",
+   "title": "Section A: Reading",
+   "sort_order": 1,
+   "keywords": [
+    "unseen text",
+    "two previously",
+    "text extracts",
+    "previously unseen",
+    "previously",
+    "writers",
+    "structural devices",
+    "perspectives ao",
+    "explore links",
+    "effects ao",
+    "ao explore",
+    "ao",
+    "unseen",
+    "two",
+    "structural",
+    "short",
+    "related",
+    "long-answer",
+    "links",
+    "linguistic"
+   ]
+  },
+  {
+   "key": "nC1.B",
+   "parent_key": "nC1",
+   "level": "topic",
+   "code": "C1.B",
+   "title": "Section B: Reading and Writing",
+   "sort_order": 2,
+   "keywords": [
+    "texts involving",
+    "task based",
+    "source texts",
+    "presented",
+    "based",
+    "purposes",
+    "audience",
+    "spelling grammar",
+    "specific purposes",
+    "sentence structures",
+    "perspectives ao",
+    "imaginatively adapting",
+    "communicate effectively",
+    "audiences ao",
+    "ao communicate",
+    "accurate spelling",
+    "ao",
+    "vocabulary",
+    "tone",
+    "task"
+   ]
+  },
+  {
+   "key": "nC1.C",
+   "parent_key": "nC1",
+   "level": "topic",
+   "code": "C1.C",
+   "title": "Section C: Writing",
+   "sort_order": 3,
+   "keywords": [
+    "spoken language",
+    "language endorsement",
+    "access arrangements",
+    "spoken",
+    "presentation",
+    "record sheet",
+    "malpractice",
+    "pearson",
+    "standard english",
+    "spoken standard",
+    "reasonable adjustments",
+    "endorsement",
+    "grade",
+    "criteria",
+    "special consideration",
+    "pearson com",
+    "international gcse",
+    "centre",
+    "adjustment",
+    "access"
+   ]
+  }
+ ],
+ "papers": {
+  "1": [
+   "nC1"
+  ]
+ }
+}

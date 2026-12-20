@@ -1,0 +1,376 @@
+{
+ "syllabus_code": "4EA1",
+ "board": "edexcel",
+ "source": {
+  "title": "Pearson Edexcel International GCSE (9-1) English Language (Specification A) specification",
+  "edition": "Issue 7, August 2025 (specification first examined in June 2018)",
+  "url": "https://qualifications.pearson.com/content/dam/pdf/International GCSE/English Language A/2016/Specification and sample assessments/9781446954379-int-gcse-englang-a-iss6-02-02-2023.pdf",
+  "notes": [
+   "A skills subject: the tree follows the assessment structure (components and sections); the reading sections list the Pearson Edexcel International GCSE English Anthology texts they draw on. Component 3 (coursework alternative to Component 2) is not a question paper and is left out."
+  ]
+ },
+ "nodes": [
+  {
+   "key": "nP1",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "P1",
+   "title": "Component 1: Non-fiction Texts and Transactional Writing",
+   "sort_order": 1,
+   "keywords": [
+    "text types",
+    "types",
+    "reviews",
+    "letters",
+    "explorer",
+    "beyond",
+    "articles",
+    "skills",
+    "percent",
+    "develop",
+    "you've got",
+    "yen mah",
+    "unseen non-fiction",
+    "types studied",
+    "story chimamanda",
+    "speech letter",
+    "speeches journals",
+    "single story",
+    "review text",
+    "reviews speeches"
+   ]
+  },
+  {
+   "key": "nP1.A",
+   "parent_key": "nP1",
+   "level": "topic",
+   "code": "P1.A",
+   "title": "Section A: Non-fiction texts",
+   "sort_order": 1,
+   "keywords": [
+    "unseen extract",
+    "text previously",
+    "reading time",
+    "previously unseen",
+    "allocate hour",
+    "ao",
+    "perspectives",
+    "explore links",
+    "effects ao",
+    "ao explore",
+    "writers",
+    "previously",
+    "long-answer",
+    "texts selecting",
+    "structural devices",
+    "perspectives ao",
+    "ao read",
+    "read",
+    "objectives ao",
+    "unseen"
+   ]
+  },
+  {
+   "key": "nP1.A.1",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.1",
+   "title": "From The Danger of a Single Story – Chimamanda Ngozi Adichie",
+   "sort_order": 1
+  },
+  {
+   "key": "nP1.A.2",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.2",
+   "title": "From A Passage to Africa – George Alagiah",
+   "sort_order": 2
+  },
+  {
+   "key": "nP1.A.3",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.3",
+   "title": "From The Explorer’s Daughter – Kari Herbert",
+   "sort_order": 3
+  },
+  {
+   "key": "nP1.A.4",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.4",
+   "title": "Explorers, or boys messing about? Either way, taxpayer gets rescue bill – Steven Morris",
+   "sort_order": 4
+  },
+  {
+   "key": "nP1.A.5",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.5",
+   "title": "From 127 Hours: Between a Rock and a Hard Place – Aron Ralston",
+   "sort_order": 5
+  },
+  {
+   "key": "nP1.A.6",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.6",
+   "title": "Young and dyslexic? You've got it going on – Benjamin Zephaniah",
+   "sort_order": 6
+  },
+  {
+   "key": "nP1.A.7",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.7",
+   "title": "From A Game of Polo with a Headless Goat – Emma Levine",
+   "sort_order": 7
+  },
+  {
+   "key": "nP1.A.8",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.8",
+   "title": "From Beyond the Sky and Earth: A Journey into Bhutan – Jamie Zeppa",
+   "sort_order": 8
+  },
+  {
+   "key": "nP1.A.9",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.9",
+   "title": "From H is for Hawk – Helen Macdonald",
+   "sort_order": 9
+  },
+  {
+   "key": "nP1.A.10",
+   "parent_key": "nP1.A",
+   "level": "subtopic",
+   "code": "P1.A.10",
+   "title": "From Chinese Cinderella – Adeline Yen Mah",
+   "sort_order": 10,
+   "keywords": [
+    "component",
+    "prose texts",
+    "prose",
+    "poetry",
+    "texts"
+   ]
+  },
+  {
+   "key": "nP1.B",
+   "parent_key": "nP1",
+   "level": "topic",
+   "code": "P1.B",
+   "title": "Section B: Transactional Writing",
+   "sort_order": 2,
+   "keywords": [
+    "two prompts",
+    "prompts involving",
+    "purpose",
+    "audience",
+    "task based",
+    "spelling grammar",
+    "specific purposes",
+    "sentence structures",
+    "imaginatively adapting",
+    "communicate effectively",
+    "audiences ao",
+    "ao communicate",
+    "accurate spelling",
+    "ao",
+    "choice",
+    "allocate minutes",
+    "objectives ao",
+    "vocabulary",
+    "tone",
+    "task"
+   ]
+  },
+  {
+   "key": "nP2",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "P2",
+   "title": "Component 2: Poetry and Prose Texts and Imaginative Writing",
+   "sort_order": 2,
+   "keywords": [
+    "prose fiction",
+    "fiction",
+    "skills",
+    "percent",
+    "develop",
+    "prose provided",
+    "percent component",
+    "additional prose",
+    "read",
+    "range",
+    "study",
+    "significant",
+    "qualifications",
+    "provided",
+    "writer craft",
+    "wilfred owen",
+    "unknown girl",
+    "tremain whistle",
+    "tony harrison",
+    "texts disabled"
+   ]
+  },
+  {
+   "key": "nP2.A",
+   "parent_key": "nP2",
+   "level": "topic",
+   "code": "P2.A",
+   "title": "Section A: Poetry and Prose Texts",
+   "sort_order": 1,
+   "keywords": [
+    "gcse english",
+    "ao",
+    "texts selecting",
+    "structural devices",
+    "perspectives ao",
+    "pearson edexcel",
+    "international gcse",
+    "english anthology",
+    "edexcel international",
+    "ao read",
+    "allocate minutes",
+    "objectives ao",
+    "essay",
+    "structural",
+    "selecting",
+    "perspectives",
+    "pearson",
+    "linguistic",
+    "international",
+    "information"
+   ]
+  },
+  {
+   "key": "nP2.A.1",
+   "parent_key": "nP2.A",
+   "level": "subtopic",
+   "code": "P2.A.1",
+   "title": "Disabled – Wilfred Owen",
+   "sort_order": 1
+  },
+  {
+   "key": "nP2.A.2",
+   "parent_key": "nP2.A",
+   "level": "subtopic",
+   "code": "P2.A.2",
+   "title": "‘Out, Out–’ – Robert Frost",
+   "sort_order": 2
+  },
+  {
+   "key": "nP2.A.3",
+   "parent_key": "nP2.A",
+   "level": "subtopic",
+   "code": "P2.A.3",
+   "title": "An Unknown Girl – Moniza Alvi",
+   "sort_order": 3
+  },
+  {
+   "key": "nP2.A.4",
+   "parent_key": "nP2.A",
+   "level": "subtopic",
+   "code": "P2.A.4",
+   "title": "The Bright Lights of Sarajevo – Tony Harrison",
+   "sort_order": 4
+  },
+  {
+   "key": "nP2.A.5",
+   "parent_key": "nP2.A",
+   "level": "subtopic",
+   "code": "P2.A.5",
+   "title": "Still I Rise – Maya Angelou",
+   "sort_order": 5
+  },
+  {
+   "key": "nP2.A.6",
+   "parent_key": "nP2.A",
+   "level": "subtopic",
+   "code": "P2.A.6",
+   "title": "The Story of an Hour – Kate Chopin",
+   "sort_order": 6
+  },
+  {
+   "key": "nP2.A.7",
+   "parent_key": "nP2.A",
+   "level": "subtopic",
+   "code": "P2.A.7",
+   "title": "The Necklace – Guy de Maupassant",
+   "sort_order": 7
+  },
+  {
+   "key": "nP2.A.8",
+   "parent_key": "nP2.A",
+   "level": "subtopic",
+   "code": "P2.A.8",
+   "title": "Significant Cigarettes (from The Road Home) – Rose Tremain",
+   "sort_order": 8
+  },
+  {
+   "key": "nP2.A.9",
+   "parent_key": "nP2.A",
+   "level": "subtopic",
+   "code": "P2.A.9",
+   "title": "Whistle and I’ll Come to You (from The Woman in Black) – Susan Hill",
+   "sort_order": 9
+  },
+  {
+   "key": "nP2.A.10",
+   "parent_key": "nP2.A",
+   "level": "subtopic",
+   "code": "P2.A.10",
+   "title": "Night – Alice Munro",
+   "sort_order": 10,
+   "keywords": [
+    "language specification",
+    "english language",
+    "specification",
+    "language",
+    "english"
+   ]
+  },
+  {
+   "key": "nP2.B",
+   "parent_key": "nP2",
+   "level": "topic",
+   "code": "P2.B",
+   "title": "Section B: Imaginative Writing",
+   "sort_order": 2,
+   "keywords": [
+    "spoken language",
+    "language endorsement",
+    "textual references",
+    "access arrangements",
+    "spoken",
+    "assignment",
+    "presentation",
+    "malpractice",
+    "record sheet",
+    "centre",
+    "standard english",
+    "spoken standard",
+    "reasonable adjustments",
+    "authentication sheet",
+    "criteria",
+    "endorsement",
+    "non-examined",
+    "sheet",
+    "grade",
+    "awarded"
+   ]
+  }
+ ],
+ "papers": {
+  "1": [
+   "nP1"
+  ],
+  "2": [
+   "nP2"
+  ]
+ }
+}
