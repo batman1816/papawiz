@@ -1,11 +1,32 @@
 import type { ReactNode } from "react";
 
-export function AuthHeading({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
+export function AuthHeading({
+  eyebrow,
+  title,
+  sticker,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  sticker?: string;
+  children?: ReactNode;
+}) {
   return (
-    <div className="mb-8">
-      <p className="eyebrow">{eyebrow}</p>
-      <h1 className="mt-3 text-[34px] leading-[1.1]">{title}</h1>
-      {children ? <p className="mt-3 text-[15px] leading-relaxed text-muted">{children}</p> : null}
+    <div className="relative mb-8">
+      {sticker ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/stickers/${sticker}.png`}
+          alt=""
+          aria-hidden="true"
+          width={84}
+          height={84}
+          className="sticker absolute -right-2 -top-6 h-[72px] w-[72px] rotate-12 sm:-right-10 sm:h-[84px] sm:w-[84px]"
+        />
+      ) : null}
+      <p className="label text-c6">{eyebrow}</p>
+      <h1 className="mega mt-4 text-[56px] leading-[0.85] sm:text-[68px]">{title}</h1>
+      {children ? <p className="mt-5 text-[16px] leading-relaxed text-white/70">{children}</p> : null}
     </div>
   );
 }

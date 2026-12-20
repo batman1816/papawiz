@@ -1,40 +1,41 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Inter, Newsreader } from "next/font/google";
-import { SiteFooter } from "@/components/site/SiteFooter";
-import { SiteHeader } from "@/components/site/SiteHeader";
+import { Bricolage_Grotesque, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
-const serif = Newsreader({
+const display = Bricolage_Grotesque({
   subsets: ["latin"],
-  style: ["normal", "italic"],
-  axes: ["opsz"],
-  variable: "--font-newsreader",
+  weight: ["500", "600", "800"],
+  variable: "--font-bricolage",
   display: "swap",
 });
-const sans = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
+const body = Inter_Tight({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter-tight",
+  display: "swap",
+});
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "600"],
+  variable: "--font-jetbrains",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: `${SITE.name}: ${SITE.tagline}`, template: `%s · ${SITE.name}` },
+  title: { default: "papawiz: exam papers from real past papers", template: "%s · papawiz" },
   description: SITE.description,
-  openGraph: { title: SITE.name, description: SITE.description, type: "website", url: SITE.url, siteName: SITE.name },
-  twitter: { card: "summary", title: SITE.name, description: SITE.description },
+  openGraph: { title: "papawiz", description: SITE.description, type: "website", url: SITE.url, siteName: "papawiz" },
+  twitter: { card: "summary", title: "papawiz", description: SITE.description },
 };
 
-export const viewport: Viewport = { themeColor: "#faf9f6" };
+export const viewport: Viewport = { themeColor: "#000000" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable}`}>
-      <body className="flex min-h-dvh flex-col bg-paper text-ink">
-        <SiteHeader />
-        <main id="main" className="flex flex-1 flex-col">
-          {children}
-        </main>
-        <SiteFooter />
-      </body>
+    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
+      <body className="flex min-h-dvh flex-col text-ink">{children}</body>
     </html>
   );
 }

@@ -2,10 +2,10 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-md border border-line-strong bg-white px-3 text-sm text-ink placeholder:text-faint transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:bg-paper-2 disabled:text-muted aria-invalid:border-danger";
+  "w-full rounded-xl border border-line-strong bg-white/[0.04] px-3.5 text-[15px] text-ink placeholder:text-faint transition-colors focus:border-accent focus:bg-white/[0.06] focus:outline-none focus:ring-4 focus:ring-accent/15 disabled:opacity-50 aria-invalid:border-danger";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
-  return <input className={cn(control, "h-10", className)} {...props} />;
+  return <input className={cn(control, "h-12", className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
@@ -14,8 +14,8 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
 
 export function Select({ className, children, ...props }: ComponentProps<"select">) {
   return (
-    <select className={cn(control, "h-10 appearance-none bg-[length:12px] bg-[right_0.75rem_center] bg-no-repeat pr-8", className)}
-      style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2362666d' stroke-width='1.5'/%3E%3C/svg%3E\")" }}
+    <select className={cn(control, "h-12 appearance-none [&>option]:bg-surface-2 bg-[length:12px] bg-[right_0.75rem_center] bg-no-repeat pr-8", className)}
+      style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23a0a0a6' stroke-width='1.5'/%3E%3C/svg%3E\")" }}
       {...props}
     >
       {children}
@@ -24,7 +24,7 @@ export function Select({ className, children, ...props }: ComponentProps<"select
 }
 
 export function Label({ className, ...props }: ComponentProps<"label">) {
-  return <label className={cn("text-[13px] font-medium text-ink", className)} {...props} />;
+  return <label className={cn("text-[13px] font-semibold text-ink", className)} {...props} />;
 }
 
 type FieldProps = {

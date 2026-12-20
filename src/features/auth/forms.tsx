@@ -21,16 +21,16 @@ function invalid(error?: string) {
   return error ? { "aria-invalid": true as const } : {};
 }
 
-export function GoogleButton({ enabled, next, label = "Continue with Google" }: { enabled: boolean; next: string; label?: string }) {
+export function GoogleButton({ enabled, next, label = "continue with google" }: { enabled: boolean; next: string; label?: string }) {
   return (
     <form action={googleSignInAction}>
       <input type="hidden" name="next" value={next} />
-      <SubmitButton variant="secondary" className="w-full" disabled={!enabled} pendingLabel="Opening Google…">
+      <SubmitButton variant="secondary" className="w-full" disabled={!enabled} pendingLabel="opening google…">
         <GoogleLogo />
         {label}
       </SubmitButton>
       {!enabled ? (
-        <p className="mt-2 text-center text-[13px] text-muted">Google sign-in is being switched on. Use your email for now.</p>
+        <p className="mt-2 text-center text-[13px] text-muted">google sign-in is getting switched on. use email for now.</p>
       ) : null}
     </form>
   );
@@ -58,7 +58,7 @@ export function LoginForm({ next }: { next: string }) {
       {state.unconfirmed && state.email ? <ResendConfirmation email={state.email} next={next} /> : null}
       <form action={action} className="space-y-4" noValidate>
         <input type="hidden" name="next" value={next} />
-        <Field label="Email" htmlFor="email" error={state.fieldErrors?.email}>
+        <Field label="email" htmlFor="email" error={state.fieldErrors?.email}>
           <Input
             id="email"
             name="email"
@@ -70,12 +70,12 @@ export function LoginForm({ next }: { next: string }) {
           />
         </Field>
         <Field
-          label="Password"
+          label="password"
           htmlFor="password"
           error={state.fieldErrors?.password}
           aside={
             <Link href="/forgot-password" className="text-[13px] text-accent hover:underline">
-              Forgot password?
+              forgot it?
             </Link>
           }
         >
@@ -88,8 +88,8 @@ export function LoginForm({ next }: { next: string }) {
             {...invalid(state.fieldErrors?.password)}
           />
         </Field>
-        <SubmitButton className="w-full" pendingLabel="Signing in…">
-          Sign in
+        <SubmitButton className="w-full" pendingLabel="signing in…">
+          sign in →
         </SubmitButton>
       </form>
     </div>
@@ -108,10 +108,10 @@ export function SignupForm({ next }: { next: string }) {
       ) : null}
       <form action={action} className="space-y-4" noValidate>
         <input type="hidden" name="next" value={next} />
-        <Field label="Your name" htmlFor="name" error={state.fieldErrors?.name}>
+        <Field label="your name" htmlFor="name" error={state.fieldErrors?.name}>
           <Input id="name" name="name" autoComplete="name" required maxLength={80} {...invalid(state.fieldErrors?.name)} />
         </Field>
-        <Field label="Email" htmlFor="email" error={state.fieldErrors?.email}>
+        <Field label="email" htmlFor="email" error={state.fieldErrors?.email}>
           <Input
             id="email"
             name="email"
@@ -122,7 +122,7 @@ export function SignupForm({ next }: { next: string }) {
             {...invalid(state.fieldErrors?.email)}
           />
         </Field>
-        <Field label="Password" htmlFor="password" error={state.fieldErrors?.password} hint="At least 8 characters.">
+        <Field label="password" htmlFor="password" error={state.fieldErrors?.password} hint="8+ characters.">
           <Input
             id="password"
             name="password"
@@ -135,23 +135,23 @@ export function SignupForm({ next }: { next: string }) {
         </Field>
         <div className="flex flex-col gap-1.5">
           <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-ink-2">
-            <input type="checkbox" name="terms" className="mt-0.5 size-4 accent-[#1e3a5f]" required />
+            <input type="checkbox" name="terms" className="mt-0.5 size-4 accent-[#ff5cc8]" required />
             <span>
-              I agree to the{" "}
+              i agree to the{" "}
               <Link href="/terms" className="text-accent underline underline-offset-2" target="_blank">
-                Terms
+                terms
               </Link>{" "}
               and{" "}
               <Link href="/privacy" className="text-accent underline underline-offset-2" target="_blank">
-                Privacy Policy
+                privacy policy
               </Link>
               .
             </span>
           </label>
           {state.fieldErrors?.terms ? <p className="text-[13px] text-danger">{state.fieldErrors.terms}</p> : null}
         </div>
-        <SubmitButton className="w-full" pendingLabel="Creating your account…">
-          Create account
+        <SubmitButton className="w-full" pendingLabel="creating your account…">
+          create account →
         </SubmitButton>
       </form>
     </div>
@@ -161,12 +161,12 @@ export function SignupForm({ next }: { next: string }) {
 function CheckEmail({ email, next }: { email: string; next: string }) {
   return (
     <div className="space-y-5" role="status">
-      <div className="rounded-lg border border-line bg-white p-6">
-        <p className="eyebrow">Almost there</p>
-        <h2 className="mt-2 text-2xl">Check your email</h2>
+      <div className="rounded-3xl border border-line bg-surface p-6">
+        <p className="label text-c2">almost there</p>
+        <h2 className="mt-2 text-3xl lowercase">check your email 📬</h2>
         <p className="mt-3 text-sm leading-relaxed text-ink-2">
-          We sent a confirmation link to <strong className="font-medium text-ink">{email}</strong>. Open it to
-          finish creating your account. For the smoothest sign-in, open it in this browser.
+          we sent a confirmation link to <strong className="font-medium text-ink">{email}</strong>. tap it to finish
+          making your account. open it in this browser for the smoothest sign-in.
         </p>
       </div>
       <ResendConfirmation email={email} next={next} />
@@ -182,11 +182,11 @@ function ResendConfirmation({ email, next }: { email: string; next: string }) {
       <input type="hidden" name="next" value={next} />
       {state.notice ? (
         <p className="text-success" role="status">
-          {state.notice} Check your inbox and spam folder.
+          {state.notice} check your inbox and spam.
         </p>
       ) : (
         <p>
-          No email after a few minutes? Check your spam folder, or{" "}
+          nothing after a few minutes? check spam, or{" "}
           <SubmitButton variant="link" className="h-auto p-0 align-baseline" pendingLabel="sending…">
             send it again
           </SubmitButton>
@@ -202,12 +202,12 @@ export function ForgotPasswordForm() {
   const [state, action] = useActionState(forgotPasswordAction, initial);
   if (state.sent && state.email) {
     return (
-      <div className="rounded-lg border border-line bg-white p-6" role="status">
-        <p className="eyebrow">Email sent</p>
-        <h2 className="mt-2 text-2xl">Check your inbox</h2>
+      <div className="rounded-3xl border border-line bg-surface p-6" role="status">
+        <p className="label text-c2">email sent</p>
+        <h2 className="mt-2 text-3xl lowercase">check your inbox 📬</h2>
         <p className="mt-3 text-sm leading-relaxed text-ink-2">
-          If there is an account for <strong className="font-medium text-ink">{state.email}</strong>, we have sent it a
-          link to choose a new password. The link works once and expires after an hour.
+          if there's an account for <strong className="font-medium text-ink">{state.email}</strong>, we sent it a
+          link to pick a new password. it works once and expires in an hour.
         </p>
       </div>
     );
@@ -219,7 +219,7 @@ export function ForgotPasswordForm() {
           {state.error}
         </Notice>
       ) : null}
-      <Field label="Email" htmlFor="email" error={state.fieldErrors?.email}>
+      <Field label="email" htmlFor="email" error={state.fieldErrors?.email}>
         <Input
           id="email"
           name="email"
@@ -230,8 +230,8 @@ export function ForgotPasswordForm() {
           {...invalid(state.fieldErrors?.email)}
         />
       </Field>
-      <SubmitButton className="w-full" pendingLabel="Sending…">
-        Send reset link
+      <SubmitButton className="w-full" pendingLabel="sending…">
+        send reset link
       </SubmitButton>
     </form>
   );
@@ -246,7 +246,7 @@ export function ResetPasswordForm() {
           {state.error}
         </Notice>
       ) : null}
-      <Field label="New password" htmlFor="password" error={state.fieldErrors?.password} hint="At least 8 characters.">
+      <Field label="new password" htmlFor="password" error={state.fieldErrors?.password} hint="8+ characters.">
         <Input
           id="password"
           name="password"
@@ -257,11 +257,11 @@ export function ResetPasswordForm() {
           {...invalid(state.fieldErrors?.password)}
         />
       </Field>
-      <Field label="Type it again" htmlFor="confirm">
+      <Field label="type it again" htmlFor="confirm">
         <Input id="confirm" name="confirm" type="password" autoComplete="new-password" required minLength={8} />
       </Field>
-      <SubmitButton className="w-full" pendingLabel="Saving…">
-        Save new password
+      <SubmitButton className="w-full" pendingLabel="saving…">
+        save new password
       </SubmitButton>
     </form>
   );

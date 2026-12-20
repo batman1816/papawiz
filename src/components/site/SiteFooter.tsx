@@ -1,53 +1,53 @@
 import Link from "next/link";
-import { Container } from "@/components/ui/misc";
 import { Wordmark } from "./Wordmark";
 
 const columns = [
   {
-    title: "Product",
+    title: "product",
     links: [
-      { href: "/generate", label: "Build a paper" },
-      { href: "/#subjects", label: "Subjects" },
-      { href: "/pricing", label: "Pricing" },
+      { href: "/generate", label: "build a paper" },
+      { href: "/#boards", label: "subjects" },
+      { href: "/pricing", label: "pricing" },
     ],
   },
   {
-    title: "Account",
+    title: "you",
     links: [
-      { href: "/login", label: "Sign in" },
-      { href: "/signup", label: "Create account" },
-      { href: "/papers", label: "My papers" },
+      { href: "/login", label: "sign in" },
+      { href: "/signup", label: "create account" },
+      { href: "/papers", label: "my papers" },
+      { href: "/account", label: "account" },
     ],
   },
   {
-    title: "Company",
+    title: "the boring stuff",
     links: [
-      { href: "/contact", label: "Contact" },
-      { href: "/terms", label: "Terms" },
-      { href: "/privacy", label: "Privacy" },
-      { href: "/refunds", label: "Refunds" },
-      { href: "/copyright", label: "Copyright" },
+      { href: "/contact", label: "contact" },
+      { href: "/terms", label: "terms" },
+      { href: "/privacy", label: "privacy" },
+      { href: "/refunds", label: "refunds" },
+      { href: "/copyright", label: "copyright" },
     ],
   },
 ];
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t border-line bg-paper">
-      <Container className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
+    <footer className="mt-auto border-t border-white/10 bg-black">
+      <div className="mx-auto grid max-w-[1600px] gap-10 px-4 py-14 sm:grid-cols-2 md:px-6 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
         <div className="max-w-xs">
           <Wordmark />
-          <p className="mt-4 text-sm leading-relaxed text-muted">
-            Print-ready exam papers built from real Cambridge and Pearson Edexcel past-paper questions.
+          <p className="mt-4 text-sm leading-relaxed text-white/55">
+            real exam papers from real cambridge + edexcel past-paper questions. free, unlimited, no cap.
           </p>
         </div>
         {columns.map((col) => (
           <div key={col.title}>
-            <p className="eyebrow">{col.title}</p>
+            <p className="label text-white/40">{col.title}</p>
             <ul className="mt-4 space-y-2.5">
               {col.links.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="text-sm text-ink-2 hover:text-accent">
+                  <Link href={l.href} className="text-sm text-white/75 transition-colors hover:text-c6">
                     {l.label}
                   </Link>
                 </li>
@@ -55,11 +55,16 @@ export function SiteFooter() {
             </ul>
           </div>
         ))}
-      </Container>
-      <Container className="flex flex-col gap-2 border-t border-line py-6 text-xs leading-relaxed text-muted md:flex-row md:justify-between">
-        <p>© {new Date().getFullYear()} PapaWiz. Independent; not affiliated with Cambridge or Pearson Edexcel.</p>
-        <p>Past-paper questions remain the copyright of their exam boards.</p>
-      </Container>
+      </div>
+      <div className="label mx-auto flex max-w-[1600px] flex-col gap-2 border-t border-white/10 px-4 py-6 text-white/40 md:flex-row md:justify-between md:px-6">
+        <p>© {new Date().getFullYear()} papawiz · not affiliated with cambridge or pearson edexcel</p>
+        <p>
+          past-paper questions © their exam boards ·{" "}
+          <a className="hover:text-white" href="https://github.com/microsoft/fluentui-emoji" target="_blank" rel="noreferrer">
+            3d emoji: microsoft fluent emoji (mit)
+          </a>
+        </p>
+      </div>
     </footer>
   );
 }
