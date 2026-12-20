@@ -1,0 +1,208 @@
+{
+ "syllabus_code": "YLA11",
+ "board": "edexcel",
+ "source": {
+  "title": "Pearson Edexcel International Advanced Subsidiary in Law specification",
+  "edition": "Issue 4, November 2021 (first teaching September 2015; the specification's own code is YLA1)",
+  "url": "https://qualifications.pearson.com/content/dam/pdf/International Advanced Level/Law/2015/specification-and-sample-assessments/Pearson-Edexcel-IAL-Law-Specification.pdf",
+  "notes": [
+   "Each paper is a chapter and its numbered subject-content areas are the topics."
+  ]
+ },
+ "nodes": [
+  {
+   "key": "n1",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "1",
+   "title": "Paper 1: Underlying Principles of Law and the English Legal System",
+   "sort_order": 1,
+   "keywords": [
+    "specific areas",
+    "system international",
+    "people involved",
+    "legal disputes",
+    "law plays",
+    "help develop",
+    "society",
+    "plays",
+    "participants",
+    "introduced",
+    "england",
+    "elsewhere",
+    "areas",
+    "theoretical background",
+    "short open-response",
+    "role function",
+    "open response",
+    "learn provides",
+    "law making",
+    "judicial law"
+   ]
+  },
+  {
+   "key": "n1.1",
+   "parent_key": "n1",
+   "level": "topic",
+   "code": "1.1",
+   "title": "The nature, purpose of and liability in law",
+   "sort_order": 1,
+   "keywords": [
+    "terminology relating",
+    "court case",
+    "sanctions",
+    "theorists",
+    "terminology",
+    "proof",
+    "burden",
+    "relationship",
+    "relating",
+    "morality",
+    "wolfenden report",
+    "types branches",
+    "theorists relating",
+    "society rights",
+    "sentences sanctions",
+    "sanctions theories",
+    "sanctions relationship",
+    "sanctions criminal",
+    "rights duties",
+    "revenge retribution"
+   ]
+  },
+  {
+   "key": "n1.2",
+   "parent_key": "n1",
+   "level": "topic",
+   "code": "1.2",
+   "title": "The sources of English law, its enforcement and administration",
+   "sort_order": 2,
+   "keywords": [
+    "delegated legislation",
+    "advantages",
+    "court hierarchy",
+    "delegated",
+    "reform act",
+    "law advantages",
+    "disadvantages",
+    "tribunals",
+    "hierarchy",
+    "tier",
+    "parliament",
+    "ombudsman",
+    "going",
+    "funding",
+    "commission",
+    "campaigns",
+    "aids",
+    "judicial",
+    "law reform",
+    "law making"
+   ]
+  },
+  {
+   "key": "n2",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "2",
+   "title": "Paper 2: The Law in Action",
+   "sort_order": 2,
+   "keywords": [
+    "specific areas",
+    "substantive law",
+    "statutes allows",
+    "short open",
+    "potential outcomes",
+    "legal scenario",
+    "explore potential",
+    "depth specific",
+    "outcomes",
+    "areas",
+    "substantive",
+    "potential",
+    "explored",
+    "theoretical background",
+    "separate legal",
+    "open response",
+    "legal principles",
+    "legal consequences",
+    "learn provides",
+    "information first"
+   ]
+  },
+  {
+   "key": "n2.1",
+   "parent_key": "n2",
+   "level": "topic",
+   "code": "2.1",
+   "title": "The market",
+   "sort_order": 1,
+   "keywords": [
+    "contributory negligence",
+    "negligence",
+    "implied",
+    "breach",
+    "supply",
+    "care",
+    "contract",
+    "supply services",
+    "supply goods",
+    "reform contributory",
+    "price reduction",
+    "negligence act",
+    "consumer rights",
+    "contributory",
+    "law reform",
+    "reject",
+    "reduction",
+    "price",
+    "misrepresentation",
+    "goods"
+   ]
+  },
+  {
+   "key": "n2.2",
+   "parent_key": "n2",
+   "level": "topic",
+   "code": "2.2",
+   "title": "The criminal offender",
+   "sort_order": 2,
+   "keywords": [
+    "qualification",
+    "access arrangements",
+    "pearson",
+    "project",
+    "malpractice",
+    "reasonable adjustments",
+    "boundary",
+    "research",
+    "access",
+    "world class",
+    "transferable skills",
+    "special consideration",
+    "pearson com",
+    "command word",
+    "class qualification",
+    "study",
+    "percent",
+    "appendix",
+    "adjustment",
+    "support"
+   ]
+  }
+ ],
+ "papers": {
+  "1": [
+   "n1"
+  ],
+  "2": [
+   "n2"
+  ],
+  "WLA11": [
+   "n1"
+  ],
+  "WLA12": [
+   "n2"
+  ]
+ }
+}
