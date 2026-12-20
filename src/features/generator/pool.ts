@@ -31,7 +31,7 @@ export type EnginePoolRow = {
 
 const DIFFS: readonly Difficulty[] = ["easy", "medium", "hard"];
 
-function asDifficulty(value: string | null): Difficulty {
+export function asDifficulty(value: string | null): Difficulty {
   return value && (DIFFS as readonly string[]).includes(value) ? (value as Difficulty) : "medium";
 }
 
