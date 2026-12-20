@@ -5,7 +5,9 @@ import { first, type SearchParams } from "@/lib/search-params";
 import { Builder } from "@/features/generator/Builder";
 import { findSyllabus, loadPoolRows, loadQuestionTypes, loadSources, loadTree } from "@/features/generator/data";
 import { Head } from "@/features/generator/Head";
+import { toLitePool } from "@/features/generator/estimate";
 import { summarisePool, toCandidateUnits } from "@/features/generator/pool";
+import { buildTreeIndex } from "@/features/generator/tree";
 import { SyllabusPicker, type PickerBoard } from "@/features/generator/SyllabusPicker";
 
 export const metadata: Metadata = { title: "Build a paper" };
@@ -26,6 +28,7 @@ export default async function GeneratePage({ searchParams }: { searchParams: Sea
       loadPoolRows(versionId).catch(() => []),
     ]);
     const summary = summarisePool(toCandidateUnits(rows));
+    const lite = toLitePool(rows, buildTreeIndex(tree).indexOf, types.map((t) => t.id));
     const typeList = types
       .filter((t) => summary.types[t.id])
       .map((t) => ({ id: t.id, name: t.name, questions: summary.types[t.id]!.questions, marks: summary.types[t.id]!.marks }));
@@ -44,9 +47,10 @@ export default async function GeneratePage({ searchParams }: { searchParams: Sea
             questions: pick.syllabus.questions,
           }}
           tree={tree.map((n) => ({ id: n.id, parent_id: n.parent_id, code: n.code, title: n.title, questions: n.questions, depth: n.depth }))}
-          sources={sources.map((s) => ({ year: s.year, series: s.series, paper_number: s.paper_number, questions: s.questions }))}
+          sources={sources.map((s) => ({ year: s.year, sessionId: s.session_id, series: s.series, paper_number: s.paper_number, variant: s.variant, questions: s.questions }))}
           types={typeList}
           pool={{ questions: summary.questions, marks: summary.marks, used: summary.used }}
+          lite={lite}
         />
       </div>
     );

@@ -19,7 +19,8 @@ export type Fix =
   | { kind: "allTopics"; label: string }
   | { kind: "anyType"; label: string }
   | { kind: "allSources"; label: string }
-  | { kind: "includeUsed"; label: string };
+  | { kind: "includeUsed"; label: string }
+  | { kind: "fewerQuestions"; count: number; label: string };
 
 const marks = (n: number) => `${fmt(n)} ${n === 1 ? "mark" : "marks"}`;
 const questions = (n: number) => `${n} ${n === 1 ? "question" : "questions"}`;
@@ -82,7 +83,17 @@ export function explainAll(list: readonly Shortfall[], names: Names = {}): Plain
  */
 export function fixesFrom(
   list: readonly Shortfall[],
-  current: { targetMarks: number; allowOverBy: number; mixIsAny: boolean; hasTopicFilter: boolean; hasTypeFilter: boolean; hasSourceFilter: boolean; avoidUsed: boolean },
+  current: {
+    targetMarks: number;
+    allowOverBy: number;
+    mixIsAny: boolean;
+    hasTopicFilter: boolean;
+    hasTypeFilter: boolean;
+    hasSourceFilter: boolean;
+    avoidUsed: boolean;
+    /** A "how many questions" build: marks fixes make no sense, "fewer questions" does. */
+    questions?: { asked: number; got: number };
+  },
 ): Fix[] {
   const out = new Map<Fix["kind"], Fix>();
   const add = (f: Fix) => {
@@ -122,6 +133,12 @@ export function fixesFrom(
     }
   };
   for (const s of list) for (const sug of s.suggestions) handle(sug.code, sug.value);
+  if (current.questions) {
+    out.delete("lowerTotal");
+    out.delete("allowOver");
+    const { asked, got } = current.questions;
+    if (got > 0 && got < asked) out.set("fewerQuestions", { kind: "fewerQuestions", count: got, label: `make it ${questions(got)}` });
+  }
   return [...out.values()];
 }
 
