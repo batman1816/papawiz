@@ -24,6 +24,7 @@ Supabase project `bkzlyvhtwaxnmmfhowzk`; no personal data in external requests).
   Production deploy: Vercel MCP `create_deployment` (target production, gitSource main sha), then
   `assign_alias` papawiz.vercel.app → the new deployment (it does not move by itself yet).
 - Checked live: public pages 200, private pages redirect to /login, bot login → /generate, /papers, PDF download (200).
+- Queued, no model needed: `scratchpad/ingest/after-batch.sh` (waits for the batch, then OCR re-run of skipped papers + topic tagging) and `after-ocr.sh` (then `rediff.py --apply`). Progress: `scratchpad/ingest/after-batch.log`.
 - Import runs on its own (no model): status `/tmp/claude-0/s/711542353282/scratchpad/ingest/status.txt`,
   resume command in `tools/ingest/README.md`. After it finishes: `python3 -I tools/topics/classify.py --all`.
 - Known gaps: 2025 + some late-2024 Cambridge PDFs skipped (scrambled fonts); essay/IAL mark-scheme
