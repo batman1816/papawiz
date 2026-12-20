@@ -93,7 +93,7 @@ export function buildAnswerLines(item: RenderItem, opts: AnswerOptions, measure:
       push(`Re-marked: board mark ${item.natural_marks}, set to ${item.marks_override}. The mark scheme below is the board's original.`, { font: "italic", size: SMALL.size, leading: SMALL.leading + 1, indent: 0, keepNext: true });
     }
   } else {
-    push(`Question ${opts.number}  [${marksLabel(item.marks)}]`, { font: "bold", size: 12, leading: 20, indent: 0, keepNext: true, heading: true });
+    push(`Question ${opts.number} [${marksLabel(item.marks)}]`, { font: "bold", size: 12, leading: 20, indent: 0, keepNext: true, heading: true });
   }
 
   const groups = groupByPart(item);
@@ -106,7 +106,7 @@ export function buildAnswerLines(item: RenderItem, opts: AnswerOptions, measure:
     const marks = g.schemes.some((s) => s.marks !== null) ? schemeMarks : g.key ? (partMarks.get(g.key) ?? null) : null;
     const hasHeading = multi && g.key !== null && (label !== "" || (showPartMarks && marks !== null));
     if (hasHeading) {
-      const text = `${label || "Part"}${showPartMarks && marks !== null ? `  [${marksLabel(marks)}]` : ""}`;
+      const text = `${label || "Part"}${showPartMarks && marks !== null ? ` [${marksLabel(marks)}]` : ""}`;
       push(text, { font: "bold", size: 10, leading: 15, indent: 0, keepNext: true });
     }
     const indent = hasHeading ? 10 : 0;
