@@ -142,6 +142,10 @@ def build(spec, src, out=None):
         if n["code"] in codes:
             raise SystemExit(f"duplicate code {n['code']}")
         codes.add(n["code"])
+        if parent and "." in n["code"]:
+            pcode = next(x["code"] for x in out_nodes if x["key"] == parent)
+            if not n["code"].startswith(pcode + "."):
+                raise SystemExit(f"node {n['code']} sits under {pcode}: check the order of the spec")
         counters[parent] += 1
         key = "n" + re.sub(r'[^A-Za-z0-9.]+', '_', n["code"])
         node = {"key": key, "parent_key": parent, "level": LEVELS[d], "code": n["code"],

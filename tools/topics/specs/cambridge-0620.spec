@@ -4,7 +4,6 @@
 @edition 2023, 2024 and 2025 (Version 2)
 @url https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf
 @note Core and Supplement content are merged into one tree (Supplement statements belong to the same topics).
-3 | Stoichiometry | 637
 1 | States of matter | 472
   1.1 | Solids, liquids and gases | 473
   1.2 | Diffusion | 490
@@ -16,6 +15,7 @@
   2.5 | Simple molecules and covalent bonds | 582
   2.6 | Giant covalent structures | 603
   2.7 | Metallic bonding | 623
+3 | Stoichiometry | 637
   3.1 | Formulae | 638
   3.2 | Relative masses of atoms and molecules | 658
   3.3 | The mole and the Avogadro constant | 680

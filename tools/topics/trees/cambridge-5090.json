@@ -8,20 +8,12 @@
  },
  "nodes": [
   {
-   "key": "n3",
-   "parent_key": null,
-   "level": "chapter",
-   "code": "3",
-   "title": "Movement into and out of cells",
-   "sort_order": 1
-  },
-  {
    "key": "n1",
    "parent_key": null,
    "level": "chapter",
    "code": "1",
    "title": "Cells",
-   "sort_order": 2
+   "sort_order": 1
   },
   {
    "key": "n1.1",
@@ -89,7 +81,7 @@
    "level": "chapter",
    "code": "2",
    "title": "Classification",
-   "sort_order": 3
+   "sort_order": 2
   },
   {
    "key": "n2.1",
@@ -152,12 +144,20 @@
    ]
   },
   {
+   "key": "n3",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "3",
+   "title": "Movement into and out of cells",
+   "sort_order": 3
+  },
+  {
    "key": "n3.1",
-   "parent_key": "n2",
+   "parent_key": "n3",
    "level": "topic",
    "code": "3.1",
    "title": "Diffusion and osmosis",
-   "sort_order": 3,
+   "sort_order": 1,
    "keywords": [
     "water potential",
     "random movement",
@@ -183,11 +183,11 @@
   },
   {
    "key": "n3.2",
-   "parent_key": "n2",
+   "parent_key": "n3",
    "level": "topic",
    "code": "3.2",
    "title": "Active transport",
-   "sort_order": 4,
+   "sort_order": 2,
    "keywords": [
     "energy released",
     "concentration",

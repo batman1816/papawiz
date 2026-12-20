@@ -3,13 +3,13 @@
 @title Cambridge O Level Biology 5090 syllabus
 @edition 2023, 2024 and 2025 (Version 1)
 @url https://www.cambridgeinternational.org/Images/595450-2023-2025-syllabus.pdf
-3 | Movement into and out of cells | 498
 1 | Cells | 443
   1.1 | Cell structure and function | 444
   1.2 | Specialised cells, tissues and organs | 457
 2 | Classification | 476
   2.1 | Concept and use of a classification system | 477
   2.2 | Features of organisms | 485
+3 | Movement into and out of cells | 498
   3.1 | Diffusion and osmosis | 499
   3.2 | Active transport | 528
 4 | Biological molecules | 535

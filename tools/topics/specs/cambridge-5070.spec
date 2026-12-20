@@ -3,7 +3,6 @@
 @title Cambridge O Level Chemistry 5070 syllabus
 @edition 2023, 2024 and 2025 (Version 2)
 @url https://www.cambridgeinternational.org/Images/595448-2023-2025-syllabus.pdf
-3 | Stoichiometry | 542
 1 | States of matter | 437
   1.1 | Solids, liquids and gases | 438
   1.2 | Diffusion | 448
@@ -15,6 +14,7 @@
   2.5 | Simple molecules and covalent bonds | 505
   2.6 | Giant covalent structures | 526
   2.7 | Metallic bonding | 534
+3 | Stoichiometry | 542
   3.1 | Formulae | 543
   3.2 | Relative masses of atoms and molecules | 556
   3.3 | The mole and the Avogadro constant | 572

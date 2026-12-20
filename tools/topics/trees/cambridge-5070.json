@@ -8,20 +8,12 @@
  },
  "nodes": [
   {
-   "key": "n3",
-   "parent_key": null,
-   "level": "chapter",
-   "code": "3",
-   "title": "Stoichiometry",
-   "sort_order": 1
-  },
-  {
    "key": "n1",
    "parent_key": null,
    "level": "chapter",
    "code": "1",
    "title": "States of matter",
-   "sort_order": 2
+   "sort_order": 1
   },
   {
    "key": "n1.1",
@@ -82,7 +74,7 @@
    "level": "chapter",
    "code": "2",
    "title": "Atoms, elements and compounds",
-   "sort_order": 3
+   "sort_order": 2
   },
   {
    "key": "n2.1",
@@ -276,12 +268,20 @@
    ]
   },
   {
+   "key": "n3",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "3",
+   "title": "Stoichiometry",
+   "sort_order": 3
+  },
+  {
    "key": "n3.1",
-   "parent_key": "n2",
+   "parent_key": "n3",
    "level": "topic",
    "code": "3.1",
    "title": "Formulae",
-   "sort_order": 8,
+   "sort_order": 1,
    "keywords": [
     "different atoms",
     "symbol equations",
@@ -307,11 +307,11 @@
   },
   {
    "key": "n3.2",
-   "parent_key": "n2",
+   "parent_key": "n3",
    "level": "topic",
    "code": "3.2",
    "title": "Relative masses of atoms and molecules",
-   "sort_order": 9,
+   "sort_order": 2,
    "keywords": [
     "mass mr",
     "mr",
@@ -337,11 +337,11 @@
   },
   {
    "key": "n3.3",
-   "parent_key": "n2",
+   "parent_key": "n3",
    "level": "topic",
    "code": "3.3",
    "title": "The mole and the Avogadro constant",
-   "sort_order": 10,
+   "sort_order": 3,
    "keywords": [
     "dm",
     "molar mass",

@@ -11,20 +11,12 @@
  },
  "nodes": [
   {
-   "key": "n3",
-   "parent_key": null,
-   "level": "chapter",
-   "code": "3",
-   "title": "Waves",
-   "sort_order": 1
-  },
-  {
    "key": "n1",
    "parent_key": null,
    "level": "chapter",
    "code": "1",
    "title": "Motion, forces and energy",
-   "sort_order": 2
+   "sort_order": 1
   },
   {
    "key": "n1.1",
@@ -524,7 +516,7 @@
    "level": "chapter",
    "code": "2",
    "title": "Thermal physics",
-   "sort_order": 3
+   "sort_order": 2
   },
   {
    "key": "n2.1",
@@ -800,12 +792,20 @@
    ]
   },
   {
+   "key": "n3",
+   "parent_key": null,
+   "level": "chapter",
+   "code": "3",
+   "title": "Waves",
+   "sort_order": 3
+  },
+  {
    "key": "n3.1",
-   "parent_key": "n2",
+   "parent_key": "n3",
    "level": "topic",
    "code": "3.1",
    "title": "General properties of waves",
-   "sort_order": 4,
+   "sort_order": 1,
    "keywords": [
     "diffraction",
     "gap",
@@ -831,11 +831,11 @@
   },
   {
    "key": "n3.2",
-   "parent_key": "n2",
+   "parent_key": "n3",
    "level": "topic",
    "code": "3.2",
    "title": "Light",
-   "sort_order": 5
+   "sort_order": 2
   },
   {
    "key": "n3.2.1",
@@ -957,11 +957,11 @@
   },
   {
    "key": "n3.3",
-   "parent_key": "n2",
+   "parent_key": "n3",
    "level": "topic",
    "code": "3.3",
    "title": "Electromagnetic spectrum",
-   "sort_order": 6,
+   "sort_order": 3,
    "keywords": [
     "killing cancerous",
     "detecting cracks",
@@ -987,11 +987,11 @@
   },
   {
    "key": "n3.4",
-   "parent_key": "n2",
+   "parent_key": "n3",
    "level": "topic",
    "code": "3.4",
    "title": "Sound",
-   "sort_order": 7,
+   "sort_order": 4,
    "keywords": [
     "sound waves",
     "waves",

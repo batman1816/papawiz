@@ -4,7 +4,6 @@
 @edition 2023, 2024 and 2025 (Version 1)
 @url https://www.cambridgeinternational.org/Images/595426-2023-2025-syllabus.pdf
 @note Core and Supplement content are merged into one tree (Supplement statements belong to the same topics).
-3 | Movement into and out of cells | 619
 1 | Characteristics and classification of living organisms | 482
   1.1 | Characteristics of living organisms | 483
   1.2 | Concept and uses of classification systems | 517
@@ -12,6 +11,7 @@
 2 | Organisation of the organism | 568
   2.1 | Cell structure | 569
   2.2 | Size of specimens | 601
+3 | Movement into and out of cells | 619
   3.1 | Diffusion | 620
   3.2 | Osmosis | 641
   3.3 | Active transport | 674

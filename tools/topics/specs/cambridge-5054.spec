@@ -4,7 +4,6 @@
 @edition 2023, 2024 and 2025 (Version 1)
 @url https://www.cambridgeinternational.org/Images/595446-2023-2025-syllabus.pdf
 @note Title of 2.2 corrected from the syllabus misprint 'temperatuare'.
-3 | Waves | 855
 1 | Motion, forces and energy | 432
   1.1 | Physical quantities and measurement techniques | 433
   1.2 | Motion | 458
@@ -38,6 +37,7 @@
     2.3.2 | Convection | 830
     2.3.3 | Radiation | 835
     2.3.4 | Consequences of thermal energy transfer | 846
+3 | Waves | 855
   3.1 | General properties of waves | 856
   3.2 | Light | 900
     3.2.1 | Reflection of light | 901

@@ -4,7 +4,6 @@
 @edition 2023, 2024 and 2025 (Version 2)
 @url https://www.cambridgeinternational.org/Images/595430-2023-2025-syllabus.pdf
 @note Core and Supplement content are merged into one tree (Supplement statements belong to the same topics).
-3 | Waves | 1051
 1 | Motion, forces and energy | 468
   1.1 | Physical quantities and measurement techniques | 469
   1.2 | Motion | 503
@@ -35,6 +34,7 @@
     2.3.2 | Convection | 983
     2.3.3 | Radiation | 994
     2.3.4 | Consequences of thermal energy transfer | 1038
+3 | Waves | 1051
   3.1 | General properties of waves | 1052
   3.2 | Light | 1104
     3.2.1 | Reflection of light | 1106
