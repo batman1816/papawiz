@@ -11,6 +11,7 @@ import { getAccount, requireUser } from "@/lib/auth";
 import { daysUntil, formatDate } from "@/lib/format-date";
 import { getPublicSettings } from "@/lib/public-data";
 import { first, type SearchParams } from "@/lib/search-params";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Get Premium" };
 
@@ -24,6 +25,18 @@ export default async function UpgradePage({ searchParams }: { searchParams: Sear
   const isPremium = Boolean(sub && sub.plan === "premium");
   const pending = account?.pending_request ?? null;
   const period = first(sp.period) === "yearly" ? "yearly" : "monthly";
+
+  // The latest decision in the last two weeks, so a rejected request isn't a mystery (RLS: own rows only).
+  const supabase = await createClient();
+  const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const { data: lastRows } = await supabase
+    .from("subscription_requests")
+    .select("status,review_note,reviewed_at,transaction_ref")
+    .in("status", ["rejected"])
+    .gte("reviewed_at", since)
+    .order("reviewed_at", { ascending: false })
+    .limit(1);
+  const rejected = (lastRows?.[0] ?? null) as { review_note: string | null; reviewed_at: string; transaction_ref: string } | null;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-16 md:px-6 md:py-20">
@@ -47,6 +60,17 @@ export default async function UpgradePage({ searchParams }: { searchParams: Sear
         {!account ? (
           <Notice tone="danger" role="alert">
             we couldn&apos;t load your account just now. refresh the page in a minute.
+          </Notice>
+        ) : null}
+        {rejected && !pending ? (
+          <Notice tone="warn" title="your last request wasn't approved">
+            transaction ID <span className="font-mono">{rejected.transaction_ref}</span>, checked on{" "}
+            {formatDate(rejected.reviewed_at)}.
+            {rejected.review_note ? ` our note: “${rejected.review_note}”` : ""} double-check it and send again, or{" "}
+            <Link href="/contact?topic=billing" className="underline underline-offset-4">
+              message us
+            </Link>
+            .
           </Notice>
         ) : null}
         {isPremium ? (

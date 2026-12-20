@@ -48,5 +48,6 @@ export function formatBytes(bytes: number): string {
     n /= 1024;
     i += 1;
   }
-  return `${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
+  const shown = n >= 100 || i === 0 ? String(Math.round(n)) : n.toFixed(1).replace(/\.0$/, "");
+  return `${shown} ${units[i]}`;
 }
