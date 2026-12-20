@@ -5,68 +5,86 @@
 
 ## Goal
 PapaWiz: exam-paper generation platform. Free, unlimited paper builder over a structured,
-syllabus-aware past-paper question bank (Engine 1); premium AI similar-question generation
-(Engine 2); premium branding. Stack: Next.js 16 + TypeScript 5 + Tailwind 4 + GSAP + Supabase
-(Postgres/Auth/Storage, free tier) on Vercel Hobby.
-Owner's latest brief (2026-12-19), verbatim essentials: "full website ... database connect
-supabase for logins create subciptions pannels terms and considtion do everything make it
-function at once remove ai slop designs makw it classy download the first 5 years for every
-paper both edxecel and cambridge ... papers commonly studied in bangladehs use automate papers
-and see the subject past paper they have". Standing rules (CLAUDE.md): full autonomy for this
-project; **only rule: no external charges** (free tiers + subscription only, buy nothing);
-plan.md frozen; keep separate from the helmets repo; agents/swarm allowed.
+syllabus-aware past-paper question bank (Engine 1); premium AI similar questions (Engine 2, on
+hold: no paid AI allowed); premium branding. Stack: Next.js 16.5 + TS 5 + Tailwind 4 + GSAP +
+Supabase (Postgres/Auth/Storage, free) on Vercel Hobby at https://papawiz.vercel.app.
+Owner's briefs (2026-12-19/20): make the whole site work at once (Supabase logins with email
+confirmation + Google, subscription panels, admin, terms), import the last 5 years of commonly
+studied Cambridge + Edexcel papers (Bangladesh), and, latest: **"the website suppose to [have]
+the genz vibes like the demo this is too formal"**: Gen Z look everywhere (black grid, big
+lowercase Bricolage, 3D Fluent emoji stickers, chapter colours c1-c6, pink main button).
+Standing rules (CLAUDE.md): full autonomy for this project; **only rule: no external charges**
+(free tiers only, buy nothing, no paid APIs); plan.md frozen; keep away from the helmets repo
+(after a compaction run `git checkout -- handoff.md` in /home/user/helmets); no personal data in
+external requests; downloads are untrusted (`python3 -I`, own dirs).
 
 ## Current state
-- Live: https://papawiz.vercel.app (old Gen Z landing, deploy `dpl_F1PcWhtVXekFfjwJYRWav9NrNBLg`).
-  Owner called it "AI slop": replace with a classy editorial design (warm paper white, ink,
-  hairline rules, one navy accent, serif display + Geist UI, no emoji/stickers/gradients).
-- `main` @ a430436: Phase 1 database (15 migrations, RLS, seed of 128 sample questions, SQL tests
-  `npm run test:db`, all pass) + exam engine (`src/services/exam-engine`, `npx vitest run`: 69 pass).
-- Supabase project **papawiz** `brliiodjtrvjqpzlstxd` (ap-south-1, free org). Migrations NOT yet
-  applied. Never touch the owner's other project `bkzlyvhtwaxnmmfhowzk`.
-- Paper corpus manifest (2021-2025, the 63 subjects in AutomatePapers' public catalog):
-  `/tmp/claude-0/s/711542353282/scratchpad/corpus/manifest_all.json` (9,092 files, 3.1 GB:
-  Cambridge 6,644, Edexcel 2,448). Source: papers.xtremepape.rs (crawl with backoff; Cloudflare
-  rate-limits). Not downloaded yet. Crawler: `.../scratchpad/corpus/crawl.py`.
-- Storage budget: Supabase free = 1 GB files, 500 MB DB. Question images as CCITT G4 PDFs
-  (~40-55% of original size). Mark schemes as text. Plan in docs once built.
+- `main` @ 8a28c20 (pushed): Gen Z design system and shell, auth (login, signup with
+  confirmation, forgot/reset, Google button that is disabled until the provider is on,
+  /auth/callback, /auth/confirm, /auth/signout), home page (restored demo landing + live
+  SubjectGrid), legal pages, 404, robots, sitemap, vercel.json (bom1), docs updated.
+- Supabase `brliiodjtrvjqpzlstxd` (ap-south-1): migrations 001-021 all applied; data so far:
+  2 boards, 63 syllabuses, 0 questions (importer still running). Never touch `bkzlyvhtwaxnmmfhowzk`.
+- Background helper agents (each in its own worktree, branch off main 3637940):
+  - `/home/user/papawiz-gen` `claude/app-generator`: /generate, /papers, /papers/[id], PDF route.
+  - `/home/user/papawiz-acct` `claude/app-account-admin`: /pricing, /upgrade, /account, /admin/*,
+    /admin/claim, /contact.
+  - `/home/user/papawiz-ingest` `claude/ingest`: download + crop + ingest past papers.
+  - `/home/user/papawiz-topics` `claude/topics`: syllabus topic trees + classifier.
+  Briefs: `/tmp/claude-0/s/711542353282/scratchpad/briefs/*.md`.
+- Live site still shows an older deploy; deploy after merging.
+- Secrets (never print): `/tmp/claude-0/s/711542353282/scratchpad/sb/secrets.env`
+  (bot login, ADMIN_CLAIM_CODE for the owner). Public URL/key: `.../sb/env.sh`.
 
 ## Files involved
-- `plan.md` (frozen), `docs/*.md`, `CLAUDE.md`.
-- `supabase/migrations/*.sql` (schema), `supabase/seed/`, `supabase/tests/`.
-- `src/services/exam-engine/` (pure TS selection engine + tests).
-- `src/features/landing/*` (old landing, to be replaced).
+- `src/app/**` (routes; `(site)` group has header/footer; home `src/app/page.tsx`),
+  `src/features/{landing,auth,legal,billing}`, `src/components/{ui,site}`, `src/lib/*`
+  (supabase clients, auth helpers, public-data fetchers), `src/proxy.ts`.
+- `supabase/migrations/*.sql` (001-021), `supabase/tests/` (`npm run test:db`, 7 pass),
+  `supabase/reference/`.
+- Docs: `docs/decisions.md` (D-110..D-119 accepted), `docs/roadmap.md`, `docs/database.md` §10.
 
-## Changes made
-- a430436 merge Phase 1 database + exam engine; 09abc6f Gen Z landing; Phase 0 docs.
+## Changes made (this session, newest first)
+- 8a28c20 docs; da0bbbb migration 021 (entitlement helpers private) + 019 rerunnable;
+  55a20bb legal pages/404/robots/sitemap/region; 3637940 Gen Z look restored site-wide;
+  5e98a83 app foundation (auth, design system).
 
 ## What failed and why
-- AutomatePapers is client-rendered; used Playwright to read its public catalog API (subjects only;
-  never take their files).
-- Edexcel crawl empty at first: Cloudflare error pages when too fast, and nested
-  Question-paper/Mark-scheme folders. Fixed with retries, title check, 0.4 s sleep, 2 threads.
-- TypeScript 7 broke tooling; pinned typescript@5.
+- `apply_migration` for 019 once timed out waiting on an owner confirmation prompt; retried in a
+  later turn and it applied (019, 020, 021 all live).
+- Killing an `npx next start` PID leaves the `next-server` child on the port: find the child
+  (`/proc/*/cmdline` contains next-server) and stop that PID.
+- Worktrees: symlinked node_modules breaks Turbopack; use `cp -al` hard links.
+- Helper agents hit the 5-hour usage limit once (HTTP 429); resumed with SendMessage.
 
 ## Dead ends and why
-- Mobbin MCP: paid plan only (breaks the no-charges rule).
-- 21st AI `create`: 0 credits on the free tier.
-- Vercel Blob for corpus: Hobby quota too small. Free custom domains: none reputable.
-- Gen Z site direction: rejected by owner.
+- "Classy editorial" redesign (serif, navy, light paper): owner said too formal; reverted.
+- Mobbin MCP (paid only), 21st AI create (0 credits), paid domains: break the no-charges rule.
 
 ## Next step
-Apply the 15 migrations to `brliiodjtrvjqpzlstxd`, set Vercel env vars, build the classy design
-system + app shell, then run parallel agents: corpus ingestion (Cambridge, Edexcel), syllabus
-topic trees, auth/dashboard, generator + PDF, admin, pricing/legal/landing. Old worktrees
-`../papawiz-{hero,demo,chapters,quality}` are obsolete (stopped Gen Z agents): do not merge.
+When each helper finishes: review its branch (build, tsc, tests, screenshots), merge into main.
+After the importer: `python3 tools/topics/classify.py --all`. Then deploy with
+`mcp__Vercel__create_deployment` (team `team_J6L1K9jJVM0c3cDs5TD5UKvT`, project `papawiz`,
+gitSource main sha), Playwright walkthrough of the live site, and the final report listing the
+owner's dashboard actions (Auth URLs, SMTP, Google provider, leaked-password protection, admin
+claim code, payment numbers/prices, copyright risk, Hobby non-commercial).
 
 <!-- AUTO-SNAPSHOT:START -->
-## Auto snapshot (2026-12-20 02:30 UTC, manual run)
+## Auto snapshot (2026-12-20 07:38 UTC, manual run)
 
-- Branch: `main` at `a430436`
+- Branch: `main` at `8a28c20`
 - Transcript: `n/a`
 
 **Recent commits**
 ```
+8a28c20 Docs: accepted decisions, launch progress, production database layer
+da0bbbb Database: keep entitlement helpers away from signed-out callers; make 019 rerunnable
+55a20bb Legal pages (terms, privacy, refunds, copyright), 404, robots, sitemap, Mumbai region
+3637940 Bring back the Gen Z look across the whole site
+5e98a83 App foundation: editorial design system, Supabase sign-in with email confirmation and Google, new home page
+1b03160 Database: security hardening from the Supabase advisor
+104d63b Database: production layer, reference data and fixes, with tests
+8ed5067 Handoff: state after compaction (Supabase project, corpus manifest, classy redesign next)
 a430436 Merge Phase 1 database (migrations, RLS, seed, SQL tests) and exam engine
 ab10bc8 Merge branch 'claude/exam-engine'
 b51337c Docs: database implementation notes and roadmap entry for Phase 1
@@ -74,14 +92,6 @@ b51337c Docs: database implementation notes and roadmap entry for Phase 1
 a6663db Seed: deterministic generator and seed with 128 original sample questions
 131ef5b Database: RLS policies, indexes incl. every FK, conditional content JSON Schema
 761949d Database: entitlement and staff functions, integrity, ltree, totals and audit triggers
-7d7ff14 Database: tables for academic structure, sources, question bank, users, AI, papers, ingestion, audit
-12f7e58 Database: extensions, guarded Supabase-only extensions, enum types and helpers
-b0f237b Docs: exam engine implementation notes and roadmap entry
-9696d2f Exam engine: selection, ordering, editing operations and test suite
-0f2f429 Exam engine: candidate pool, largest-remainder targets and feasibility report
-af1217c Exam engine: types, request schema and seeded xoshiro128** PRNG
-5bd03c1 Handoff: site live at papawiz.vercel.app
-09abc6f Gen Z landing page: report-style chapters, GSAP scroll scenes, draggable 3D stickers, live paper demo
 ```
 
 **Uncommitted changes**
@@ -91,118 +101,63 @@ af1217c Exam engine: types, request schema and seeded xoshiro128** PRNG
 
 **Files changed in the last 5 commits**
 ```
-docs/database.md                                   |   60 +
- docs/exam-engine.md                                |   27 +
- docs/roadmap.md                                    |    7 +
- handoff.md                                         |   63 +-
- next.config.ts                                     |    7 +
- package-lock.json                                  | 2732 ++++++++++++++++++++
- package.json                                       |   37 +
- postcss.config.mjs                                 |    1 +
- public/stickers/books.png                          |  Bin 0 -> 26332 bytes
- public/stickers/brain.png                          |  Bin 0 -> 37483 bytes
- public/stickers/bulb.png                           |  Bin 0 -> 22450 bytes
- public/stickers/cap.png                            |  Bin 0 -> 28922 bytes
- public/stickers/check.png                          |  Bin 0 -> 34052 bytes
- public/stickers/clock.png                          |  Bin 0 -> 42751 bytes
- public/stickers/crystal.png                        |  Bin 0 -> 35475 bytes
- public/stickers/dna.png                            |  Bin 0 -> 34653 bytes
- public/stickers/exploding.png                      |  Bin 0 -> 47230 bytes
- public/stickers/fire.png                           |  Bin 0 -> 26826 bytes
- public/stickers/gem.png                            |  Bin 0 -> 18806 bytes
- public/stickers/ghost.png                          |  Bin 0 -> 33215 bytes
- public/stickers/globe.png                          |  Bin 0 -> 42555 bytes
- public/stickers/hourglass.png                      |  Bin 0 -> 34124 bytes
- public/stickers/hundred.png                        |  Bin 0 -> 35871 bytes
- public/stickers/lock.png                           |  Bin 0 -> 30342 bytes
- public/stickers/melting.png                        |  Bin 0 -> 41542 bytes
- public/stickers/memo.png                           |  Bin 0 -> 30659 bytes
- public/stickers/money.png                          |  Bin 0 -> 35163 bytes
- public/stickers/owl.png                            |  Bin 0 -> 38126 bytes
- public/stickers/party.png                          |  Bin 0 -> 42512 bytes
- public/stickers/pencil.png                         |  Bin 0 -> 21796 bytes
- public/stickers/printer.png                        |  Bin 0 -> 31873 bytes
- public/stickers/robot.png                          |  Bin 0 -> 43362 bytes
- public/stickers/rocket.png                         |  Bin 0 -> 36274 bytes
- public/stickers/ruler.png                          |  Bin 0 -> 26232 bytes
- public/stickers/skull.png                          |  Bin 0 -> 32764 bytes
- public/stickers/sparkles.png                       |  Bin 0 -> 21948 bytes
- public/stickers/starstruck.png                     |  Bin 0 -> 45284 bytes
- public/stickers/target.png                         |  Bin 0 -> 42883 bytes
- public/stickers/testtube.png                       |  Bin 0 -> 24780 bytes
- public/stickers/wand.png                           |  Bin 0 -> 18117 bytes
- public/stickers/wave.png                           |  Bin 0 -> 34079 bytes
- src/app/globals.css                                |   79 +
- src/app/layout.tsx                                 |   43 +
- src/app/page.tsx                                   |   31 +
- src/features/landing/BoardsChapter.tsx             |   75 +
- src/features/landing/BuildDemo.tsx                 |  211 ++
- src/features/landing/ChapterHead.tsx               |   25 +
- src/features/landing/ChapterNav.tsx                |   89 +
- src/features/landing/FreeChapter.tsx               |   89 +
- src/features/landing/Hero.tsx                      |   61 +
- src/features/landing/Sticker.tsx                   |   39 +
- src/features/landing/StickerPlay.tsx               |   32 +
- src/features/landing/TabChaos.tsx                  |  122 +
- src/features/landing/WizardChapter.tsx             |   74 +
- src/features/landing/YourTurn.tsx                  |   90 +
- src/features/landing/chapters.ts                   |   16 +
- src/features/landing/demoBank.ts                   |  117 +
- src/lib/gsap.ts                                    |   19 +
- src/services/exam-engine/README.md                 |   50 +
- src/services/exam-engine/__tests__/edit.test.ts    |  111 +
- .../exam-engine/__tests__/feasibility.test.ts      |  115 +
- .../exam-engine/__tests__/generate.test.ts         |  112 +
- src/services/exam-engine/__tests__/helpers.ts      |  173 ++
- .../exam-engine/__tests__/performance.test.ts      |   42 +
- src/services/exam-engine/__tests__/pool.test.ts    |  140 +
- .../exam-engine/__tests__/properties.test.ts       |  157 ++
- src/services/exam-engine/__tests__/quality.test.ts |   66 +
- src/services/exam-engine/__tests__/rng.test.ts     |   67 +
- src/services/exam-engine/__tests__/schema.test.ts  |   56 +
- src/services/exam-engine/__tests__/targets.test.ts |   49 +
- src/services/exam-engine/context.ts                |  133 +
- src/services/exam-engine/edit.ts                   |  172 ++
- src/services/exam-engine/feasibility.ts            |  334 +++
- src/services/exam-engine/generate.ts               |   86 +
- src/services/exam-engine/index.ts                  |   13 +
- src/services/exam-engine/order.ts                  |   56 +
- src/services/exam-engine/paper.ts                  |  152 ++
- src/services/exam-engine/pool.ts                   |  234 ++
- src/services/exam-engine/rng.ts                    |  128 +
- src/services/exam-engine/schema.ts                 |  110 +
- src/services/exam-engine/select.ts                 |  451 ++++
- src/services/exam-engine/targets.ts                |   66 +
- src/services/exam-engine/topics.ts                 |   77 +
- src/services/exam-engine/types.ts                  |  213 ++
- supabase/migrations/20261219000001_extensions.sql  |    8 +
- .../20261219000002_supabase_only_extensions.sql    |   45 +
- .../20261219000003_types_and_helpers.sql           |   82 +
- .../20261219000004_academic_structure.sql          |  119 +
- .../20261219000005_papers_and_sources.sql          |   58 +
- .../migrations/20261219000006_question_bank.sql    |  199 ++
- .../20261219000007_users_and_entitlements.sql      |   67 +
- supabase/migrations/20261219000008_ai.sql          |   76 +
- .../migrations/20261219000009_generated_papers.sql |   85 +
- supabase/migrations/20261219000010_ingestion.sql   |   77 +
- supabase/migrations/20261219000011_audit.sql       |   35 +
- .../20261219000012_functions_and_triggers.sql      |  622 +++++
- supabase/migrations/20261219000013_rls.sql         |  213 ++
- supabase/migrations/20261219000014_indexes.sql     |   73 +
- .../20261219000015_content_json_schema.sql         |   65 +
- supabase/seed/generate_seed.mjs                    | 1044 ++++++++
- supabase/seed/seed.sql                             | 2005 ++++++++++++++
- supabase/tests/00_supabase_shim.sql                |   50 +
- supabase/tests/01_schema.sql                       |   71 +
- supabase/tests/02_integrity.sql                    |  228 ++
- supabase/tests/03_triggers.sql                     |  201 ++
- supabase/tests/04_entitlements.sql                 |   93 +
- supabase/tests/05_rls.sql                          |  193 ++
- supabase/tests/06_seed.sql                         |   71 +
- supabase/tests/_helpers.sql                        |   99 +
- supabase/tests/run.sh                              |   91 +
- tsconfig.json                                      |   43 +
- vitest.config.ts                                   |    7 +
- 112 files changed, 13502 insertions(+), 27 deletions(-)
+docs/database.md                                   |  31 +++
+ docs/decisions.md                                  |  78 +++++-
+ docs/roadmap.md                                    |  37 ++-
+ package-lock.json                                  | 208 +++++++++++++++
+ package.json                                       |   4 +
+ src/app/(site)/(auth)/forgot-password/page.tsx     |  23 ++
+ src/app/(site)/(auth)/layout.tsx                   |   7 +
+ src/app/(site)/(auth)/login/page.tsx               |  56 ++++
+ src/app/(site)/(auth)/reset-password/page.tsx      |  31 +++
+ src/app/(site)/(auth)/signup/page.tsx              |  40 +++
+ src/app/(site)/copyright/page.tsx                  |  59 +++++
+ src/app/(site)/layout.tsx                          |  14 +
+ src/app/(site)/privacy/page.tsx                    | 100 +++++++
+ src/app/(site)/refunds/page.tsx                    |  51 ++++
+ src/app/(site)/terms/page.tsx                      | 100 +++++++
+ src/app/auth/callback/route.ts                     |  42 +++
+ src/app/auth/confirm/route.ts                      |  26 ++
+ src/app/auth/signout/route.ts                      |  11 +
+ src/app/globals.css                                | 210 ++++++++++++---
+ src/app/icon.svg                                   |   1 +
+ src/app/layout.tsx                                 |  26 +-
+ src/app/not-found.tsx                              |  21 ++
+ src/app/page.tsx                                   |  31 ++-
+ src/app/robots.ts                                  |   9 +
+ src/app/sitemap.ts                                 |  10 +
+ src/components/site/SiteFooter.tsx                 |  70 +++++
+ src/components/site/SiteHeader.tsx                 |  94 +++++++
+ src/components/site/Wordmark.tsx                   |  14 +
+ src/components/ui/button.tsx                       |  40 +++
+ src/components/ui/field.tsx                        |  60 +++++
+ src/components/ui/misc.tsx                         | 108 ++++++++
+ src/components/ui/submit-button.tsx                |  43 +++
+ src/features/auth/AuthHeading.tsx                  |  32 +++
+ src/features/auth/actions.ts                       | 182 +++++++++++++
+ src/features/auth/forms.tsx                        | 288 +++++++++++++++++++++
+ src/features/billing/Plans.tsx                     | 108 ++++++++
+ src/features/landing/BoardsChapter.tsx             |   8 +-
+ src/features/landing/ChapterNav.tsx                |  35 ++-
+ src/features/landing/FreeChapter.tsx               |  19 +-
+ src/features/landing/Hero.tsx                      |  11 +-
+ src/features/landing/SubjectGrid.tsx               |  61 +++++
+ src/features/landing/WizardChapter.tsx             |   2 +-
+ src/features/landing/YourTurn.tsx                  |  22 +-
+ src/features/legal/LegalPage.tsx                   |  66 +++++
+ src/lib/auth.ts                                    | 108 ++++++++
+ src/lib/cn.ts                                      |   5 +
+ src/lib/public-data.ts                             | 104 ++++++++
+ src/lib/search-params.ts                           |   6 +
+ src/lib/site.ts                                    |  15 ++
+ src/lib/supabase/client.ts                         |   7 +
+ src/lib/supabase/config.ts                         |   9 +
+ src/lib/supabase/proxy.ts                          |  30 +++
+ src/lib/supabase/server.ts                         |  32 +++
+ src/proxy.ts                                       |  13 +
+ .../20261220000019_post_launch_fixes.sql           |   1 +
+ .../20261220000021_entitlement_helpers_private.sql |  10 +
+ vercel.json                                        |   4 +
+ 57 files changed, 2699 insertions(+), 134 deletions(-)
 ```
 <!-- AUTO-SNAPSHOT:END -->
