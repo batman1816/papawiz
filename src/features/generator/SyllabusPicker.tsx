@@ -3,10 +3,15 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
+import { qualLabel } from "./qual-label";
 
 export type PickerSyllabus = { id: string; code: string; subject: string; questions: number; years: number[] };
 export type PickerQualification = { id: string; name: string; syllabuses: PickerSyllabus[] };
 export type PickerBoard = { id: string; name: string; short: string; qualifications: PickerQualification[] };
+
+const liveIn = (qq: PickerQualification) => qq.syllabuses.filter((s) => s.questions > 0).length;
+/** Qualifications that already have questions come first, so a board never opens on an empty tab. */
+const byLive = (quals: PickerQualification[]) => [...quals].sort((a, b) => Number(liveIn(b) > 0) - Number(liveIn(a) > 0));
 
 const BOARD_COLORS = ["var(--color-c5)", "var(--color-c4)", "var(--color-c2)", "var(--color-c1)"];
 
@@ -14,8 +19,9 @@ const BOARD_COLORS = ["var(--color-c5)", "var(--color-c4)", "var(--color-c2)", "
 export function SyllabusPicker({ boards, initial }: { boards: PickerBoard[]; initial?: { boardId: string; qualificationId: string; syllabusId: string } }) {
   const [boardId, setBoardId] = useState(initial?.boardId ?? boards[0]?.id ?? "");
   const board = boards.find((b) => b.id === boardId) ?? boards[0];
-  const [qualId, setQualId] = useState(initial?.qualificationId ?? board?.qualifications[0]?.id ?? "");
-  const qual = board?.qualifications.find((q) => q.id === qualId) ?? board?.qualifications[0];
+  const quals = useMemo(() => byLive(board?.qualifications ?? []), [board]);
+  const [qualId, setQualId] = useState(initial?.qualificationId ?? quals[0]?.id ?? "");
+  const qual = quals.find((q) => q.id === qualId) ?? quals[0];
   const [query, setQuery] = useState("");
 
   const q = query.trim().toLowerCase();
@@ -57,7 +63,7 @@ export function SyllabusPicker({ boards, initial }: { boards: PickerBoard[]; ini
                 aria-pressed={on}
                 onClick={() => {
                   setBoardId(b.id);
-                  setQualId(b.qualifications[0]?.id ?? "");
+                  setQualId(byLive(b.qualifications)[0]?.id ?? "");
                   setQuery("");
                 }}
                 className={cn(
@@ -74,11 +80,11 @@ export function SyllabusPicker({ boards, initial }: { boards: PickerBoard[]; ini
         </div>
       </fieldset>
 
-      {board && board.qualifications.length > 1 ? (
+      {board && quals.length > 1 ? (
         <fieldset>
           <legend className="label mb-3 text-white/50">qualification</legend>
           <div className="flex flex-wrap gap-2">
-            {board.qualifications.map((qq) => {
+            {quals.map((qq) => {
               const on = qq.id === qual?.id && !q;
               return (
                 <button
@@ -94,7 +100,8 @@ export function SyllabusPicker({ boards, initial }: { boards: PickerBoard[]; ini
                     on ? "border-white bg-white text-black" : "border-white/15 text-white/75 hover:border-white/40",
                   )}
                 >
-                  {qq.name.replace(/^(Cambridge|Pearson Edexcel)\s+/i, "").replace("International ", "Intl ").toLowerCase()}
+                  {qualLabel(qq.name)}
+                  {liveIn(qq) === 0 ? <span className="ml-2 text-xs opacity-60">soon</span> : null}
                 </button>
               );
             })}

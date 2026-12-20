@@ -31,8 +31,9 @@ const EditsSchema = z.object({
   durationMinutes: z.number().int().min(5, { error: "at least 5 minutes." }).max(480, { error: "at most 480 minutes." }),
   /** Empty = the default instructions. */
   instructions: z.array(z.string().trim().max(300)).max(20),
+  kind: z.enum(["exam", "worksheet"]).optional(),
   items: z
-    .array(z.object({ questionId: z.guid(), locked: z.boolean() }))
+    .array(z.object({ questionId: z.guid(), locked: z.boolean(), marksOverride: z.number().int().min(1, { error: "marks start at 1." }).max(100, { error: "marks can't go over 100." }).nullable().optional() }))
     .min(1, { error: "a paper needs at least one question." })
     .max(200),
 });
@@ -46,14 +47,14 @@ type Row = {
   seed: number | null;
   target_marks: number | null;
   duration_minutes: number | null;
-  generated_paper_items: Array<{ position: number; question_id: string | null; locked: boolean; marks: number }>;
+  generated_paper_items: Array<{ position: number; question_id: string | null; locked: boolean; marks: number; marks_override: number | null }>;
 };
 
 async function loadRow(paperId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("generated_papers")
-    .select("id, title, syllabus_version_id, request, seed, target_marks, duration_minutes, generated_paper_items(position, question_id, locked, marks)")
+    .select("id, title, syllabus_version_id, request, seed, target_marks, duration_minutes, generated_paper_items(position, question_id, locked, marks, marks_override)")
     .eq("id", paperId)
     .maybeSingle<Row>();
   if (error) throw new Error(error.message);
@@ -81,6 +82,11 @@ function requestFor(row: Row, edits?: { title: string; durationMinutes: number }
     allowParts: false,
     lockedItems: [],
   };
+}
+
+/** The teacher's own mark for a question, kept when the paper is rebuilt around it. */
+function overrideOf(row: Row, questionId: string): number | null {
+  return row.generated_paper_items.find((i) => i.question_id === questionId)?.marks_override ?? null;
 }
 
 function storedRequest(row: Row, request: GenerateRequestInput) {
@@ -169,7 +175,8 @@ export async function savePaperEdits(paperId: string, raw: PaperEdits): Promise<
         duration_minutes: edits.durationMinutes,
         instructions: cleanInstructions(edits.instructions),
         request: storedRequest(row, request),
-        items: edits.items.map((i) => ({ question_id: i.questionId, locked: i.locked })),
+        ...(edits.kind ? { kind: edits.kind } : {}),
+        items: edits.items.map((i) => ({ question_id: i.questionId, locked: i.locked, marks_override: i.marksOverride ?? null })),
       },
     });
     if (error) return { ok: false, message: "couldn't save that. try again." };
@@ -201,7 +208,7 @@ export async function replaceQuestion(paperId: string, raw: z.input<typeof Repla
     if (!replacement) return { ok: false, message: "no other question fits there (same settings, without going over your total)." };
     const { error } = await supabase.rpc("save_paper", {
       p_paper: paperId,
-      p: { items: paper.items.map((i) => ({ question_id: i.questionId, locked: i.locked })) },
+      p: { items: paper.items.map((i) => ({ question_id: i.questionId, locked: i.locked, marks_override: overrideOf(row, i.questionId) })) },
     });
     if (error) return { ok: false, message: "couldn't save that. try again." };
     return await finish(paperId, user.id, `swapped question ${target.number}.`);
@@ -227,7 +234,7 @@ export async function rerollUnlocked(paperId: string): Promise<EditResponse> {
         seed: result.seed,
         request: storedRequest(row, { ...ctx.request, seed: result.seed }),
         shortfall: result.shortfall.length > 0 ? result.shortfall : null,
-        items: result.items.map((i) => ({ question_id: i.questionId, locked: i.locked })),
+        items: result.items.map((i) => ({ question_id: i.questionId, locked: i.locked, marks_override: i.locked ? overrideOf(row, i.questionId) : null })),
       },
     });
     if (error) return { ok: false, message: "couldn't save that. try again." };
@@ -260,11 +267,11 @@ export async function duplicatePaper(paperId: string): Promise<{ ok: false; mess
     const supabase = await createClient();
     const { data: row, error } = await supabase
       .from("generated_papers")
-      .select("title, syllabus_version_id, request, seed, engine_version, target_marks, duration_minutes, instructions, shortfall, generated_paper_items(position, question_id, locked)")
+      .select("title, syllabus_version_id, request, seed, engine_version, target_marks, duration_minutes, instructions, shortfall, kind, generated_paper_items(position, question_id, locked, marks_override)")
       .eq("id", paperId)
       .maybeSingle();
     if (error || !row) return { ok: false, message: "paper not found." };
-    const items = [...(row.generated_paper_items as Array<{ position: number; question_id: string | null; locked: boolean }>)]
+    const items = [...(row.generated_paper_items as Array<{ position: number; question_id: string | null; locked: boolean; marks_override: number | null }>)]
       .sort((a, b) => a.position - b.position)
       .filter((i) => i.question_id);
     const title = `${String(row.title).slice(0, 112)} (copy)`;
@@ -280,7 +287,8 @@ export async function duplicatePaper(paperId: string): Promise<{ ok: false; mess
         duration_minutes: row.duration_minutes,
         instructions: row.instructions,
         shortfall: row.shortfall,
-        items: items.map((i) => ({ question_id: i.question_id, locked: i.locked })),
+        kind: row.kind,
+        items: items.map((i) => ({ question_id: i.question_id, locked: i.locked, marks_override: i.marks_override })),
       },
     });
     if (saveError || typeof data !== "string") return { ok: false, message: "couldn't copy it. try again." };

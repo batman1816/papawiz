@@ -19,6 +19,8 @@ import {
   pricesSchema,
   reviewItemSchema,
   reviewQuestionSchema,
+  restoreQuestionSchema,
+  approveAllSchema,
   settingsIssues,
 } from "./schemas";
 
@@ -203,6 +205,78 @@ export async function reviewQuestionAction(_prev: ActionState, form: FormData): 
   revalidatePath("/admin/review");
   revalidatePath("/admin");
   return { message: approve ? "approved ✅" : "rejected." };
+}
+
+/** Undo a reject: the question goes back to the review queue, untouched. */
+export async function restoreQuestionAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const g = await staffGuard();
+  if (!g.ok) return g.state;
+  const parsed = restoreQuestionSchema.safeParse({ question_id: form.get("question_id") });
+  if (!parsed.success) return { error: first(parsed.error) };
+  const { data, error } = await g.supabase
+    .from("questions")
+    .update({ status: "needs_review", verified_at: null, verified_by: null })
+    .eq("id", parsed.data.question_id)
+    .eq("status", "rejected")
+    .select("id");
+  if (error) return { error: friendlyDbError(error, "couldn't restore it. try again.") };
+  if (!data || data.length === 0) return { error: "it isn't rejected anymore, or your role can't change it. refresh the page." };
+  revalidatePath("/admin/review");
+  revalidatePath("/admin");
+  return { message: "restored. it's back in the queue ✅" };
+}
+
+const APPROVABLE_LICENCES = ["permitted", "licensed", "owner_authorised"];
+const BATCH = 100;
+
+/**
+ * Approve every waiting question that can be approved: licence is fine and it has a crop to print.
+ * Others stay in the queue and are counted in the reply. Up to 1,000 per click.
+ */
+export async function approveAllAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const g = await staffGuard();
+  if (!g.ok) return g.state;
+  const parsed = approveAllSchema.safeParse({ confirm: form.get("confirm") });
+  if (!parsed.success) return { error: first(parsed.error) };
+
+  const { data: ready, error: readError } = await g.supabase
+    .from("questions")
+    .select("id, question_assets!inner(id)")
+    .eq("status", "needs_review")
+    .in("licence_status", APPROVABLE_LICENCES)
+    .limit(1000);
+  if (readError) return { error: friendlyDbError(readError, "couldn't read the queue. try again.") };
+  const ids = [...new Set((ready ?? []).map((r) => r.id as string))];
+  if (ids.length === 0) return { error: "nothing to approve: every waiting question needs a licence fix or a crop first." };
+
+  const now = new Date().toISOString();
+  let approved = 0;
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const chunk = ids.slice(i, i + BATCH);
+    const { data, error } = await g.supabase
+      .from("questions")
+      .update({ status: "approved", verified_at: now, verified_by: g.userId })
+      .in("id", chunk)
+      .eq("status", "needs_review")
+      .select("id");
+    if (error) {
+      revalidatePath("/admin/review");
+      return { error: `approved ${approved} before an error stopped it. ${friendlyDbError(error, "try again.")}` };
+    }
+    approved += data?.length ?? 0;
+    await g.supabase
+      .from("review_items")
+      .update({ status: "resolved", resolved_by: g.userId, resolved_at: now })
+      .eq("entity_type", "question")
+      .in("entity_id", chunk)
+      .eq("status", "open");
+  }
+  if (approved === 0) return { error: "nothing was approved. only reviewers and content editors can approve questions." };
+
+  const { count } = await g.supabase.from("questions").select("id", { count: "exact", head: true }).eq("status", "needs_review");
+  revalidatePath("/admin/review");
+  revalidatePath("/admin");
+  return { message: `approved ${approved} ✅${count ? ` ${count} still waiting (they need a licence fix or a crop).` : ""}` };
 }
 
 export async function resolveReviewItemAction(_prev: ActionState, form: FormData): Promise<ActionState> {

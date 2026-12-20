@@ -45,18 +45,19 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
     });
   }
 
-  function save(items: PaperViewItem[], fields?: { title?: string; duration?: string; instructions?: string }) {
+  function save(items: PaperViewItem[], fields?: { title?: string; duration?: string; instructions?: string; kind?: "exam" | "worksheet" }) {
     const minutes = Math.round(Number(fields?.duration ?? duration));
     const t = (fields?.title ?? title).trim();
     if (!t) return setError("give your paper a name.");
     if (!Number.isFinite(minutes) || minutes < 5 || minutes > 480) return setError("time must be between 5 and 480 minutes.");
-    setView((v) => ({ ...v, items: items.map((it, i) => ({ ...it, number: i + 1 })) }));
+    setView((v) => ({ ...v, kind: fields?.kind ?? v.kind, items: items.map((it, i) => ({ ...it, number: i + 1, marks: it.marksOverride ?? it.naturalMarks })) }));
     run(() =>
       savePaperEdits(id, {
         title: t,
         durationMinutes: minutes,
         instructions: (fields?.instructions ?? instructions).split("\n"),
-        items: items.map((i) => ({ questionId: i.questionId, locked: i.locked })),
+        kind: fields?.kind ?? view.kind,
+        items: items.map((i) => ({ questionId: i.questionId, locked: i.locked, marksOverride: i.marksOverride })),
       }),
     );
   }
@@ -68,7 +69,8 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
     save(items);
   };
 
-  const pdf = (copy: "student" | "teacher", download: boolean) => `/papers/${id}/pdf?copy=${copy}${download ? "&download=1" : ""}`;
+  const worksheet = view.kind === "worksheet";
+  const pdf = (copy: "student" | "teacher" | "markscheme", download: boolean) => `/papers/${id}/pdf?copy=${copy}${download ? "&download=1" : ""}`;
   const btn = "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors disabled:opacity-40";
 
   return (
@@ -87,10 +89,13 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
           </div>
           <div className="flex flex-wrap gap-2">
             <a href={pdf("student", true)} className={cn(btn, "h-11 bg-[var(--color-c6)] px-5 text-sm text-black hover:bg-[var(--color-accent-ink)]")}>
-              download student paper
+              {worksheet ? "download worksheet" : "download student paper"}
+            </a>
+            <a href={pdf("markscheme", true)} className={cn(btn, "h-11 border border-white/20 px-5 text-sm hover:bg-white/10")}>
+              {worksheet ? "download answer key" : "download mark scheme"}
             </a>
             <a href={pdf("teacher", true)} className={cn(btn, "h-11 border border-white/20 px-5 text-sm hover:bg-white/10")}>
-              download teacher copy
+              teacher copy · solved
             </a>
           </div>
         </div>
@@ -118,6 +123,9 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
             </button>
           </div>
           <p className="mt-1 text-sm text-white/50">🔒 lock the ones you love, reroll the rest. swap finds a similar question.</p>
+          <p className="mt-1 text-sm text-white/50">
+            ✏️ re-marking changes the mark we count and print next to the question, and the totals follow. the original picture still shows the board&apos;s mark, and the mark scheme stays the board&apos;s. rewriting a question to fit new marks needs the AI add-on (not live yet).
+          </p>
           <ol className="mt-5 space-y-3">
             {view.items.map((it, i) => (
               <li key={it.questionId} className={cn("rounded-2xl border p-4", it.locked ? "border-[var(--color-c4)]/60 bg-[var(--color-c4)]/[0.06]" : "border-white/10")}>
@@ -125,7 +133,7 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
                   <span className="font-display text-3xl font-extrabold leading-none tracking-[-0.04em] text-white/90">{it.number}</span>
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                      <span className="font-semibold">[{it.marks}]</span>
+                      <span className="font-semibold">[{it.marks}]{it.marksOverride !== null ? <span className="ml-1 text-xs font-normal text-[var(--color-c1)]">re-marked from {it.naturalMarks}</span> : null}</span>
                       <span className="inline-flex items-center gap-1.5">
                         <span className="size-2 rounded-full" style={{ background: DIFF_COLORS[it.difficulty ?? ""] ?? "#666" }} aria-hidden="true" />
                         {difficultyLabel(it.difficulty)}
@@ -136,6 +144,11 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
                     <p className="mt-1 font-mono text-xs text-white/45">{it.source}</p>
                   </div>
                 </div>
+                <MarksControl
+                  item={it}
+                  disabled={pending}
+                  onChange={(m) => save(view.items.map((x) => (x.questionId === it.questionId ? { ...x, marksOverride: m === x.naturalMarks ? null : m } : x)))}
+                />
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <IconBtn label={`move question ${it.number} up`} disabled={pending || i === 0} onClick={() => move(i, i - 1)}>↑</IconBtn>
                   <IconBtn label={`move question ${it.number} down`} disabled={pending || i === view.items.length - 1} onClick={() => move(i, i + 1)}>↓</IconBtn>
@@ -170,18 +183,36 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
         <section className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 md:p-6">
           <h2 className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">details</h2>
           <p className="mt-1 text-sm text-white/50">saves when you leave a field.</p>
-          <div className="mt-5 grid gap-5 sm:grid-cols-[1fr_160px]">
+          <fieldset className="mt-5">
+            <legend className="label mb-2 text-white/55">paper type</legend>
+            <div className="inline-flex rounded-full border border-white/15 p-1">
+              {(["exam", "worksheet"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={view.kind === k}
+                  disabled={pending}
+                  onClick={() => view.kind !== k && save(view.items, { kind: k })}
+                  className={cn("h-9 rounded-full px-4 text-sm font-semibold transition-colors", view.kind === k ? "bg-[var(--color-c6)] text-black" : "text-white/70 hover:bg-white/10")}
+                >
+                  {k === "exam" ? "exam paper" : "worksheet"}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[13px] text-white/45">worksheets skip the exam cover and timer: just a name line, your title and the questions.</p>
+          </fieldset>
+          <div className={cn("mt-5 grid gap-5", !worksheet && "sm:grid-cols-[1fr_160px]")}>
             <div>
               <label htmlFor="p-title" className="label mb-2 block text-white/55">paper name</label>
               <input id="p-title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== view.title && save(view.items)} className={cn(inputCls, "h-12")} />
             </div>
-            <div>
+ {worksheet ? null : <div>
               <label htmlFor="p-duration" className="label mb-2 block text-white/55">time (minutes)</label>
               <input id="p-duration" type="number" inputMode="numeric" min={5} max={480} value={duration} onChange={(e) => setDuration(e.target.value)} onBlur={() => Number(duration) !== view.durationMinutes && save(view.items)} className={cn(inputCls, "h-12")} />
-            </div>
+            </div>}
           </div>
           <div className="mt-5">
-            <label htmlFor="p-instructions" className="label mb-2 block text-white/55">instructions on the cover (one per line)</label>
+            <label htmlFor="p-instructions" className="label mb-2 block text-white/55">{worksheet ? "notes at the top (one per line)" : "instructions on the cover (one per line)"}</label>
             <textarea
               id="p-instructions"
               rows={4}
@@ -239,5 +270,23 @@ function IconBtn({ label, disabled, onClick, children }: { label: string; disabl
     <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="grid size-9 place-items-center rounded-full bg-white/5 text-sm font-bold transition-colors hover:bg-white/10 disabled:opacity-30">
       {children}
     </button>
+  );
+}
+
+/** Re-mark one question: nudge up or down, or reset to the board's mark. */
+function MarksControl({ item, disabled, onChange }: { item: PaperViewItem; disabled?: boolean; onChange: (marks: number) => void }) {
+  const stepBtn = "grid size-8 place-items-center rounded-full bg-white/5 text-sm font-bold transition-colors hover:bg-white/10 disabled:opacity-30";
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      <span className="label text-white/45">marks</span>
+      <button type="button" aria-label={`one mark less for question ${item.number}`} disabled={disabled || item.marks <= 1} onClick={() => onChange(item.marks - 1)} className={stepBtn}>−</button>
+      <span className="min-w-6 text-center font-semibold tabular-nums" aria-live="polite">{item.marks}</span>
+      <button type="button" aria-label={`one mark more for question ${item.number}`} disabled={disabled || item.marks >= 100} onClick={() => onChange(item.marks + 1)} className={stepBtn}>+</button>
+      {item.marksOverride !== null ? (
+        <button type="button" disabled={disabled} onClick={() => onChange(item.naturalMarks)} className="rounded-full px-3 py-1 text-xs text-[var(--color-c1)] hover:bg-white/5">
+          reset to {item.naturalMarks}
+        </button>
+      ) : null}
+    </div>
   );
 }
