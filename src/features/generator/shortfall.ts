@@ -40,7 +40,9 @@ export function explainShortfall(s: Shortfall, names: Names = {}): string {
     case "EXACT_TOTAL_UNREACHABLE":
       return `no mix of questions adds up to exactly ${marks(s.requested)}. the closest we can get without going over is ${marks(s.available)}.`;
     case "DIFFICULTY_UNAVAILABLE":
-      return `your mix needs ${marks(s.requested)} of ${s.key ?? "some"} questions, but only ${marks(s.available)} of them match.`;
+      return s.available === 0
+        ? `your mix needs ${marks(s.requested)} of ${s.key ?? "some"} questions, but none match.`
+        : `your mix needs ${marks(s.requested)} of ${s.key ?? "some"} questions, but only ${marks(s.available)} of them match.`;
     case "TOPIC_UNAVAILABLE":
       return `“${topic}” has only ${marks(s.available)} of questions, but its fair share is ${marks(s.requested)}. other topics fill the gap.`;
     case "TYPE_UNAVAILABLE":

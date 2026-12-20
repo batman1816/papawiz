@@ -25,6 +25,7 @@ export default async function PaperPage({ params, searchParams }: { params: Prom
         label={view.syllabus ? `${view.syllabus.board} · ${view.syllabus.code} ${view.syllabus.subject.toLowerCase()}` : "paper"}
         color="var(--color-c6)"
         title={view.title}
+        small
         sticker={first(sp.new) ? "party" : "printer"}
       />
       <Editor initial={view} isNew={Boolean(first(sp.new))} />

@@ -8,6 +8,7 @@ export function Head({
   sticker,
   children,
   actions,
+  small,
 }: {
   label: ReactNode;
   color?: string;
@@ -15,6 +16,7 @@ export function Head({
   sticker?: string;
   children?: ReactNode;
   actions?: ReactNode;
+  small?: boolean;
 }) {
   return (
     <header className="relative pb-8 pt-10 md:pb-12 md:pt-16">
@@ -32,7 +34,7 @@ export function Head({
       <p className="label" style={{ color }}>
         {label}
       </p>
-      <h1 className="mega mt-4 max-w-[14ch] break-words pr-16 text-[clamp(3rem,10vw,7.5rem)] text-white md:pr-28">{title}</h1>
+      <h1 className={`mega mt-4 break-words pr-16 text-white md:pr-28 ${small ? "max-w-[22ch] text-[clamp(2.5rem,6vw,4.5rem)] leading-[0.9]" : "max-w-[14ch] text-[clamp(3rem,10vw,7.5rem)]"}`}>{title}</h1>
       {children ? <div className="mt-6 max-w-2xl text-[17px] leading-relaxed text-white/70">{children}</div> : null}
       {actions ? <div className="mt-7 flex flex-wrap gap-2">{actions}</div> : null}
     </header>
