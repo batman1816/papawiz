@@ -82,7 +82,7 @@ export async function testConnectionAction(_prev: AiAdminState, _form: FormData)
     const r = await provider.complete({
       system: "You reply with one JSON object and nothing else.",
       user: 'Reply with {"ok": true}.',
-      maxTokens: 64,
+      maxTokens: 512,
       json: true,
       timeoutMs: 30_000,
     });

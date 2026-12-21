@@ -187,3 +187,52 @@ describe("parseRetryAfter", () => {
     expect(parseRetryAfter(null)).toBeNull();
   });
 });
+
+describe("thinking models", () => {
+  const emptyLength = () =>
+    new Response(JSON.stringify({ model: "gem-x", choices: [{ message: { content: "" }, finish_reason: "length" }] }), { status: 200 });
+
+  it("asks Google's endpoint for low reasoning effort by default", async () => {
+    fetchMock.mockResolvedValueOnce(ok("{}"));
+    await provider().complete(req);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body).reasoning_effort).toBe("low");
+  });
+
+  it("sends no reasoning_effort to other providers unless asked", async () => {
+    fetchMock.mockResolvedValueOnce(ok("{}"));
+    await provider({ baseUrl: "https://api.example.com/v1" }).complete(req);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).not.toHaveProperty("reasoning_effort");
+    fetchMock.mockResolvedValueOnce(ok("{}"));
+    await provider({ baseUrl: "https://api.example.com/v1", reasoningEffort: "medium" }).complete(req);
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body).reasoning_effort).toBe("medium");
+  });
+
+  it("can be switched off", async () => {
+    fetchMock.mockResolvedValueOnce(ok("{}"));
+    await provider({ reasoningEffort: "off" }).complete(req);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).not.toHaveProperty("reasoning_effort");
+  });
+
+  it("gives the model more room once when it spent everything thinking", async () => {
+    fetchMock.mockResolvedValueOnce(emptyLength()).mockResolvedValueOnce(ok('{"a":1}'));
+    const r = await provider().complete(req);
+    expect(r.text).toBe('{"a":1}');
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body).max_tokens).toBe(100);
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body).max_tokens).toBe(400);
+  });
+
+  it("still reports an empty answer after the extra room", async () => {
+    fetchMock.mockImplementation(async () => emptyLength());
+    await expect(provider().complete({ ...req, maxTokens: 12_000 })).rejects.toMatchObject({ kind: "bad_output" });
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(3);
+  });
+
+  it("retries without reasoning_effort when the model refuses it", async () => {
+    fetchMock
+      .mockResolvedValueOnce(status(400, {}, { error: { message: "reasoning_effort is not supported" } }))
+      .mockResolvedValueOnce(ok("{}"));
+    await provider().complete(req);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toHaveProperty("reasoning_effort");
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).not.toHaveProperty("reasoning_effort");
+  });
+});

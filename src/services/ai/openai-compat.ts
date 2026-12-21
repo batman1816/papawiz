@@ -7,12 +7,20 @@ export const MAX_RETRIES = 2;
 /** Longest we wait because a provider asked us to (Retry-After). */
 export const MAX_RETRY_WAIT_MS = 20_000;
 const BACKOFF_MS = [1_000, 2_000];
+/** The most output we will ever ask for when a thinking model runs out of room. */
+export const MAX_OUTPUT_TOKENS = 16_384;
 
 export type OpenAiCompatOptions = {
   apiKey: string;
   baseUrl?: string;
   model?: string | null;
   timeoutMs?: number;
+  /**
+   * How hard a "thinking" model may think before answering (reasoning_effort). Thinking tokens count against
+   * max_tokens, so a thinking model with a small limit can spend it all and send an empty answer.
+   * Default: "low" for Google's endpoint, nothing for other providers. "" or "off" sends nothing.
+   */
+  reasoningEffort?: string | null;
   /** Test hook: how to wait between retries. */
   sleep?: (ms: number) => Promise<void>;
 };
@@ -82,6 +90,8 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
   const model = opts.model?.trim() || null;
   const defaultTimeout = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const sleep = opts.sleep ?? realSleep;
+  const configuredEffort = (opts.reasoningEffort ?? (baseUrl.includes("generativelanguage.googleapis.com") ? "low" : "")).trim().toLowerCase();
+  const effort = configuredEffort === "off" ? "" : configuredEffort;
 
   /** One request; the timeout covers the headers and the whole body. The key only ever goes in the Authorization header. */
   async function send(path: string, init: { method: "GET" | "POST"; body?: string }, timeoutMs: number): Promise<Reply> {
@@ -141,23 +151,46 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
 
     async complete(req: AiRequest): Promise<AiCompletion> {
       if (!model) throw new AiError("not_configured", "no AI model is chosen (set one on /admin/ai or set AI_MODEL)");
-      const body = JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: req.system },
-          { role: "user", content: req.user },
-        ],
-        max_tokens: req.maxTokens,
-        temperature: 0.2,
-        ...(req.json ? { response_format: { type: "json_object" } } : {}),
-      });
-      const reply = await sendWithRetry("/chat/completions", { method: "POST", body }, req.timeoutMs ?? defaultTimeout);
-      if (!reply.ok) failFromStatus(reply);
-      const data = parseJson<ChatBody>(reply.text, "an answer");
-      const choice = data.choices?.[0];
-      const text = contentText(choice?.message?.content).trim();
+      const build = (maxTokens: number, withEffort: boolean) =>
+        JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: req.system },
+            { role: "user", content: req.user },
+          ],
+          max_tokens: maxTokens,
+          temperature: 0.2,
+          ...(withEffort && effort ? { reasoning_effort: effort } : {}),
+          ...(req.json ? { response_format: { type: "json_object" } } : {}),
+        });
+      const timeout = req.timeoutMs ?? defaultTimeout;
+      let maxTokens = req.maxTokens;
+      let withEffort = true;
+      let data!: ChatBody;
+      let text = "";
+      let finish: string | undefined;
+      // Up to three tries: drop reasoning_effort if the model refuses it; give a thinking model more room once.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const reply = await sendWithRetry("/chat/completions", { method: "POST", body: build(maxTokens, withEffort) }, timeout);
+        if (!reply.ok) {
+          if (reply.status === 400 && withEffort && effort && /reasoning/i.test(reply.text)) {
+            withEffort = false;
+            continue;
+          }
+          failFromStatus(reply);
+        }
+        data = parseJson<ChatBody>(reply.text, "an answer");
+        const choice = data.choices?.[0];
+        text = contentText(choice?.message?.content).trim();
+        finish = choice?.finish_reason;
+        if (!text && finish === "length" && maxTokens < MAX_OUTPUT_TOKENS) {
+          maxTokens = Math.min(maxTokens * 4, MAX_OUTPUT_TOKENS);
+          continue;
+        }
+        break;
+      }
       if (!text) {
-        throw new AiError("bad_output", `the model sent an empty answer${choice?.finish_reason ? ` (${choice.finish_reason})` : ""}`);
+        throw new AiError("bad_output", `the model sent an empty answer${finish ? ` (${finish})` : ""}`);
       }
       return {
         text,

@@ -10,6 +10,7 @@ export { DEFAULT_BASE_URL } from "./openai-compat";
  *   AI_API_KEY   the key (server only, never sent to the browser or stored in the database)
  *   AI_BASE_URL  OpenAI-compatible base URL, default Google AI Studio's
  *   AI_MODEL     fallback model when none is saved on /admin/ai
+ *   AI_REASONING_EFFORT  optional: low | medium | high | off (default low on Google's endpoint)
  * `model` is the one saved in ai_provider_configs (via ai_active_config); AI_MODEL is the fallback.
  */
 export function getProvider(opts: { model?: string | null } = {}): AiProvider | null {
@@ -18,6 +19,7 @@ export function getProvider(opts: { model?: string | null } = {}): AiProvider | 
   return createOpenAiCompatProvider({
     apiKey,
     baseUrl: process.env.AI_BASE_URL,
+    reasoningEffort: process.env.AI_REASONING_EFFORT,
     model: opts.model?.trim() || process.env.AI_MODEL?.trim() || null,
   });
 }
