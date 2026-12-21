@@ -37,6 +37,9 @@ begin
 
   insert into public.question_assets (question_id, kind, storage_path, mime_type)
   values (v_q3, 'diagram', 'tests/ai3.png', 'image/png');
+  -- every real question has its own printable crop: that alone is not a figure (migration 030)
+  insert into public.question_assets (question_id, kind, storage_path, mime_type)
+  values (v_q1, 'page_crop', 'tests/ai1.pdf', 'application/pdf');
 
   insert into public.generated_papers (user_id, title, syllabus_version_id) values (a, 'Premium paper', v_ver) returning id into v_pa;
   insert into public.generated_papers (user_id, title, syllabus_version_id) values (b, 'Free paper', v_ver) returning id into v_pb;
