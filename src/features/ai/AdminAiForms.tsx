@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { AiAdminState } from "./admin-actions";
@@ -28,6 +28,14 @@ export function ModelForms({ activeModel, canLoad }: { activeModel: string | nul
   const [saved, saveAction] = useActionState(saveModelAction, {} as AiAdminState);
   const models = loaded.models ?? [];
   const options = activeModel && !models.includes(activeModel) ? [activeModel, ...models] : models;
+  // OpenRouter marks its free models with ":free"; anything else there is billed per use.
+  const hasFreeTags = models.some((m) => m.endsWith(":free"));
+  const [freeOnly, setFreeOnly] = useState(true);
+  const [search, setSearch] = useState("");
+  const needle = search.trim().toLowerCase();
+  const shown = options.filter(
+    (m) => m === activeModel || ((!hasFreeTags || !freeOnly || m.endsWith(":free")) && m.toLowerCase().includes(needle)),
+  );
 
   return (
     <div className="space-y-5">
@@ -43,8 +51,26 @@ export function ModelForms({ activeModel, canLoad }: { activeModel: string | nul
         <div className="min-w-[240px] flex-1">
           {options.length > 0 ? (
             <Field label="model" htmlFor="ai-model" hint="this is what every premium solution uses">
-              <Select id="ai-model" name="model" defaultValue={activeModel ?? options[0]} required>
-                {options.map((m) => (
+              <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-2">
+                <Input
+                  aria-label="search models"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="search, e.g. nemotron"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="max-w-[260px]"
+                />
+                {hasFreeTags ? (
+                  <label className="flex items-center gap-2 text-sm text-white/80">
+                    <input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} />
+                    only free models (ending in :free)
+                  </label>
+                ) : null}
+                <span className="text-sm text-white/50">{shown.length} shown</span>
+              </div>
+              <Select key={`${freeOnly}-${needle}`} id="ai-model" name="model" defaultValue={shown.includes(activeModel ?? "") ? (activeModel ?? undefined) : shown[0]} required>
+                {shown.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
