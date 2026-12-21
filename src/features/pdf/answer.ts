@@ -18,6 +18,10 @@ export type AnswerLine = {
   keepNext?: boolean;
   /** The block heading. */
   heading?: boolean;
+  /** Which shaded block the line belongs to. Absent: the mark scheme / answer block. */
+  block?: "solution";
+  /** Empty gap between two blocks: takes room, draws nothing, is not part of either block. */
+  spacer?: boolean;
 };
 
 export type AnswerOptions = {

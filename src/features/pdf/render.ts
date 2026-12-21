@@ -10,6 +10,7 @@ import { PDFDocument, StandardFonts, degrees, rgb, type PDFEmbeddedPage, type PD
 import { instructionLines, sourceLong, typeLabel } from "@/features/papers/format";
 import { A4, CONTENT, MARGIN, SPACING, centredRotatedText, formatDuration, gridCells, gridRows, layoutQuestions, type QuestionBox } from "./layout";
 import { buildAnswerLines, type AnswerFont, type AnswerLine } from "./answer";
+import { buildSolutionLines } from "./solution";
 import { toWinAnsi, truncateToWidth, wrapText } from "./text";
 import { cropAsset, isRemarked, marksLabel, paperKind, totalMarks, type PdfCopy, type RenderData, type RenderItem } from "./types";
 
@@ -33,6 +34,9 @@ const LIGHT = rgb(0.75, 0.75, 0.77);
 const PLACEHOLDER = { width: 420, height: 64 };
 const TINT = rgb(0.955, 0.96, 0.97);
 const ACCENT = rgb(0.16, 0.18, 0.24);
+// The AI worked solution gets its own warm tint, orange bar and dashed edge so it can't pass for the board's scheme.
+const SOLUTION_TINT = rgb(1, 0.965, 0.89);
+const SOLUTION_EDGE = rgb(0.86, 0.55, 0.1);
 
 type Fonts = { regular: PDFFont; bold: PDFFont; italic: PDFFont; number: PDFFont };
 /** Pages that draw their own header (cover, worksheet / mark scheme first page) skip the running one. */
@@ -72,9 +76,12 @@ function fontOf(f: Fonts, name: AnswerFont): PDFFont {
 
 /** Wrapped answer lines of every item, for the width of the answer block (or full width for the mark scheme). */
 function answerLinesFor(data: RenderData, f: Fonts, mode: "teacher" | "markscheme", textWidth: number): AnswerLine[][] {
-  return data.items.map((item, i) =>
-    buildAnswerLines(item, { number: i + 1, mode, width: textWidth }, (font, size, t) => fontOf(f, font).widthOfTextAtSize(t, size)),
-  );
+  const measure = (font: AnswerFont, size: number, t: string) => fontOf(f, font).widthOfTextAtSize(t, size);
+  return data.items.map((item, i) => {
+    const lines = buildAnswerLines(item, { number: i + 1, mode, width: textWidth }, measure);
+    // Only the teacher copy carries the AI worked solution, straight after the mark scheme block.
+    return mode === "teacher" ? [...lines, ...buildSolutionLines(item, { width: textWidth }, measure)] : lines;
+  });
 }
 
 const rowsOf = (lines: AnswerLine[]) => lines.map((l) => ({ height: l.leading, keepNext: l.keepNext }));
@@ -335,36 +342,58 @@ async function drawPaper(
   }
 }
 
-/** Draw the rows the layout placed. `tinted`: the teacher's shaded block; otherwise plain text (mark scheme). */
+/** Draw the rows the layout placed. `tinted`: the teacher's shaded blocks; otherwise plain text (mark scheme). */
 function drawAnswerBlocks(pages: PDFPage[], rows: ReturnType<typeof layoutQuestions>["rowPlacements"], lines: AnswerLine[][], f: Fonts, tinted: boolean) {
   const pad = tinted ? 10 : 0;
+  /** The line a placed row draws; a "continued" row takes the block of the next real line after it. */
+  const lineOf = (i: number): AnswerLine | undefined => {
+    const r = rows[i]!;
+    if (r.row >= 0) return lines[r.question]![r.row];
+    for (let j = i + 1; j < rows.length && rows[j]!.question === r.question; j++) {
+      const l = rows[j]!.row >= 0 ? lines[r.question]![rows[j]!.row] : undefined;
+      if (l && !l.spacer) return l;
+    }
+    return undefined;
+  };
   if (tinted) {
-    const extents = new Map<string, { page: number; min: number; max: number }>();
-    for (const r of rows) {
-      const key = `${r.question}:${r.page}`;
-      const e = extents.get(key) ?? { page: r.page, min: Infinity, max: -Infinity };
+    // One shaded box per question, page and block (mark scheme / worked solution).
+    const extents = new Map<string, { page: number; solution: boolean; min: number; max: number }>();
+    rows.forEach((r, i) => {
+      const line = lineOf(i);
+      if (line?.spacer) return;
+      const solution = line?.block === "solution";
+      const key = `${r.question}:${r.page}:${solution}`;
+      const e = extents.get(key) ?? { page: r.page, solution, min: Infinity, max: -Infinity };
       e.min = Math.min(e.min, r.y);
       e.max = Math.max(e.max, r.y + r.height);
       extents.set(key, e);
-    }
+    });
     for (const e of extents.values()) {
       const page = pages[e.page]!;
-      page.drawRectangle({ x: CONTENT.left, y: e.min - 4, width: CONTENT.width, height: e.max - e.min + 8, color: TINT, borderColor: LIGHT, borderWidth: 0.5 });
-      page.drawRectangle({ x: CONTENT.left, y: e.min - 4, width: 3, height: e.max - e.min + 8, color: ACCENT });
+      const h = e.max - e.min + 8;
+      if (e.solution) {
+        page.drawRectangle({ x: CONTENT.left, y: e.min - 4, width: CONTENT.width, height: h, color: SOLUTION_TINT, borderColor: SOLUTION_EDGE, borderWidth: 0.75, borderDashArray: [3, 2] });
+        page.drawRectangle({ x: CONTENT.left, y: e.min - 4, width: 3, height: h, color: SOLUTION_EDGE });
+      } else {
+        page.drawRectangle({ x: CONTENT.left, y: e.min - 4, width: CONTENT.width, height: h, color: TINT, borderColor: LIGHT, borderWidth: 0.5 });
+        page.drawRectangle({ x: CONTENT.left, y: e.min - 4, width: 3, height: h, color: ACCENT });
+      }
     }
   }
-  for (const r of rows) {
+  rows.forEach((r, i) => {
     const page = pages[r.page]!;
     if (r.row < 0) {
-      text(page, `Answer / mark scheme, question ${r.question + 1} (continued)`, CONTENT.left + pad, baselineIn(r.y, r.height, 8.5), 8.5, f.italic, GREY);
-      continue;
+      const solution = lineOf(i)?.block === "solution";
+      text(page, `${solution ? "Worked solution" : "Answer / mark scheme"}, question ${r.question + 1} (continued)`, CONTENT.left + pad, baselineIn(r.y, r.height, 8.5), 8.5, f.italic, GREY);
+      return;
     }
     const line = lines[r.question]![r.row]!;
+    if (line.spacer) return;
     if (!tinted && line.heading && r.question > 0) {
       page.drawLine({ start: { x: CONTENT.left, y: r.y + r.height + 3 }, end: { x: CONTENT.right, y: r.y + r.height + 3 }, thickness: 0.5, color: LIGHT });
     }
     text(page, line.text, CONTENT.left + pad + line.indent, baselineIn(r.y, r.height, line.size), line.size, fontOf(f, line.font), line.grey ? GREY : INK);
-  }
+  });
 }
 
 // ---------------------------------------------------------------------------------------------

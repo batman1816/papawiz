@@ -18,6 +18,14 @@ export type RenderAsset = {
 
 export type RenderPart = { id: string; label: string | null; marks: number | null; parent_id: string | null };
 
+/** An AI worked solution (paper_render_data, premium viewers only). Treated as untrusted: see solution.ts. */
+export type RenderSolution = {
+  v?: number;
+  steps: Array<{ part: string | null; text: string }>;
+  final: Array<{ part: string | null; text: string }>;
+  notes?: string | null;
+};
+
 export type RenderItem = {
   position: number;
   question_id: string;
@@ -37,6 +45,8 @@ export type RenderItem = {
   parts: RenderPart[];
   mark_scheme: Array<{ part_id: string | null; content: unknown; marks: number | null; guidance: unknown }>;
   answers: Array<{ part_id: string | null; type: string | null; value: string | null }>;
+  /** AI worked solution, or null / absent when there is none (or the viewer is not premium). */
+  solution?: RenderSolution | null;
 };
 
 export type RenderData = {

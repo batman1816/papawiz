@@ -276,6 +276,90 @@ describe("exam cover", () => {
   });
 });
 
+const solution = {
+  v: 1,
+  steps: [
+    { part: "(a)", text: "Substitute x = 3: 2 \u00d7 3\u00b2 \u2212 5 = 13." },
+    { part: "(b)", text: "Solve 2x\u00b2 = 18, so x = \u00b13. Then \u221a18 \u2248 4.24 and \u03c0r\u00b2 \u2264 50 at 25\u00b0." },
+    { part: "(b)", text: "Check: 18 \u00f7 2 \u2260 8, so reject." },
+  ],
+  final: [
+    { part: "(a)", text: "13" },
+    { part: "(b)", text: "x = 3 or x = \u22123" },
+  ],
+  notes: "Accept 3.0 for full marks.",
+};
+
+describe("worked solutions (teacher copy only)", () => {
+  const SOL_HEAD = "Worked solution (AI-generated, check before use)";
+
+  it("draws the solution after the mark scheme block, with part labels, final answers and notes", async () => {
+    const items = [item(1, { solution })];
+    const crops = [await fixtureCrop([[485, 200]])];
+    const strings = await drawn(() => buildPaperPdf(data(items), { ...base, copy: "teacher", crops }));
+    const joined = strings.join("\n");
+    expect(strings).toContain(SOL_HEAD);
+    // after the last mark scheme line, before the sources
+    expect(strings.indexOf(SOL_HEAD)).toBeGreaterThan(strings.lastIndexOf("A1 for x = 7"));
+    expect(strings.indexOf(SOL_HEAD)).toBeLessThan(strings.indexOf("Sources"));
+    // unicode maths is substituted safely, never crashes or prints "?"
+    expect(joined).toContain("2 \u00d7 3\u00b2 - 5 = 13");
+    expect(joined).toContain("sqrt(18) ~ 4.24");
+    expect(joined).toContain("pi*r\u00b2 <= 50 at 25\u00b0");
+    expect(joined).toContain("18 \u00f7 2 =/= 8");
+    expect(strings).toContain("Final answers");
+    expect(joined).toContain("(b) x = 3 or x = -3");
+    expect(joined).toContain("Notes: Accept 3.0 for full marks.");
+    // part label is its own line, steps keep their order
+    expect(strings.indexOf("(a)")).toBeLessThan(strings.indexOf("(b)"));
+    expect(strings.some((t) => t.includes("?"))).toBe(false);
+  });
+
+  it("is on the teacher copy of a worksheet too", async () => {
+    const crops = [await fixtureCrop([[485, 200]])];
+    const strings = await drawn(() => buildPaperPdf(data([item(1, { solution })], { kind: "worksheet" }), { ...base, copy: "teacher", crops }));
+    expect(strings).toContain(SOL_HEAD);
+  });
+
+  it("draws nothing when the solution is missing, null or unusable", async () => {
+    const crops = [await fixtureCrop([[485, 200]])];
+    for (const sol of [undefined, null, { v: 1, steps: [], final: [] }, { steps: "nope" }, "garbage"] as unknown[]) {
+      const strings = await drawn(() => buildPaperPdf(data([item(1, { solution: sol as RenderItem["solution"] })]), { ...base, copy: "teacher", crops }));
+      expect(strings.join("\n")).not.toContain("Worked solution");
+      expect(strings.join("\n")).toContain("Answer / mark scheme");
+    }
+  });
+
+  it("never appears on the student copy or the standalone mark scheme", async () => {
+    const items = [item(1, { solution })];
+    const crops = [await fixtureCrop([[485, 200]])];
+    for (const copy of ["student", "markscheme"] as const) {
+      const strings = await drawn(() => buildPaperPdf(data(items), { ...base, copy, crops: copy === "markscheme" ? [] : crops }));
+      expect(strings.join("\n")).not.toContain("Worked solution");
+      expect(strings.join("\n")).not.toContain("Accept 3.0");
+    }
+  });
+
+  it("student and mark scheme output is identical with or without a solution on the item", async () => {
+    const crops = [await fixtureCrop([[485, 200]])];
+    for (const copy of ["student", "markscheme"] as const) {
+      const a = await drawn(() => buildPaperPdf(data([item(1, { solution })]), { ...base, copy, crops: copy === "markscheme" ? [] : crops }));
+      const b = await drawn(() => buildPaperPdf(data([item(1)]), { ...base, copy, crops: copy === "markscheme" ? [] : crops }));
+      expect(a.filter((t) => !/Page \d+ of/.test(t))).toEqual(b.filter((t) => !/Page \d+ of/.test(t)));
+    }
+  });
+
+  it("a very long solution is shortened, the next question's block still follows, and it spills over pages", async () => {
+    const steps = Array.from({ length: 60 }, (_, i) => ({ part: null, text: `Step ${i + 1}: ${"rearrange and simplify ".repeat(8)}` }));
+    const items = [item(1, { solution: { v: 1, steps, final: [{ part: null, text: "42" }] } }), item(2)];
+    const crops = [await fixtureCrop([[485, 200]]), await fixtureCrop([[485, 200]])];
+    const strings = await drawn(() => buildPaperPdf(data(items), { ...base, copy: "teacher", crops }));
+    expect(strings).toContain("(solution shortened: too long to print)");
+    expect(strings).toContain("Worked solution, question 1 (continued)");
+    expect(strings.indexOf("Answer / mark scheme \u00b7 Question 2 \u00b7 3 marks")).toBeGreaterThan(strings.indexOf("(solution shortened: too long to print)"));
+  });
+});
+
 // Writes real sample PDFs for eyeballing: PDF_SAMPLE_DIR=/tmp/pdf2-samples npx vitest run copies
 describe.skipIf(!process.env.PDF_SAMPLE_DIR)("sample output", () => {
   it("writes student, teacher, markscheme and worksheet PDFs", async () => {
@@ -287,8 +371,9 @@ describe.skipIf(!process.env.PDF_SAMPLE_DIR)("sample output", () => {
       item(2, { marks: 5, natural_marks: 3, marks_override: 5 }),
       item(3, { mark_scheme: [{ part_id: null, content: msContent(...long), marks: 3, guidance: "Do not accept 7.5" }], parts: [] }),
       item(4, { type: "multiple_choice", marks: 1, natural_marks: 1, mark_scheme: [], parts: [], answers: [{ part_id: null, type: "mcq_key", value: "C" }] }),
-      item(5),
+      item(5, { solution }),
     ];
+    items[0] = { ...items[0]!, solution };
     const crops = await Promise.all(items.map((_, i) => fixtureCrop([[485, 180 + i * 40]])));
     const exam = data(items);
     const worksheet = data(items, { kind: "worksheet", title: "Quadratics warm-up", instructions: ["Show all working.", "Calculator allowed for part (b)."] });

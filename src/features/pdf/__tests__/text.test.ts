@@ -10,6 +10,7 @@ describe("toWinAnsi", () => {
   it("maps common symbols the standard fonts can't encode", () => {
     expect(toWinAnsi("x ≤ 3 − y ≥ 2 → π √")).toBe("x <= 3 - y >= 2 -> pi sqrt");
     expect(toWinAnsi("H₂O and x⁴")).toBe("H2O and x^4");
+    expect(toWinAnsi("x² ∴ y ∵ z ∝ w ∆t 1⁄2")).toBe("x² so  y because  z  prop. to  w Deltat 1/2");
     expect(toWinAnsi("৳299")).toBe("Tk 299");
     expect(toWinAnsi("μ")).toBe("µ");
   });
