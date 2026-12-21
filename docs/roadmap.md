@@ -73,3 +73,12 @@ Phases 2 and 3 can overlap once Phase 1 is done, because the engine can be built
 2. Admin review queue for questions the importer flagged.
 3. Drive sync (Phase 2 proper) once D-005 is answered.
 4. AI engine once a provider and budget are approved.
+
+## Planned features (owner requests)
+
+- AI question making (Phase 5): after worked solutions are proven with the real key, build
+  "similar question" and "remake for N marks" (text-only questions first; diagram questions wait for
+  a picture-reading model). Needs a free AI key (D-120).
+- Student answer checking (D-121): upload a solved paper (photo or scan), AI marks it against the
+  mark scheme, per-question feedback and a total. Needs a vision-capable free model and a privacy
+  decision first.

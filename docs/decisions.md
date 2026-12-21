@@ -125,3 +125,30 @@ The owner asked for the ManyChat-inspired Gen Z look (black grid, big lowercase 
 formal "editorial" redesign as too formal. The app pages keep the same look but stay plain and
 usable: clear labels, visible focus, no motion needed to use anything.
 
+
+### D-120 Free AI provider for question making (open, 2026-12-21)
+The AI engine runs on a free-tier key from the owner's own account (no paid services). The service
+layer is provider-independent (any OpenAI-compatible API: base URL, key and model are settings), so
+switching provider is a settings change. Google AI Studio's free tier is the first choice. Open
+risks: free quotas are small and can be cut without notice; Google's free tier may use submitted
+content to improve its products. Mitigations: every solution is cached once per question, premium
+credits cap usage, diagram questions are never sent. Revisit if quotas hurt or a provider with a
+no-training free tier is found.
+
+### D-121 Student answer checking with AI (proposed, 2026-12-21, owner request)
+Students (or teachers) upload photos or scans of a solved paper, either a past paper or one made by
+PapaWiz, and an AI marks it against the board mark scheme. Not built yet. Design sketch:
+- Multiple-choice answers are marked without AI (answer grid), which is free and exact.
+- Written answers need a vision-capable model that reads the photo, matches answers to question
+  numbers (a PapaWiz-made paper already knows its questions), then awards marks per part by the
+  mark scheme's M/A/B points, with a short reason for each mark and a "needs a teacher look" flag
+  when it is unsure. Totals and feedback are shown per question.
+- Every result is labelled an AI estimate. Handwriting, working inside diagrams and graph answers
+  are the weak spots.
+- Uploads are private (RLS storage bucket), deleted after a short period, with a clear consent
+  notice. Open privacy issue: students may be minors and a free tier that trains on submitted
+  content is a poor fit for their work; prefer a provider whose free tier does not, or ask for
+  explicit consent.
+- Cost: images use many tokens, so a submission costs credits (suggest per page or per question),
+  premium only unless the owner decides otherwise (new entitlement `ai.grading`).
+Needs owner decisions: premium or free, provider/privacy approach, how long to keep uploads.
