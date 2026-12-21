@@ -165,3 +165,43 @@ generated record; accepted ones can be reused by the same user.
 Entitlement refusal (free user, expired subscription, no credits) at API and job level; mocked
 provider returning bad JSON, wrong marks, wrong answer; SymPy validator cases; credit reserve
 and refund; AI questions never present in free engine pools.
+
+## 11. Free-tier provider setup
+
+The worked-solutions feature (`src/services/ai`, `src/features/ai`) calls any **OpenAI-compatible
+chat API**. It needs no paid service: Google AI Studio has a free tier, and so do several other
+providers. Nothing needs a key to build or test; with no key the feature simply reports
+"not configured" and everything else keeps working.
+
+Server environment variables (set them on the host, never in code, never `NEXT_PUBLIC_`):
+
+| Variable | Needed | Meaning |
+|---|---|---|
+| `AI_API_KEY` | yes | The provider's API key. Unset = the AI is off. Never stored in the database, logged or sent to the browser. |
+| `AI_BASE_URL` | no | OpenAI-compatible base URL, without `/chat/completions`. Default `https://generativelanguage.googleapis.com/v1beta/openai` (Google AI Studio). |
+| `AI_MODEL` | no | Fallback model id, used when no model is saved on `/admin/ai`. |
+
+Setup:
+
+1. Make a free key in Google AI Studio (or any OpenAI-compatible provider, and set `AI_BASE_URL` for it).
+2. Add `AI_API_KEY` (and optionally `AI_BASE_URL`, `AI_MODEL`) to the server environment and redeploy.
+3. Open `/admin/ai` as an admin: check the key shows "set", press *load models*, pick one, *use this
+   model*, then *test the connection*. The chosen model is saved in `ai_provider_configs`
+   (name `default`, purpose `generate`).
+
+Things to know:
+
+- **Free tiers change.** Quotas and models can be cut or renamed at any time; if solutions stop,
+  check the provider's current limits and pick another model on `/admin/ai`.
+- **Free tiers may use what you send to improve their products.** Only past-paper question text
+  and board mark schemes are sent: no names, emails or user ids. Check the provider's terms before
+  sending anything else.
+- **Quota is saved by caching.** A worked solution is stored once per question (`ai_solutions`) and
+  shared by every premium user, so each question costs one AI call ever, however many papers use it.
+  Questions with a figure are never sent. The provider layer retries 429 and 5xx at most twice
+  (honouring `Retry-After`, capped at 20 s) and times out after 60 s.
+- **Credits follow the database.** Premium and the monthly credit cap are enforced in the SQL
+  functions (`ai_begin_request` and friends); a failed call refunds its credit.
+- **Answers are checked** against the board mark scheme: the final numbers in the mark scheme's
+  answer lines must appear in the solution (at least 70 %, ignoring 0, 1 and 2), else it is retried
+  once and then dropped, never cached.
