@@ -5,6 +5,7 @@ import { Spinner } from "@/components/ui/submit-button";
 import { cn } from "@/lib/cn";
 import { deletePaper, duplicatePaper, replaceQuestion, rerollUnlocked, savePaperEdits, type EditResponse } from "./actions";
 import { DEFAULT_INSTRUCTIONS, difficultyLabel, typeLabel } from "./format";
+import { SolutionsPanel } from "./SolutionsPanel";
 import type { PaperView, PaperViewItem } from "./view";
 
 const DIFF_COLORS: Record<string, string> = { easy: "var(--color-c2)", medium: "var(--color-c1)", hard: "var(--color-c3)" };
@@ -23,6 +24,7 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, start] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [solutionCount, setSolutionCount] = useState(0);
 
   const id = view.id;
   const total = view.items.reduce((a, i) => a + i.marks, 0);
@@ -94,10 +96,21 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
             <a href={pdf("markscheme", true)} className={cn(btn, "h-11 border border-white/20 px-5 text-sm hover:bg-white/10")}>
               {worksheet ? "download answer key" : "download mark scheme"}
             </a>
-            <a href={pdf("teacher", true)} className={cn(btn, "h-11 border border-white/20 px-5 text-sm hover:bg-white/10")}>
-              teacher copy · solved
-            </a>
+            <div className="flex flex-col items-start gap-1">
+              <a href={pdf("teacher", true)} className={cn(btn, "h-11 border border-white/20 px-5 text-sm hover:bg-white/10")}>
+                teacher copy · solved
+              </a>
+              {solutionCount > 0 ? <span className="px-2 text-[11px] text-[var(--color-c4)]">includes AI worked solutions</span> : null}
+            </div>
           </div>
+          <SolutionsPanel
+            paperId={id}
+            questionKey={view.items.map((i) => i.questionId).join(",")}
+            onChange={(have, generated) => {
+              setSolutionCount(have);
+              if (generated) setPreviewKey((k) => k + 1);
+            }}
+          />
         </div>
 
         <div aria-live="polite" className="min-h-0">
