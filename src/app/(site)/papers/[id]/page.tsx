@@ -8,6 +8,9 @@ import { Head } from "@/features/generator/Head";
 import { Editor } from "@/features/papers/Editor";
 import { loadPaperView } from "@/features/papers/view";
 
+/** Generating AI solutions runs from this page (server actions), up to ~2 minutes per call. */
+export const maxDuration = 300;
+
 export const metadata: Metadata = { title: "Paper" };
 
 export default async function PaperPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {

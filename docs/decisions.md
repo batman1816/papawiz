@@ -151,4 +151,13 @@ PapaWiz, and an AI marks it against the board mark scheme. Not built yet. Design
   explicit consent.
 - Cost: images use many tokens, so a submission costs credits (suggest per page or per question),
   premium only unless the owner decides otherwise (new entitlement `ai.grading`).
-Needs owner decisions: premium or free, provider/privacy approach, how long to keep uploads.
+Owner decisions (2026-12-21): the feature is premium only. Uploaded papers are kept at most 7 days,
+then deleted (images should be deleted as soon as grading finishes where possible; only the grade
+text may stay). Users must be told before uploading that their work is sent to the AI provider and
+may be used to improve its AI, and that uploads are deleted within 7 days. Wording must be accurate:
+PapaWiz does not train its own model; the provider's free tier may use submitted content. The privacy
+policy and the upload screen both need this text, and under-18s need a parent or teacher consent
+line. Space plan: compress photos in the browser (about 1600 px, JPEG), cap pages per submission,
+per-user upload cap, a scheduled job that deletes expired uploads, and keep images out of the
+database. If Supabase file storage gets tight, move uploads to Cloudflare R2 (free tier, no egress
+fees, expiry rule) behind the same upload code.
