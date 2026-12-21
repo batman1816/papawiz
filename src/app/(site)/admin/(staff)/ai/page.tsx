@@ -1,6 +1,7 @@
 import { Badge, Notice } from "@/components/ui/misc";
 import { AdminHeader, AdminOnly } from "@/features/admin/AdminHeader";
-import { ModelForms, TestForm } from "@/features/ai/AdminAiForms";
+import { ModelForms } from "@/features/ai/AdminAiForms";
+import type { AiTask } from "@/features/ai/tasks";
 import { friendlyDbError } from "@/lib/action-state";
 import { isStaff, requireStaff } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format-date";
@@ -42,7 +43,7 @@ export default async function AdminAiPage() {
   const supabase = await createClient();
   const month = new Date().toISOString().slice(0, 7) + "-01";
   const [config, requests, usage, failedCount] = await Promise.all([
-    supabase.from("ai_provider_configs").select("model").eq("is_active", true).eq("purpose", "generate").limit(1),
+    supabase.from("ai_provider_configs").select("model, purpose").eq("is_active", true),
     supabase
       .from("ai_generation_requests")
       .select("id, user_id, kind:options->>kind, status, model, input_tokens, output_tokens, latency_ms, credits_charged, error, created_at")
@@ -52,7 +53,9 @@ export default async function AdminAiPage() {
     supabase.from("ai_generation_requests").select("id", { count: "exact", head: true }).eq("status", "failed").gte("created_at", month),
   ]);
 
-  const activeModel: string | null = config.data?.[0]?.model ?? null;
+  const active: Partial<Record<AiTask, string>> = {};
+  for (const c of config.data ?? []) active[c.purpose as AiTask] = c.model as string;
+  const activeModel: string | null = active.solution ?? active.generate ?? null;
   const rows = (requests.data ?? []) as unknown as RequestRow[];
   const usageRows = (usage.data ?? []) as Usage[];
   const totals = usageRows.reduce(
@@ -124,13 +127,12 @@ export default async function AdminAiPage() {
           load the list from your provider, pick one, save it. free tiers change, so check which models still have free quota.
         </p>
         <div className="mt-5">
-          <ModelForms activeModel={activeModel} canLoad={env.keySet} />
+          <ModelForms active={active} canLoad={env.keySet} />
         </div>
-        <div className="mt-6 border-t border-white/10 pt-5">
-          <h3 className="font-display text-xl font-bold lowercase">test it</h3>
-          <p className="mb-3 mt-1 text-sm text-white/55">one tiny call, nothing is saved and no premium credits are used (it does use a sliver of the free quota).</p>
-          <TestForm ready={env.keySet && Boolean(effectiveModel)} />
-        </div>
+        <p className="mt-5 text-sm text-white/55">
+          the test buttons make one tiny call: nothing is saved and no premium credits are used (they use a sliver of the free quota).
+          every free model shares one daily allowance on openrouter, so splitting jobs across models doesn&apos;t add capacity.
+        </p>
       </section>
 
       <section aria-labelledby="usage" className="mt-5 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-7">

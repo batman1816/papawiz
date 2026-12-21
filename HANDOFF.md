@@ -64,3 +64,9 @@ Free tiers only · Gen Z look everywhere · sign in to build papers · one Premi
 - Admin review: "accept all" (confirm step; only questions with a crop and a cleared licence) and a "rejected" list with restore (`restoreQuestionAction`).
 - Not done: real question rewriting for new marks and freshly written worked solutions need an AI provider (on hold: no paid services). Mark scheme "image" crops do not exist yet (only question crops); the importer would need to crop mark scheme regions. The pick list has no question text preview (`search_text` is staff-only under RLS).
 - Import: after the main batch died at restart, the OCR/retry pass (`after-batch.sh`) is the live run (log `scratchpad/ingest/ocr.log`); papers in DB ~800 and rising. Restart commands are in the section above.
+
+## Update 2026-12-21 (free AI)
+- AI runs on a free OpenRouter key (`AI_API_KEY`, `AI_BASE_URL=https://openrouter.ai/api/v1` in Vercel). Migration 029: one model per job (`ai_provider_configs.purpose`: solution, generate, validate, grade); a job with no model uses the generate one. Admin page `/admin/ai` has a row per job with its own test button. Seeded: solution=nvidia/nemotron-3-ultra-550b-a55b:free, generate=z-ai/glm-5.3:free, validate=google/gemma-4-31b-it:free, grade=nvidia/nemotron-3.5-super-vl:free (untested guesses).
+- Only `solution` is wired (worked solutions in the teacher copy). generate/validate/grade are for the next features (D-120, D-121). OpenRouter free models share one daily allowance (20/min, 50/day) so per-job models do not add capacity.
+- Migration 028: accounts are private (staff cannot read other people's papers; profiles/AI usage admin-only). Papers list filters by user_id.
+- Known risk: a premium user could call the AI RPCs directly and poison the shared solution cache for a question with no solution yet (needs a server-only key or edge function to close).

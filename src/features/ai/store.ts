@@ -76,7 +76,7 @@ export function supabaseStore(supabase: SupabaseClient): SolutionsStore {
     },
 
     async activeModel() {
-      const { data, error } = await supabase.rpc("ai_active_config");
+      const { data, error } = await supabase.rpc("ai_active_config", { p_purpose: "solution" });
       if (error) fail(error);
       const m = (data as { model?: unknown } | null)?.model;
       return typeof m === "string" && m.trim() ? m.trim() : null;

@@ -234,10 +234,19 @@ begin
   insert into public.ai_provider_configs (name, provider, model, purpose, is_active)
   values ('default', 'openai-compatible', 'gemini-test', 'generate', true);
   assert public.ai_active_config() = '{"provider":"openai-compatible","model":"gemini-test"}'::jsonb, 'admin sets the model';
+  insert into public.ai_provider_configs (name, provider, model, purpose, is_active)
+  values ('solution', 'openai-compatible', 'solver-test', 'solution', true);
+  assert public.ai_active_config('solution') ->> 'model' = 'solver-test', 'solution has its own model';
+  assert public.ai_active_config() ->> 'model' = 'gemini-test', 'generate is unchanged';
+  delete from public.ai_provider_configs where name = 'solution';
 end $$;
 select tests.login('00000000-0000-4000-8000-00000000000a');
 do $$ begin
   assert public.ai_active_config() ->> 'model' = 'gemini-test', 'premium user sees the active model';
+end $$;
+do $$ begin
+  assert public.ai_active_config('solution') ->> 'model' = 'gemini-test', 'a task with no model uses the generate one';
+  assert public.ai_active_config('grade') ->> 'model' = 'gemini-test', 'grade falls back too';
 end $$;
 select tests.expect_error($$insert into public.ai_provider_configs (name, provider, model, purpose) values ('x', 'y', 'z', 'generate')$$, '42501', 'users cannot write configs');
 select tests.logout();

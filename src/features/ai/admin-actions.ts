@@ -6,6 +6,7 @@ import { ADMIN_ONLY, friendlyDbError, type ActionState } from "@/lib/action-stat
 import { getAccount, getUser, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { AiError, getProvider } from "@/services/ai";
+import { AI_TASK_KEYS, type AiTask } from "./tasks";
 
 /** What the /admin/ai forms get back. `models` is only set by "load models". */
 export type AiAdminState = ActionState & { models?: string[] };
@@ -42,20 +43,25 @@ export async function loadModelsAction(_prev: AiAdminState, _form: FormData): Pr
   }
 }
 
-/** Makes one model the active one: every other config is switched off first (only one can be active). */
+const purposeSchema = z.enum(AI_TASK_KEYS, { error: "pick which job this model is for." });
+
+/** Makes one model the active one for ONE job: only that job's other configs are switched off. */
 export async function saveModelAction(prev: AiAdminState, form: FormData): Promise<AiAdminState> {
   const g = await adminGuard();
   if (!g.ok) return { ...prev, ...g.state };
   const parsed = modelSchema.safeParse(form.get("model"));
   if (!parsed.success) return { ...prev, error: parsed.error.issues[0]?.message ?? "check the model name." };
+  const purpose = purposeSchema.safeParse(form.get("purpose") ?? "generate");
+  if (!purpose.success) return { ...prev, error: purpose.error.issues[0]?.message ?? "pick which job this is for." };
+  const task: AiTask = purpose.data;
 
   const supabase = await createClient();
-  const off = await supabase.from("ai_provider_configs").update({ is_active: false }).eq("is_active", true).select("id");
+  const off = await supabase.from("ai_provider_configs").update({ is_active: false }).eq("is_active", true).eq("purpose", task).select("id");
   if (off.error) return { ...prev, error: friendlyDbError(off.error, "couldn't switch the old model off. try again.") };
   const { data, error } = await supabase
     .from("ai_provider_configs")
     .upsert(
-      { name: "default", provider: "openai-compatible", model: parsed.data, purpose: "generate", is_active: true, updated_at: new Date().toISOString() },
+      { name: task, provider: "openai-compatible", model: parsed.data, purpose: task, is_active: true, updated_at: new Date().toISOString() },
       { onConflict: "name" },
     )
     .select("id");
@@ -63,17 +69,20 @@ export async function saveModelAction(prev: AiAdminState, form: FormData): Promi
     return { ...prev, error: friendlyDbError(error, "couldn't save the model. the ai falls back to AI_MODEL until you retry.") };
   }
   revalidatePath("/admin/ai");
-  return { ...prev, error: undefined, message: `done ✅ ${parsed.data} is the active model now.` };
+  return { ...prev, error: undefined, message: `done ✅ ${parsed.data} is the model for ${task} now.` };
 }
 
 /** One tiny JSON call to check the key, URL and model. Costs no premium credits and writes nothing. */
-export async function testConnectionAction(_prev: AiAdminState, _form: FormData): Promise<AiAdminState> {
+export async function testConnectionAction(_prev: AiAdminState, form: FormData): Promise<AiAdminState> {
   const g = await adminGuard();
   if (!g.ok) return g.state;
+  const purpose = purposeSchema.safeParse(form.get("purpose") ?? "generate");
+  const task: AiTask = purpose.success ? purpose.data : "generate";
 
   const supabase = await createClient();
-  const { data } = await supabase.from("ai_provider_configs").select("model").eq("is_active", true).eq("purpose", "generate").limit(1);
-  const provider = getProvider({ model: data?.[0]?.model ?? null });
+  const { data } = await supabase.from("ai_provider_configs").select("model, purpose").eq("is_active", true).in("purpose", [task, "generate"]);
+  const model = data?.find((c) => c.purpose === task)?.model ?? data?.find((c) => c.purpose === "generate")?.model ?? null;
+  const provider = getProvider({ model });
   if (!provider) return { error: NOT_SET };
   if (!provider.model) return { error: "no model is chosen yet. load models, pick one and save it (or set AI_MODEL)." };
 
