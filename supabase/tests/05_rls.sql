@@ -154,7 +154,7 @@ begin
   update public.question_parts set sort_order = sort_order where question_id = v_q;
   get diagnostics v_n = row_count;
   assert v_n > 0, 'editor updates parts';
-  assert (select count(*) from public.generated_papers) >= 1, 'staff read generated papers';
+  assert (select count(*) from public.generated_papers) = 0, 'staff cannot read other people''s papers (migration 028)';
   assert (select count(*) from public.audit_log) = 0, 'audit log is admin-only';
   assert (select count(*) from public.ai_provider_configs) = 0, 'AI provider config is admin-only';
   perform tests.expect_error(format('insert into public.subscriptions (user_id, plan_id, status) values (%L, %L, %L)',

@@ -50,12 +50,13 @@ type Row = {
   generated_paper_items: Array<{ position: number; question_id: string | null; locked: boolean; marks: number; marks_override: number | null }>;
 };
 
-async function loadRow(paperId: string) {
+async function loadRow(paperId: string, userId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("generated_papers")
     .select("id, title, syllabus_version_id, request, seed, target_marks, duration_minutes, generated_paper_items(position, question_id, locked, marks, marks_override)")
     .eq("id", paperId)
+    .eq("user_id", userId)
     .maybeSingle<Row>();
   if (error) throw new Error(error.message);
   if (data) data.generated_paper_items.sort((a, b) => a.position - b.position);
@@ -159,7 +160,7 @@ export async function savePaperEdits(paperId: string, raw: PaperEdits): Promise<
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "check your changes." };
   const edits = parsed.data;
   try {
-    const { supabase, row } = await loadRow(paperId);
+    const { supabase, row } = await loadRow(paperId, user.id);
     if (!row) return { ok: false, message: "paper not found." };
     // Edits may only drop, reorder or (un)lock questions already in the paper.
     const current = new Set(row.generated_paper_items.map((i) => i.question_id));
@@ -196,7 +197,7 @@ export async function replaceQuestion(paperId: string, raw: z.input<typeof Repla
   const parsed = ReplaceSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "couldn't read that request." };
   try {
-    const { supabase, row } = await loadRow(paperId);
+    const { supabase, row } = await loadRow(paperId, user.id);
     if (!row) return { ok: false, message: "paper not found." };
     const ctx = await engineContext(row);
     const target = ctx.paper.items.find((i) => i.questionId === parsed.data.questionId);
@@ -223,7 +224,7 @@ export async function rerollUnlocked(paperId: string): Promise<EditResponse> {
   if (!user) return { ok: false, message: "you're signed out. sign in again." };
   if (!id.safeParse(paperId).success) return { ok: false, message: "paper not found." };
   try {
-    const { supabase, row } = await loadRow(paperId);
+    const { supabase, row } = await loadRow(paperId, user.id);
     if (!row) return { ok: false, message: "paper not found." };
     const ctx = await engineContext(row);
     const result = regenerate(ctx.pool, ctx.request, ctx.paper, ctx.opts);
@@ -269,6 +270,7 @@ export async function duplicatePaper(paperId: string): Promise<{ ok: false; mess
       .from("generated_papers")
       .select("title, syllabus_version_id, request, seed, engine_version, target_marks, duration_minutes, instructions, shortfall, kind, generated_paper_items(position, question_id, locked, marks_override)")
       .eq("id", paperId)
+      .eq("user_id", user.id)
       .maybeSingle();
     if (error || !row) return { ok: false, message: "paper not found." };
     const items = [...(row.generated_paper_items as Array<{ position: number; question_id: string | null; locked: boolean; marks_override: number | null }>)]

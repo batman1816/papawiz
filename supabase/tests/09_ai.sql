@@ -223,7 +223,8 @@ begin
   perform public.ai_save_solution(q1, 'sol-1', '{"v":1,"steps":[{"part":null,"text":"fixed by staff"}],"final":[]}', (r ->> 'request_id')::uuid);
   assert (select content -> 'steps' -> 0 ->> 'text' from public.ai_solutions where question_id = q1) = 'fixed by staff', 'staff can replace';
   assert (select count(*) from public.ai_generation_requests) >= 5, 'staff read every request';
-  assert public.paper_render_data((select v from ids where k = 'pa')) -> 'items' -> 0 -> 'solution' -> 'steps' -> 0 ->> 'text' = 'fixed by staff', 'staff see solutions';
+  assert (select content -> 'steps' -> 0 ->> 'text' from public.ai_solutions where question_id = q1) = 'fixed by staff', 'staff see solutions';
+  assert public.paper_render_data((select v from ids where k = 'pa')) is null, 'staff cannot print someone else''s paper (migration 028)';
   assert public.ai_source_question(q1) ->> 'stem' like '%Zebra%', 'staff read the source';
 end $$;
 

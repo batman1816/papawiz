@@ -21,11 +21,12 @@ type Row = {
 };
 
 export default async function PapersPage() {
-  await requireUser("/papers");
+  const user = await requireUser("/papers");
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("generated_papers")
     .select("id, title, total_marks, target_marks, duration_minutes, created_at, syllabus_versions(syllabuses(code, title)), generated_paper_items(count)")
+    .eq("user_id", user.id) // only my own, even if the account is staff
     .order("created_at", { ascending: false })
     .limit(100);
   const papers = (data ?? []) as unknown as Row[];
