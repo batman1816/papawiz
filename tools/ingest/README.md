@@ -47,3 +47,14 @@ cut-offs moved by tier/A2), so each paper with 3+ questions has easy, medium and
     $PY -I tools/ingest/rediff.py [--syllabus 0580]          # dry run: before/after counts per syllabus
     $PY -I tools/ingest/rediff.py --apply                    # writes (PATCH in chunks of 80)
 Tests: `$PY -I -m unittest discover -s tools/ingest/tests`.
+
+## Run everything (survives restarts)
+
+`run_all.sh` resumes the import, then tags topics, then recalculates difficulty. It is safe to start twice.
+After a container restart:
+
+```bash
+cd /home/user/papawiz-corpus && setsid nohup tools/ingest/run_all.sh > /dev/null 2>&1 < /dev/null &
+```
+
+Progress: `status_all.txt` and `run_all_ingest.log` in the ingest scratch folder.
