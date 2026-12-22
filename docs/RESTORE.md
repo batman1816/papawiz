@@ -1,0 +1,20 @@
+# Restore points
+
+How to go back, newest first. Every version of the site stays on Vercel, so going back takes a minute and loses no data.
+
+**Website:** Vercel → papawiz → Deployments → pick the deployment below → "Promote to Production" (or ask Claude:
+"go back to <name>"). The code of each version is the commit in the table (`git checkout <commit>` to look at it).
+
+| Name | When (UTC) | Commit | Vercel deployment | What it was |
+|---|---|---|---|---|
+| real-look | 2026-12-22 14:11 | 679aca2 | dpl_24hGu41HxVQDahz6jFgC1LYrs1qu | Real-looking papers and mark schemes |
+| ai-tools | 2026-12-22 14:03 | f89f646 | dpl_DPpXPBnKk1vonrNDAKRJ4gQEkrT7 | Account hub, AI tools and branding, old PDF look |
+| before-swarm | 2026-12-21 18:00 | 342eb10 | dpl_5X5D35c3N3dRY49dMVZL5XQUH8v9 | Worked solutions only, before the account hub |
+
+**Database:** the migrations only added things, so older versions of the site keep working with today's database.
+Changes to existing data are listed here with the way back:
+
+| When | Change | Undo |
+|---|---|---|
+| 2026-12-22 | Unsure questions (importer confidence under 80%, let in by "accept all", not used in any paper) moved back to the review queue. The list is saved in `app_settings` key `restore.unsure_questions_dec`. | `update public.questions set status = 'approved' where status = 'needs_review' and id in (select (jsonb_array_elements_text(value -> 'ids'))::uuid from public.app_settings where key = 'restore.unsure_questions_dec');` |
+| 2026-12-22 | AI model for worked solutions set to Nemotron Ultra (was Super VL, which never answered in time). | Pick another on /admin/ai. |

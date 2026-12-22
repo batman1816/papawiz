@@ -27,6 +27,18 @@ export type OpenAiCompatOptions = {
   sleep?: (ms: number) => Promise<void>;
 };
 
+/**
+ * Free models on OpenRouter are often busy. OpenRouter tries the next name in `models` when one fails, so each free
+ * model gets free stand-ins. Only ":free" names are ever listed: a stand-in must never cost money.
+ */
+const FREE_TEXT = ["nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free", "z-ai/glm-5.3:free"];
+const FREE_VISION = ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free"];
+
+export function freeStandIns(model: string, withImages: boolean): string[] {
+  if (!model.endsWith(":free")) return [];
+  return [model, ...(withImages ? FREE_VISION : FREE_TEXT).filter((m) => m !== model)].slice(0, 3);
+}
+
 const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function normaliseBaseUrl(url: string | undefined | null): string {
@@ -154,9 +166,11 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
 
     async complete(req: AiRequest): Promise<AiCompletion> {
       if (!model) throw new AiError("not_configured", "no AI model is chosen (set one on /admin/ai or set AI_MODEL)");
+      const standIns = isOpenRouter ? freeStandIns(model, Boolean(req.images?.length)) : [];
       const build = (maxTokens: number, withEffort: boolean) =>
         JSON.stringify({
           model,
+          ...(standIns.length > 1 ? { models: standIns } : {}),
           messages: [
             { role: "system", content: req.system },
             {

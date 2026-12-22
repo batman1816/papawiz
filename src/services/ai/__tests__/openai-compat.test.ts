@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_BASE_URL, createOpenAiCompatProvider, parseRetryAfter } from "../openai-compat";
+import { DEFAULT_BASE_URL, createOpenAiCompatProvider, freeStandIns, parseRetryAfter } from "../openai-compat";
 import { AiError } from "../types";
 
 const KEY = "sk-test-secret-key-123";
@@ -258,5 +258,25 @@ describe("OpenRouter", () => {
     fetchMock.mockResolvedValueOnce(ok("{}"));
     await provider({ baseUrl: "https://openrouter.ai/api/v1", reasoningEffort: "low" }).complete(req);
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body).reasoning).toEqual({ effort: "low" });
+  });
+});
+
+describe("free stand-ins", () => {
+  it("only ever lists free models, and only for a free model", () => {
+    for (const images of [true, false]) {
+      const list = freeStandIns("nvidia/nemotron-3.5-super-vl:free", images);
+      expect(list[0]).toBe("nvidia/nemotron-3.5-super-vl:free");
+      expect(list).toHaveLength(3);
+      expect(list.every((m) => m.endsWith(":free"))).toBe(true);
+    }
+    expect(freeStandIns("anthropic/claude-fable-5.2", false)).toEqual([]);
+  });
+  it("sends them to OpenRouter only", async () => {
+    fetchMock.mockResolvedValueOnce(ok("{}"));
+    await provider({ baseUrl: "https://openrouter.ai/api/v1", model: "z-ai/glm-5.3:free" }).complete(req);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body).models[0]).toBe("z-ai/glm-5.3:free");
+    fetchMock.mockResolvedValueOnce(ok("{}"));
+    await provider().complete(req);
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).not.toHaveProperty("models");
   });
 });
