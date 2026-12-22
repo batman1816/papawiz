@@ -540,7 +540,8 @@ function drawFront(page: PDFPage, data: RenderData, f: FontSet, brand: BrandPain
 
   // Heading and title block
   y = A4.height - 134;
-  const heading = s ? s.qualification : "Practice paper";
+  // always says practice, so nobody mistakes it for an official document
+  const heading = s ? `${s.qualification} practice paper` : "Practice paper";
   drawText(page, heading, left, y, { family: "sans", size: 18, b: true }, f);
   y -= 30;
   // the one accent rule of the document

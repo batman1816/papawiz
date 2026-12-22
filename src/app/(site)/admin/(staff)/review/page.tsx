@@ -96,7 +96,11 @@ export default async function AdminReviewPage() {
   ]);
   const rejected = (rejRes.data ?? []) as unknown as RejectedRow[];
   const waitingTotal = waitRes.count ?? 0;
-  const questions = (qRes.data ?? []) as unknown as QuestionRow[];
+  // the question's own picture only: the mark scheme cut-out is a separate asset
+  const questions = ((qRes.data ?? []) as unknown as QuestionRow[]).map((q) => ({
+    ...q,
+    question_assets: q.question_assets.filter((x) => x.kind !== "mark_scheme_crop"),
+  }));
   const items = (iRes.data ?? []) as ReviewItem[];
   const questionIds = new Set(questions.map((q) => q.id));
   const itemsFor = (id: string) => items.filter((i) => i.entity_type === "question" && i.entity_id === id);
