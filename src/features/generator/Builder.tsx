@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { buildPaperAction, buildPickedPaperAction, loadPickListAction, type BuildResponse, type PickListResponse } from "./actions";
 import { estimate, filterLite, filtersFrom, type LitePool } from "./estimate";
 import { PickPanel, type PickFilterValues } from "./PickPanel";
-import { toPickRows, totalMarks } from "./pick";
+import { comparePick, sourceLabel, toPickRows, totalMarks } from "./pick";
 import { KINDS, LIMITS, METHODS, MIX_PRESETS, ORDERINGS, SESSION_LABELS, SPREADS, suggestedMinutes, type BuilderInput, type Mix } from "./request";
 import type { Fix } from "./shortfall";
 import { TopicTree } from "./TopicTree";
@@ -46,6 +46,7 @@ export function Builder({
   pool,
   lite,
   initialKind = "exam",
+  open = null,
 }: {
   syllabus: BuilderSyllabus;
   tree: BuilderNode[];
@@ -54,16 +55,18 @@ export function Builder({
   pool: BuilderPool;
   lite: LitePool;
   initialKind?: "exam" | "worksheet";
+  /** A past paper to open straight away, with all its questions ticked. */
+  open?: BuilderSource | null;
 }) {
   const index = useMemo(() => buildTreeIndex(tree), [tree]);
   const topicsUsable = tree.some((n) => n.parent_id === null && n.questions > 0);
 
-  const [entry, setEntry] = useState<Entry>("random");
+  const [entry, setEntry] = useState<Entry>(open ? "yearwise" : "random");
   const [kind, setKind] = useState<"exam" | "worksheet">(initialKind);
   const [step, setStep] = useState<Step>(topicsUsable ? 2 : 3);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [topicMode, setTopicMode] = useState<TopicMode>("include");
-  const [title, setTitle] = useState(`${syllabus.code} ${syllabus.subject.toLowerCase()} practice`);
+  const [title, setTitle] = useState(open ? `${syllabus.code} ${syllabus.subject.toLowerCase()} ${sourceLabel({ year: open.year, session: open.series, paper: open.paper_number, variant: open.variant })}`.slice(0, 120) : `${syllabus.code} ${syllabus.subject.toLowerCase()} practice`);
   const defaultMarks = Math.max(1, Math.min(40, pool.marks || 40));
   const [method, setMethod] = useState<BuilderInput["method"] & string>("marks");
   const [marks, setMarks] = useState<number | "">(defaultMarks);
@@ -261,6 +264,17 @@ export function Builder({
   }, [entry, pickData, pickLoad, loadPicks]);
 
   const pickRows = useMemo(() => (pickData ? toPickRows(pickData.pool, pickData.meta) : []), [pickData]);
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (!open || !pickData || openedRef.current) return;
+    openedRef.current = true;
+    setPicked(
+      pickRows
+        .filter((r) => r.year === open.year && r.sessionId === open.sessionId && r.paper === open.paper_number && r.variant === open.variant)
+        .sort(comparePick)
+        .map((r) => r.id),
+    );
+  }, [open, pickData, pickRows]);
   const pickedMarks = useMemo(() => totalMarks(pickRows, picked), [pickRows, picked]);
   const typeNames = useMemo(() => new Map(types.map((t) => [t.id, t.name])), [types]);
   const pickFilters: PickFilterValues = entry === "yearwise" ? NO_PICKS : { include: sel.include, exclude: sel.exclude, ...filterValues };
@@ -490,6 +504,7 @@ export function Builder({
               typeNames={typeNames}
               filters={pickFilters}
               sources={sources}
+              open={open}
               selected={picked}
               setSelected={(ids) => { setPicked(ids); setPickError(null); }}
               filterBody={<>{topicBody}{filterChips}</>}

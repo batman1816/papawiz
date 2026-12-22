@@ -53,6 +53,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
       <nav aria-label="Go to" className="mt-8 flex flex-wrap gap-2.5">
         <ButtonLink href="/generate">new paper ✨</ButtonLink>
         <ButtonLink href="/papers" variant="secondary">my papers</ButtonLink>
+        <ButtonLink href="/past-papers" variant="secondary">past papers</ButtonLink>
         <ButtonLink href="/check" variant="secondary">check my paper</ButtonLink>
         <ButtonLink href="/solve" variant="secondary">solve with AI</ButtonLink>
         <ButtonLink href="/ai-questions" variant="secondary">AI questions</ButtonLink>
