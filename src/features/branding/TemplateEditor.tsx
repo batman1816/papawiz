@@ -15,10 +15,12 @@ type Patch = (fn: (s: BrandingSettings) => BrandingSettings) => void;
 
 function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <fieldset className="min-w-0 space-y-4 rounded-3xl border border-line bg-surface p-5">
-      <legend className="px-2 font-display text-lg font-extrabold lowercase tracking-[-0.03em]">{title}</legend>
-      {hint ? <p className="-mt-2 text-[13px] text-muted">{hint}</p> : null}
-      {children}
+    <fieldset className="min-w-0 rounded-3xl border border-line bg-surface p-5">
+      <legend className="float-left mb-4 w-full p-0 font-display text-lg font-extrabold lowercase tracking-[-0.03em]">{title}</legend>
+      <div className="clear-both space-y-4">
+        {hint ? <p className="-mt-2 text-[13px] text-muted">{hint}</p> : null}
+        {children}
+      </div>
     </fieldset>
   );
 }
