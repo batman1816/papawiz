@@ -1,16 +1,31 @@
 import Link from "next/link";
-import { getUser } from "@/lib/auth";
+import { accountMenuItems, canUse, displayName, initialOf, isPremiumAccount } from "@/features/account/tools";
+import { getAccount, getUser, isStaff } from "@/lib/auth";
 import { ButtonLink } from "@/components/ui/button";
+import { AccountMenuBody } from "./AccountMenuBody";
+import { DisclosureMenu } from "./DisclosureMenu";
 import { Wordmark } from "./Wordmark";
 
 const nav = [
   { href: "/generate", label: "build a paper", color: "var(--color-c2)" },
   { href: "/papers", label: "my papers", color: "var(--color-c1)" },
+  { href: "/account#ai", label: "AI tools", color: "var(--color-c6)" },
   { href: "/pricing", label: "pricing", color: "var(--color-c4)" },
 ];
 
+const mobileItem = "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm hover:bg-white/5";
+
 export async function SiteHeader() {
   const user = await getUser();
+  // One my_account read, cached for the whole request (pages call getAccount too).
+  const account = user ? await getAccount() : null;
+  const name = user ? displayName(account, user.email) : "";
+  const premium = isPremiumAccount(account);
+  const staff = isStaff(account);
+  const entitled = canUse(account, "ai.answers") || canUse(account, "ai.generate") || canUse(account, "ai.grading");
+  const items = accountMenuItems({ premium, staff });
+  const body = user ? <AccountMenuBody name={name} email={account?.email ?? user.email} premium={premium} entitled={entitled} items={items} /> : null;
+
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-black/70 backdrop-blur-md">
       <a
@@ -36,9 +51,24 @@ export async function SiteHeader() {
         <div className="ml-auto hidden items-center gap-2 md:flex">
           {user ? (
             <>
-              <ButtonLink href="/account" variant="secondary" size="sm">
-                account
-              </ButtonLink>
+              <DisclosureMenu
+                label={`account menu for ${name}`}
+                summaryClassName="flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] py-1 pl-1 pr-3.5 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10"
+                summary={
+                  <>
+                    <span className="grid size-7 place-items-center rounded-full bg-c6 text-[13px] font-extrabold text-black" aria-hidden="true">
+                      {initialOf(name)}
+                    </span>
+                    <span className="max-w-[110px] truncate">{name}</span>
+                    <svg viewBox="0 0 12 12" className="size-3 transition-transform group-open:rotate-180" aria-hidden="true">
+                      <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                    </svg>
+                  </>
+                }
+                panelClassName="w-64"
+              >
+                {body}
+              </DisclosureMenu>
               <ButtonLink href="/generate" size="sm">
                 new paper ✨
               </ButtonLink>
@@ -54,40 +84,54 @@ export async function SiteHeader() {
             </>
           )}
         </div>
-        <details className="group relative ml-auto md:hidden">
-          <summary
-            className="label flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-white/85"
-            aria-label="Menu"
-          >
-            menu
-            <svg viewBox="0 0 12 12" className="size-3 transition-transform group-open:rotate-180" aria-hidden="true">
-              <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </summary>
-          <div className="absolute right-0 top-12 w-60 rounded-2xl border border-white/10 bg-surface-2 p-2 shadow-paper">
+        <DisclosureMenu
+          className="ml-auto md:hidden"
+          label="Menu"
+          summaryClassName="label flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-white/85"
+          summary={
+            <>
+              {user ? (
+                <span className="grid size-5 place-items-center rounded-full bg-c6 text-[11px] font-extrabold text-black" aria-hidden="true">
+                  {initialOf(name)}
+                </span>
+              ) : null}
+              menu
+              <svg viewBox="0 0 12 12" className="size-3 transition-transform group-open:rotate-180" aria-hidden="true">
+                <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </>
+          }
+          panelClassName="w-[min(18rem,calc(100vw-2rem))]"
+        >
+          {user ? (
+            <div className="px-1 pb-2 pt-1">
+              <ButtonLink href="/generate" size="md" className="w-full">
+                new paper ✨
+              </ButtonLink>
+            </div>
+          ) : null}
+          <nav aria-label="Main (mobile)">
             {nav.map((item) => (
-              <Link key={item.href} href={item.href} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm hover:bg-white/5">
+              <Link key={item.href} href={item.href} className={mobileItem}>
                 <span className="size-1.5 rounded-full" style={{ background: item.color }} aria-hidden="true" />
                 {item.label}
               </Link>
             ))}
-            <div className="my-2 h-px bg-white/10" />
-            {user ? (
-              <Link href="/account" className="block rounded-xl px-3 py-2.5 text-sm hover:bg-white/5">
-                account
+          </nav>
+          <div className="my-2 h-px bg-white/10" />
+          {user ? (
+            body
+          ) : (
+            <>
+              <Link href="/login" className="block rounded-xl px-3 py-2.5 text-sm hover:bg-white/5">
+                sign in
               </Link>
-            ) : (
-              <>
-                <Link href="/login" className="block rounded-xl px-3 py-2.5 text-sm hover:bg-white/5">
-                  sign in
-                </Link>
-                <Link href="/signup" className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-accent hover:bg-white/5">
-                  start free →
-                </Link>
-              </>
-            )}
-          </div>
-        </details>
+              <Link href="/signup" className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-accent hover:bg-white/5">
+                start free →
+              </Link>
+            </>
+          )}
+        </DisclosureMenu>
       </div>
     </header>
   );

@@ -89,7 +89,7 @@ export default async function UpgradePage({ searchParams }: { searchParams: Sear
           ) : methods.length === 0 ? (
             <section className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-7 sm:p-9">
               <p className="label text-c1">almost ready</p>
-              <h2 className="mt-2 font-display text-4xl font-extrabold lowercase tracking-[-0.05em]">payments open soon</h2>
+              <h2 className="mt-2 font-display text-4xl font-extrabold lowercase tracking-[-0.05em]">payments are being set up</h2>
               <p className="mt-3 max-w-lg text-white/75">
                 we&apos;re setting up bKash, Nagad and bank payments right now. want premium today? message us and we&apos;ll
                 sort it out by hand.
@@ -114,12 +114,9 @@ export default async function UpgradePage({ searchParams }: { searchParams: Sear
             <p className="label">premium gets you</p>
             <ul className="mt-4 space-y-2.5">
               {PREMIUM_FEATURES.map((f) => (
-                <li key={f.text} className={f.soon ? "flex gap-2.5 text-black/60" : "flex gap-2.5"}>
-                  <span aria-hidden="true">{f.soon ? "⏳" : "✨"}</span>
-                  <span>
-                    {f.text}
-                    {f.soon ? " (soon)" : ""}
-                  </span>
+                <li key={f.text} className="flex gap-2.5">
+                  <span aria-hidden="true">✨</span>
+                  <span>{f.text}</span>
                 </li>
               ))}
             </ul>

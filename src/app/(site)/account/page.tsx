@@ -3,9 +3,9 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { MegaHeader } from "@/components/ui/mega-header";
 import { Notice } from "@/components/ui/misc";
-import { ProfileForm } from "@/features/account/ProfileForm";
-import { countryOptions } from "@/features/account/countries";
-import { ResetPasswordForm } from "@/features/auth/forms";
+import { getAiCredits } from "@/features/account/credits";
+import { CreditsCard, LatestPapers, ToolCard, type LatestPaper } from "@/features/account/HubParts";
+import { TOOLS, canUse, displayName, firstWord, isPremiumAccount } from "@/features/account/tools";
 import { PendingRequestCard } from "@/features/billing/PendingRequestCard";
 import { ENTITLEMENT_WORDS } from "@/features/billing/money";
 import { getAccount, isStaff, requireUser } from "@/lib/auth";
@@ -13,25 +13,41 @@ import { cn } from "@/lib/cn";
 import { daysUntil, formatDate } from "@/lib/format-date";
 import { getPublicSettings } from "@/lib/public-data";
 import { first, type SearchParams } from "@/lib/search-params";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Your account" };
+
+const tool = (key: string) => TOOLS.find((t) => t.key === key)!;
 
 export default async function AccountPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const user = await requireUser("/account");
-  const [account, settings] = await Promise.all([getAccount(), getPublicSettings()]);
+  const supabase = await createClient();
+  const [account, settings, credits, latest] = await Promise.all([
+    getAccount(),
+    getPublicSettings(),
+    getAiCredits(),
+    supabase
+      .from("generated_papers")
+      .select("id, title, total_marks, created_at")
+      .eq("user_id", user.id) // only my own, even if the account is staff
+      .order("created_at", { ascending: false })
+      .limit(3),
+  ]);
 
-  const email = account?.email ?? user.email;
-  const name = account?.profile?.display_name?.trim();
+  const name = displayName(account, user.email);
+  const hasName = Boolean(account?.profile?.display_name?.trim());
   const sub = account?.subscription ?? null;
-  const isPremium = sub?.plan === "premium";
-  const perks = (account?.entitlements ?? []).map((k) => ({ key: k, ...(ENTITLEMENT_WORDS[k] ?? { text: k }) }));
-  perks.sort((a, b) => Number(Boolean(a.soon)) - Number(Boolean(b.soon)));
+  const isPremium = isPremiumAccount(account);
+  const aiEntitled = canUse(account, "ai.answers") || canUse(account, "ai.generate") || canUse(account, "ai.grading");
+  const perks = (account?.entitlements ?? []).map((k) => ENTITLEMENT_WORDS[k]?.text ?? k);
+  const papers = (latest.data ?? []) as LatestPaper[];
+  const locked = (key: string) => !canUse(account, tool(key).feature);
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-16 md:px-6 md:py-20">
-      <MegaHeader label="your account" title={name ? `hey ${firstWord(name)}` : "account"} sticker="wave" tone="c2" size="md">
-        signed in as <span className="break-all text-white">{email ?? "you"}</span>.
+      <MegaHeader label="your account" title={hasName ? `hey ${firstWord(name)}` : "account"} sticker="wave" tone="c2" size="md">
+        what do you want to make today? everything lives here.
       </MegaHeader>
 
       <div className="mt-8 space-y-3">
@@ -52,139 +68,104 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         ) : null}
       </div>
 
-      <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <div className="min-w-0 space-y-5">
-          <Panel title="profile" label="about you" tone="text-c2">
-            <ProfileForm email={email} profile={account?.profile ?? null} countries={countryOptions()} />
-          </Panel>
-
-          <Panel title="password" label="security" tone="text-c5">
-            <p className="mb-5 text-sm text-white/60">
-              pick a new one (8+ characters). signed in with google? this adds a password too.
+      <div className="mt-8 grid items-stretch gap-4 lg:grid-cols-2">
+        <section
+          aria-labelledby="plan-title"
+          className={cn("relative overflow-hidden rounded-3xl p-6 sm:p-7", isPremium ? "bg-c4 text-black" : "border border-white/10 bg-[#0d0d0d]")}
+        >
+          <p className={cn("label", isPremium ? "text-black/70" : "text-white/45")}>your plan</p>
+          <h2 id="plan-title" className="mt-2 font-display text-5xl font-extrabold lowercase tracking-[-0.05em]">
+            {isPremium ? "premium ✨" : "free"}
+          </h2>
+          {isPremium ? (
+            <p className="mt-2 font-semibold">
+              {sub?.period_end ? `until ${formatDate(sub.period_end)} · ${daysUntil(sub.period_end)} days left` : "lifetime: it never ends 🎉"}
             </p>
-            <ResetPasswordForm />
-          </Panel>
-
-          <Panel title="leaving?" label="sign out + delete" tone="text-c3">
-            <form method="post" action="/auth/signout">
-              <button
-                type="submit"
-                className="inline-flex h-11 items-center rounded-full border border-white/20 bg-white/[0.04] px-5 text-sm font-semibold transition-colors hover:bg-white/10"
-              >
-                sign out
-              </button>
-            </form>
-            <p className="mt-5 text-sm leading-relaxed text-white/60">
-              want your account deleted? there&apos;s no delete button yet.{" "}
-              <Link href="/contact?topic=other" className="text-c6 underline underline-offset-4">
-                message us
-              </Link>{" "}
-              from the email on this account and we&apos;ll delete it and your saved papers for good.
-            </p>
-          </Panel>
-        </div>
-
-        <aside className="order-first min-w-0 space-y-5 lg:order-none">
-          <section
-            aria-labelledby="plan-title"
-            className={cn("relative overflow-hidden rounded-3xl p-6 sm:p-7", isPremium ? "bg-c4 text-black" : "border border-white/10 bg-[#0d0d0d]")}
-          >
-            <p className={cn("label", isPremium ? "text-black/70" : "text-white/45")}>your plan</p>
-            <h2 id="plan-title" className="mt-2 font-display text-5xl font-extrabold lowercase tracking-[-0.05em]">
-              {isPremium ? "premium ✨" : "free"}
-            </h2>
+          ) : (
+            <p className="mt-2 text-white/70">unlimited papers. PDFs carry a small papawiz watermark.</p>
+          )}
+          {perks.length > 0 ? (
+            <ul className="mt-4 space-y-1.5">
+              {perks.map((p) => (
+                <li key={p} className="flex gap-2.5 text-[15px]">
+                  <span aria-hidden="true">✅</span>
+                  {p}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="mt-5">
             {isPremium ? (
-              <p className="mt-2 font-semibold">
-                {sub?.period_end
-                  ? `until ${formatDate(sub.period_end)} · ${daysUntil(sub.period_end)} days left`
-                  : "lifetime: it never ends 🎉"}
-              </p>
+              <Link href="/upgrade" className="inline-flex h-11 items-center rounded-full bg-black px-5 text-sm font-bold text-white transition-transform hover:-translate-y-0.5">
+                add more time →
+              </Link>
             ) : (
-              <p className="mt-2 text-white/70">unlimited papers. PDFs carry a small papawiz watermark.</p>
+              <ButtonLink href="/upgrade">get premium →</ButtonLink>
             )}
-
-            {perks.length > 0 ? (
-              <ul className="mt-5 space-y-2">
-                {perks.map((p) => (
-                  <li key={p.key} className={cn("flex gap-2.5 text-[15px]", p.soon && (isPremium ? "text-black/55" : "text-white/50"))}>
-                    <span aria-hidden="true">{p.soon ? "⏳" : "✅"}</span>
-                    <span>
-                      {p.text}
-                      {p.soon ? " (soon)" : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            <div className="mt-6">
-              {isPremium ? (
-                <Link
-                  href="/upgrade"
-                  className="inline-flex h-11 items-center rounded-full bg-black px-5 text-sm font-bold text-white transition-transform hover:-translate-y-0.5"
-                >
-                  add more time →
-                </Link>
-              ) : (
-                <ButtonLink href="/upgrade">get premium →</ButtonLink>
-              )}
-            </div>
-          </section>
-
-          {account?.pending_request ? (
-            <PendingRequestCard request={account.pending_request} methods={settings.payment.methods} back="/account" compact />
-          ) : null}
-
-          <section aria-labelledby="papers-title" className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-6 sm:p-7">
-            <p className="label text-c1">your papers</p>
-            <p className="mt-2 flex items-baseline gap-3">
-              <span className="font-display text-7xl font-extrabold leading-none tracking-[-0.06em] text-c1">{account?.papers ?? 0}</span>
-              <span id="papers-title" className="text-white/70">
-                {account?.papers === 1 ? "paper made" : "papers made"}
-              </span>
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <ButtonLink href="/papers" variant="secondary" size="sm">
-                my papers →
-              </ButtonLink>
-              <ButtonLink href="/generate" size="sm">
-                build a paper ✨
-              </ButtonLink>
-            </div>
-          </section>
-
-          {isStaff(account) ? (
-            <section aria-labelledby="staff-title" className="rounded-3xl border border-c5/40 bg-c5/10 p-6 sm:p-7">
-              <p className="label text-c5">team</p>
-              <h2 id="staff-title" className="mt-2 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
-                admin area
-              </h2>
-              <p className="mt-2 text-sm text-white/70">you&apos;re {account?.roles.map((r) => r.replace("_", " ")).join(" + ")}.</p>
-              <ButtonLink href="/admin" variant="white" size="sm" className="mt-4">
-                open admin →
-              </ButtonLink>
-            </section>
-          ) : null}
-        </aside>
+          </div>
+        </section>
+        <CreditsCard credits={credits} entitled={aiEntitled} />
       </div>
+
+      {account?.pending_request ? (
+        <div className="mt-4">
+          <PendingRequestCard request={account.pending_request} methods={settings.payment.methods} back="/account" compact />
+        </div>
+      ) : null}
+
+      <section aria-labelledby="make-title" className="mt-14">
+        <p className="label text-c2">make + print</p>
+        <h2 id="make-title" className="mega mt-2 text-[clamp(2.2rem,6vw,3.5rem)] text-white">
+          papers
+        </h2>
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          <ToolCard tool={tool("paper")} locked={false} />
+          <ToolCard tool={tool("worksheet")} locked={false} />
+          <ToolCard tool={tool("papers")} locked={false} />
+        </div>
+        <div className="mt-4">
+          <LatestPapers papers={papers} />
+        </div>
+      </section>
+
+      <section id="ai" aria-labelledby="ai-title" className="mt-14 scroll-mt-24">
+        <p className="label text-c6">premium · 200 credits a month</p>
+        <h2 id="ai-title" className="mega mt-2 text-[clamp(2.2rem,6vw,3.5rem)] text-white">
+          AI tools
+        </h2>
+        <p className="mt-3 max-w-2xl text-sm text-white/60">
+          AI can be wrong, so always check what it writes. it runs on a shared free AI with monthly credits and a daily limit for the whole site.
+        </p>
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          <ToolCard tool={tool("solve")} locked={locked("solve")} />
+          <ToolCard tool={tool("ai-questions")} locked={locked("ai-questions")} />
+          <ToolCard tool={tool("check")} locked={locked("check")} />
+        </div>
+      </section>
+
+      <section aria-labelledby="yours-title" className="mt-14">
+        <p className="label text-c4">make it yours</p>
+        <h2 id="yours-title" className="mega mt-2 text-[clamp(2.2rem,6vw,3.5rem)] text-white">
+          you
+        </h2>
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          <ToolCard tool={tool("branding")} locked={locked("branding")} />
+          <ToolCard tool={tool("settings")} locked={false} />
+        </div>
+      </section>
+
+      {isStaff(account) ? (
+        <section aria-labelledby="staff-title" className="mt-14 rounded-3xl border border-c5/40 bg-c5/10 p-6 sm:p-7">
+          <p className="label text-c5">team</p>
+          <h2 id="staff-title" className="mt-2 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
+            admin area
+          </h2>
+          <p className="mt-2 text-sm text-white/70">you&apos;re {account?.roles.map((r) => r.replace("_", " ")).join(" + ")}.</p>
+          <ButtonLink href="/admin" variant="white" size="sm" className="mt-4">
+            open admin →
+          </ButtonLink>
+        </section>
+      ) : null}
     </div>
   );
-}
-
-function Panel({ title, label, tone, children }: { title: string; label: string; tone: string; children: React.ReactNode }) {
-  const id = `panel-${title.replace(/\W+/g, "-")}`;
-  return (
-    <section aria-labelledby={id} className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-6 sm:p-8">
-      <p className={cn("label", tone)}>{label}</p>
-      <h2 id={id} className="mb-6 mt-2 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function firstWord(name: string): string {
-  const w = name.split(/\s+/)[0] ?? name;
-  return w.length > 14 ? `${w.slice(0, 14)}…` : w;
 }

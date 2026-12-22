@@ -33,14 +33,22 @@ export const PERIOD_WORDS: Record<BillingPeriod, { label: string; per: string; t
   yearly: { label: "yearly", per: "/year", time: "1 year" },
 };
 
-/** Plain-words names for entitlement keys. `soon` = the key exists but the feature isn't built yet. */
-export const ENTITLEMENT_WORDS: Record<string, { text: string; soon?: boolean }> = {
+/** Credits a premium account gets each month (the plan row in the database says the same). */
+export const AI_MONTHLY_CREDITS = 200;
+
+/** One honest line about the AI: shared free service, monthly credits, daily limit. Used on every page that sells it. */
+export const AI_FAIR_USE =
+  "the AI runs on a shared free AI service, so it has monthly credits and a daily limit for the whole site. when today's allowance is used up it comes back at 6am Bangladesh time.";
+
+/** Plain-words names for entitlement keys. */
+export const ENTITLEMENT_WORDS: Record<string, { text: string }> = {
   "pdf.no_platform_watermark": { text: "no papawiz watermark on your PDFs" },
   "pdf.custom_branding": { text: "your school or coaching centre's name on papers" },
-  "pdf.custom_watermark": { text: "your own watermark", soon: true },
-  "templates.save": { text: "saved paper templates", soon: true },
-  "ai.generate": { text: "AI wizard: fresh similar questions", soon: true },
-  "ai.answers": { text: "AI answers", soon: true },
-  "ai.mark_schemes": { text: "AI mark schemes", soon: true },
-  "ai.monthly_credits": { text: "monthly AI credits", soon: true },
+  "pdf.custom_watermark": { text: "your own watermark" },
+  "templates.save": { text: "saved logo, cover page and paper templates" },
+  "ai.generate": { text: "AI questions: fresh ones that test the same skill" },
+  "ai.answers": { text: "AI worked solutions for your papers" },
+  "ai.mark_schemes": { text: "AI mark schemes" },
+  "ai.grading": { text: "AI checks your solved paper from photos" },
+  "ai.monthly_credits": { text: `${AI_MONTHLY_CREDITS} AI credits every month` },
 };

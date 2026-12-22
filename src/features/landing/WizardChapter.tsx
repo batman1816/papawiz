@@ -39,7 +39,7 @@ export function WizardChapter() {
       <ChapterHead
         chapter={chapter}
         title={<>ran out of<br />questions?</>}
-        kicker="pick any question and the AI wizard writes fresh ones that test the same skill, with answers and mark schemes. maths answers get checked by a real calculator, not vibes. premium only (dropping soon), and always labelled AI so nobody mistakes them for real past papers."
+        kicker="pick any question and the AI wizard writes fresh ones that test the same skill, with answers and mark schemes. maths answers get checked by a real calculator, not vibes. premium only (200 AI credits a month on a shared free AI, so there is a daily limit), and always labelled AI-made so nobody mistakes them for real past papers. AI can be wrong, so check it."
       />
 
       <div className="wiz-stage relative z-10 mx-auto mt-16 grid max-w-6xl items-center gap-6 px-4 md:grid-cols-[minmax(0,4fr)_auto_minmax(0,6fr)] md:px-6">

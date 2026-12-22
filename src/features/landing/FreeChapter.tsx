@@ -26,9 +26,10 @@ const PREMIUM = [
   "everything in free",
   "no watermark on your PDFs",
   "your school's name on every paper",
-  "logo, cover page + templates (soon)",
-  "AI wizard: fresh similar questions (soon)",
-  "AI answers + mark schemes (soon)",
+  "logo, cover page + saved templates",
+  "AI questions: fresh ones, labelled AI-made",
+  "AI worked solutions + photo checking",
+  "200 AI credits a month (shared free AI)",
 ];
 
 export function FreeChapter({ monthly = 299, yearly = 2499 }: { monthly?: number; yearly?: number }) {

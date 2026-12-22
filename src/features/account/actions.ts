@@ -34,5 +34,6 @@ export async function updateProfileAction(_prev: ActionState, form: FormData): P
     return { error: "we couldn't find your profile to update. message us and we'll fix it.", values };
   }
   revalidatePath("/account");
+  revalidatePath("/account/settings");
   return { message: "saved ✅" };
 }

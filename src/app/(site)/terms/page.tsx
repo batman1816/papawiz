@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AI_MONTHLY_CREDITS } from "@/features/billing/money";
 import { LegalPage } from "@/features/legal/LegalPage";
 
 export const metadata: Metadata = { title: "Terms of service" };
@@ -66,7 +67,8 @@ export default function TermsPage() {
         <li>Premium does not renew by itself. When it ends, your account goes back to Free and your papers stay.</li>
         <li>We may change prices for the future. A change never affects a period you have already paid for.</li>
         <li>
-          Features marked &ldquo;soon&rdquo; are not included until they launch. Refunds are covered by our{" "}
+          Premium includes {AI_MONTHLY_CREDITS} AI credits a month. The AI runs on a shared free service, so it also has a
+          daily limit for the whole site and is not unlimited. Refunds are covered by our{" "}
           <Link href="/refunds">refund policy</Link>.
         </li>
       </ul>

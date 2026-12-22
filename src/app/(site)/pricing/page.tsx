@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MegaHeader } from "@/components/ui/mega-header";
 import { PricingPlans } from "@/features/billing/PricingPlans";
-import { payableMethods, taka } from "@/features/billing/money";
+import { AI_MONTHLY_CREDITS, payableMethods, taka } from "@/features/billing/money";
 import { getAccount, getUser, hasEntitlement } from "@/lib/auth";
 import { getPublicSettings } from "@/lib/public-data";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "PapaWiz is free for unlimited exam papers. Premium removes the watermark and puts your institution's name on every paper.",
+  description: "PapaWiz is free for unlimited exam papers. Premium removes the watermark, adds your institution's branding, and gives you AI questions, solutions and photo marking.",
 };
 
 export default async function PricingPage() {
@@ -30,7 +30,7 @@ export default async function PricingPage() {
             upgrade page
           </Link>
           . we check it by hand and switch premium on, usually within a day.
-          {methods.length === 0 ? " (payments open very soon. until then, message us.)" : null}
+          {methods.length === 0 ? " (payment details are being set up. until then, message us.)" : null}
         </>
       ),
     },
@@ -59,8 +59,8 @@ export default async function PricingPage() {
       ),
     },
     {
-      q: "what does \"soon\" mean?",
-      a: "those features aren't live yet, and we won't pretend they are. premium today = no watermark + your school or coaching centre's name on every paper.",
+      q: "is the AI unlimited?",
+      a: `no. it runs on a shared free AI service, so premium has ${AI_MONTHLY_CREDITS} AI credits a month (one worked solution = 1 credit, a new AI question = 1, checking a solved paper = 3) and the whole site has a daily limit. if today's allowance is used up it comes back at 6am Bangladesh time. AI can be wrong, so always check it.`,
     },
     {
       q: "is free actually free?",
@@ -71,7 +71,7 @@ export default async function PricingPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-16 md:px-6 md:py-24">
       <MegaHeader label="pricing 💸" title="free. or extra." sticker="money" tone="c4" align="center">
-        building papers stays free forever. premium is for teachers and schools who want clean, branded PDFs.
+        building papers stays free forever. premium is for teachers and schools who want clean, branded PDFs plus AI help (monthly credits, shared free AI).
       </MegaHeader>
 
       <div className="mt-14">

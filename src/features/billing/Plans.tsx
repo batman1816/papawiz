@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { Prices } from "@/lib/public-data";
-import { cn } from "@/lib/cn";
-import { PERIOD_WORDS, priceFor, taka, yearlyPerMonth, yearlySavingPercent, type BillingPeriod } from "./money";
+import { AI_FAIR_USE, AI_MONTHLY_CREDITS, PERIOD_WORDS, priceFor, taka, yearlyPerMonth, yearlySavingPercent, type BillingPeriod } from "./money";
 
 export const FREE_FEATURES = [
   "unlimited papers. no daily limit, no cap",
@@ -12,13 +11,14 @@ export const FREE_FEATURES = [
   "your saved paper history",
 ];
 
-export const PREMIUM_FEATURES: { text: string; soon?: boolean }[] = [
+export const PREMIUM_FEATURES: { text: string }[] = [
   { text: "everything in free" },
   { text: "no papawiz watermark on your PDFs" },
-  { text: "your school or coaching centre's name on every paper" },
-  { text: "logo, cover page + saved templates", soon: true },
-  { text: "AI wizard: fresh similar questions", soon: true },
-  { text: "AI answers + mark schemes", soon: true },
+  { text: "your school or coaching centre's name, logo + cover page on every paper" },
+  { text: "AI questions: fresh ones that test the same skill, with answers and mark schemes" },
+  { text: "AI worked solutions on your teacher copy" },
+  { text: "AI checks your solved paper from photos" },
+  { text: `${AI_MONTHLY_CREDITS} AI credits a month` },
 ];
 
 const darkButton =
@@ -95,19 +95,15 @@ export function PlanCards({
         </p>
         <ul className="mt-7 space-y-3">
           {PREMIUM_FEATURES.map((f) => (
-            <li key={f.text} className={cn("flex gap-3 text-[17px] leading-snug", f.soon && "text-black/60")}>
-              <span aria-hidden="true">{f.soon ? "⏳" : "✨"}</span>
-              <span>
-                {f.text}
-                {f.soon ? (
-                  <span className="label ml-2 inline-flex rounded-full border border-black/30 px-2 py-0.5 align-[2px] text-[10px]">
-                    soon
-                  </span>
-                ) : null}
-              </span>
+            <li key={f.text} className="flex gap-3 text-[17px] leading-snug">
+              <span aria-hidden="true">✨</span>
+              {f.text}
             </li>
           ))}
         </ul>
+        <p className="mt-5 rounded-2xl bg-black/[0.08] px-4 py-3 text-sm text-black/75">
+          AI can be wrong, so check it. {AI_FAIR_USE}
+        </p>
         <div className="relative z-10 mt-auto pb-6 pt-8 sm:pb-0 sm:pr-16">
           <Link href={premiumHref} className={darkButton}>
             {currentPlan === "premium" ? "add more time ↗" : "get premium ↗"}
