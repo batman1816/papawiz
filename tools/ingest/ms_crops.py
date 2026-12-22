@@ -94,17 +94,29 @@ def _is_white(c) -> bool:
 
 
 def _merge(rules: list, tol: float = TOL) -> list:
-    """Merges collinear rules (same pos within tol, overlapping or touching along the rule)."""
+    """Merges collinear rules: positions within tol of each other form one line, and the pieces of a line that
+    overlap or touch (within tol) become one rule."""
     out: list = []
-    for r in sorted(rules, key=lambda r: (round(r.pos / tol), r.a)):
-        placed = False
-        for m in reversed(out[-8:]):
-            if abs(m.pos - r.pos) <= tol and r.a <= m.b + tol and r.b >= m.a - tol:
-                m.a, m.b = min(m.a, r.a), max(m.b, r.b)
-                placed = True
-                break
-        if not placed:
-            out.append(Rule(r.pos, r.a, r.b))
+    lines: list = []
+    for r in sorted(rules, key=lambda r: r.pos):
+        if lines and r.pos - lines[-1][-1].pos <= tol:
+            lines[-1].append(r)
+        else:
+            lines.append([r])
+    for ln in lines:
+        ln.sort(key=lambda r: r.a)
+        cur = None
+        for r in ln:
+            if cur is not None and r.a <= cur[2] + tol:
+                cur[2] = max(cur[2], r.b)
+                cur[3] += 1
+                cur[4] += r.pos
+            else:
+                if cur is not None:
+                    out.append(Rule(cur[4] / cur[3], cur[1], cur[2]))
+                cur = [r.pos, r.a, r.b, 1, r.pos]
+        if cur is not None:
+            out.append(Rule(cur[4] / cur[3], cur[1], cur[2]))
     return out
 
 
@@ -157,7 +169,10 @@ HEADER_WORDS = {"question", "number", "answer", "answers", "scheme", "marks", "m
 LABEL_Q = re.compile(r"^Q?(\d{1,2})\.?((?:\([a-z]{1,5}\))*)$", re.I)
 LABEL_P = re.compile(r"^((?:\([a-z]{1,5}\))+)$", re.I)
 MARK_TOK = re.compile(r"^\(?(?:d{0,2}M|DM|A|B|C|E|P|SC|SCB)?(\d{1,2})\)?(?:ft|FT|cso|CSO|cao|oe|dep|\*)?$")
-PLAIN_TOK = re.compile(r"^\(?(\d{1,2})\)?$")
+# several credit marks printed together: "M1A1", "B1B1ft", "M1 A1" (the second form is split on spaces already)
+COMPOUND_TOK = re.compile(r"^(?:\(?(?:d{0,2}M|DM|A|B|E|P)\d{1,2}\)?(?:ft|FT|cso|CSO|cao|oe|dep|\*)?){2,}$")
+COMPOUND_ONE = re.compile(r"\(?(?:d{0,2}M|DM|A|B|E|P)(\d{1,2})\)?")
+PLAIN_TOK = re.compile(r"^[\(\[]?(\d{1,2})[\)\]]?$")
 STAMP = re.compile(r"xtremepape|^https?://", re.I)
 
 
@@ -170,6 +185,7 @@ class Row:
     qnum: int | None = None   # set while assigning
     part: str = ""            # "(b)(i)" without the number, "" = whole / continues
     label_ok: bool = True     # False: the label cell has text we cannot read as a label
+    alt: bool = False         # "ALT (b)": an alternative method for a part; continues the row above, adds no marks
 
 
 @dataclasses.dataclass
@@ -184,6 +200,7 @@ class Block:
     headers: list = dataclasses.field(default_factory=list)       # [(x0, x1, text)] per column after the label column
     marks_col: tuple | None = None                                # (x0, x1)
     has_header: bool = False
+    label_header: str = ""                                        # text of the header's first cell, lower case
     geo: PageGeo | None = None
 
 
@@ -262,6 +279,10 @@ def _split_label_cell(geo: PageGeo, x0: float, x1: float, y0: float, y1: float) 
     return [Row(y0, y1, "".join(texts))]
 
 
+ALT_LABEL = re.compile(r"^ALT(?:ERNATIVE)?(?:I{1,3}V?|V|\d)?(?:\([a-z]{1,5}\))*(?:\(?[a-z]\)?)?(?:Last\d+marks)?$", re.I)
+ICT_LABEL = re.compile(r"^(\d{1,2})([a-hj-uwyz])((?:i{1,3}|iv|v|vi{1,3}|ix|x))?$")
+
+
 def parse_label(text: str):
     """-> (qnum or None, part, ok). "2(b)(i)" -> (2, "(b)(i)"); "(ii)" -> (None, "(ii)"); "" -> (None, "")."""
     t = re.sub(r"\s+", "", text or "")
@@ -274,7 +295,26 @@ def parse_label(text: str):
     m = LABEL_P.match(t)
     if m:
         return None, m.group(1).lower(), True
+    m = ICT_LABEL.match(t)                                  # "2ai" is question 2 (a)(i): no brackets printed
+    if m:
+        return int(m.group(1)), f"({m.group(2)})" + (f"({m.group(3)})" if m.group(3) else ""), True
     return None, "", False
+
+
+def _full_cols(vs: list, height: float, share: float = 0.9) -> list:
+    """x of the vertical rules whose pieces reach from (nearly) the top to (nearly) the bottom of the table. A picture
+    sitting across the rule leaves a gap in it; a table inside an answer cell starts and ends in the middle."""
+    byx: list = []
+    for r in sorted(vs, key=lambda r: r.pos):
+        if byx and r.pos - byx[-1][-1].pos <= TOL:
+            byx[-1].append(r)
+        else:
+            byx.append([r])
+    out = []
+    for grp in byx:
+        if max(r.b for r in grp) - min(r.a for r in grp) >= share * height:
+            out.append(sum(r.pos for r in grp) / len(grp))
+    return out
 
 
 def find_blocks(geo: PageGeo) -> list:
@@ -289,7 +329,9 @@ def find_blocks(geo: PageGeo) -> list:
         if x1 - x0 < 120 or y1 - y0 < 14:
             continue
         height = y1 - y0
-        cols = _cluster([r.pos for r in vs if r.b - r.a >= 0.5 * height])
+        cols = _full_cols(vs, height)                                            # rules that run the whole table
+        if len(cols) < 3:
+            cols = _cluster([r.pos for r in vs if r.b - r.a >= 0.5 * height])
         if len(cols) < 3 or abs(cols[0] - x0) > 3 or abs(cols[-1] - x1) > 3:
             # outer borders must be real rules and there must be a label column plus at least two more
             if len(cols) < 3:
@@ -345,6 +387,8 @@ def classify_rows(blk: Block) -> None:
                 i += 1
             else:
                 break
+    if hdr_idx:
+        blk.label_header = re.sub(r"\s+", " ", blk.rows[hdr_idx[0]].label_text).strip().lower()
     # header names per column (after the label column)
     if hdr_idx:
         y0, y1 = blk.rows[hdr_idx[0]].y0, blk.rows[hdr_idx[-1]].y1
@@ -359,6 +403,8 @@ def classify_rows(blk: Block) -> None:
         q, p, ok = parse_label(r.label_text)
         if r.kind == "body":
             r.qnum, r.part, r.label_ok = q, p, ok
+            if not ok and ALT_LABEL.match(r.label_text.replace(" ", "")):
+                r.qnum, r.part, r.label_ok, r.alt = None, "", True, True
 
 
 # ================================================================= 3. the mark scheme as questions
@@ -385,8 +431,9 @@ class MSQ:
                     return v
         return None
 
-    def groups(self):
-        """[(part, marks)] one group per labelled row plus the rows that continue it."""
+    def groups(self, rowwise: bool = False):
+        """[(part, marks)] one group per labelled row plus the rows that continue it. rowwise: every row's own marks
+        are added up (Cambridge prints "2", "A1", "(2)" per row; the bracketed ones are alternatives)."""
         out: list = []
         for sg in self.segs:
             blk = sg.block
@@ -394,14 +441,19 @@ class MSQ:
                 r = blk.rows[i]
                 if r.kind != "body":
                     continue
+                if r.alt:
+                    continue                    # an alternative method: its marks are not on top of the part's
                 toks = row_mark_tokens(blk, r)
                 if r.part or r.qnum is not None or not out:
                     out.append([r.part, [], []])
-                out[-1][1] += toks[0]
-                out[-1][2] += toks[1]
+                if rowwise:
+                    out[-1][1].append(row_marks(*toks))
+                else:
+                    out[-1][1] += toks[0]
+                    out[-1][2] += toks[1]
         res = []
         for part, plain, lettered in out:
-            res.append((part, group_marks(plain, lettered)))
+            res.append((part, sum(plain) if rowwise else group_marks(plain, lettered)))
         return res
 
 
@@ -437,12 +489,24 @@ def row_mark_tokens(blk: Block, r: Row):
             br = tok.startswith("(")
             m = PLAIN_TOK.match(tok)
             if m:
-                plain.append((int(m.group(1)), br))
+                plain.append((int(m.group(1)), br))          # "[2]" is the part total as printed
+                continue
+            if COMPOUND_TOK.match(tok):
+                lettered.extend((int(v), False) for v in COMPOUND_ONE.findall(tok))
                 continue
             m = MARK_TOK.match(tok)
             if m and tok.lstrip("(")[0] != "C" and not tok.lstrip("(").startswith("SC"):
                 lettered.append((int(m.group(1)), br))
     return plain, lettered
+
+
+def row_marks(plain: list, lettered: list) -> int:
+    """What one row earns: its plain numbers outside brackets, else its credit marks outside brackets."""
+    for toks in (plain, lettered):
+        outer = [v for v, br in toks if not br]
+        if outer:
+            return sum(outer)
+    return 0
 
 
 def group_marks(plain: list, lettered: list) -> int:
@@ -465,6 +529,25 @@ def _carry_header(blk: Block, ref: Block) -> None:
         for k, (a, b, _t) in enumerate(ref.headers):
             if (a, b) == ref.marks_col:
                 blk.marks_col = (blk.cols[k + 1], blk.cols[k + 2])
+
+
+def _is_part_table(blk: Block) -> bool:
+    lh = blk.label_header
+    return lh.startswith("part") and not lh.startswith("partial")
+
+
+def _drop_inner_rules(blk: Block, ref: Block, tol: float = 8.0) -> bool:
+    """A continued table may have extra vertical rules inside one cell (an answer cell split in two), or rules that
+    stop short of the table's end. When the table has more column rules than the header's table, only the rules that
+    run the whole height of the table count. Always True (the caller still compares the columns)."""
+    if len(blk.cols) <= len(ref.cols) or blk.geo is None:
+        return True
+    h = blk.y1 - blk.y0
+    full = _cluster([r.pos for r in blk.geo.vrules
+                     if blk.x0 - 3 <= r.pos <= blk.x1 + 3 and r.a <= blk.y0 + 0.04 * h + 3 and r.b >= blk.y1 - 0.04 * h - 3])
+    if len(full) == len(ref.cols) and abs(full[0] - blk.cols[0]) <= 3 and abs(full[-1] - blk.cols[-1]) <= 3:
+        blk.cols = full
+    return True
 
 
 def _same_cols(a: list, b: list, tol: float = 5.0) -> bool:
@@ -494,8 +577,12 @@ def parse_doc(path: str, max_pages: int = 120):
             classify_rows(blk)
             info["blocks"] += 1
             if blk.has_header and blk.marks_col is not None:
+                if _is_part_table(blk):
+                    last_hdr = None     # "Part | Mark | Additional Guidance": examiner notes, not the question's rows
+                    continue            # (and so are the continued pages of that table)
                 last_hdr = blk
-            elif last_hdr is not None and not blk.has_header and len(blk.cols) == len(last_hdr.cols) \
+            elif last_hdr is not None and not blk.has_header and _drop_inner_rules(blk, last_hdr) \
+                    and len(blk.cols) == len(last_hdr.cols) \
                     and abs(blk.cols[1] - last_hdr.cols[1]) <= 20 and abs(blk.cols[-1] - last_hdr.cols[-1]) <= 8 \
                     and abs(blk.cols[0] - last_hdr.cols[0]) <= 8:
                 _carry_header(blk, last_hdr)
@@ -605,7 +692,7 @@ def detect_font(page, rect) -> str:
 def build_meta(q: MSQ, layout: str, font: str, rects: list) -> dict:
     first = q.segs[0].block
     x0 = rects[0][0]
-    headers = [re.sub(r"\s+", " ", h[2]).strip() for h in first.headers]
+    headers = [header_name(h[2]) for h in first.headers]
     headers = [h if 0 < len(h) <= 28 else ("Answer" if i == 0 else h[:28]) for i, h in enumerate(headers)]
     segments = []
     for sg, rc in zip(q.segs, rects):
@@ -747,13 +834,25 @@ def db_parts(question: dict) -> dict:
 
 
 def verify(q: MSQ, db_q: dict) -> tuple:
-    """-> (ok, reason). Accept only when the scheme's part labels and marks agree with the database."""
+    """-> (ok, reason). Accept only when the scheme's part labels and marks agree with the database. The marks column is
+    read two ways (part totals, or every row's own marks added up); either way every part must agree."""
+    ok, why = _verify(q, db_q, False)
+    if ok:
+        return ok, why
+    if why.startswith("marks") or why.startswith("part labels"):
+        ok2, why2 = _verify(q, db_q, True)
+        if ok2:
+            return True, why2 + " (row marks)"
+    return ok, why
+
+
+def _verify(q: MSQ, db_q: dict, rowwise: bool) -> tuple:
     if q.flags:
         return False, "; ".join(sorted(q.flags))
     total = db_q.get("total_marks")
     if not total:
         return False, "question has no total marks in the database"
-    groups = q.groups()
+    groups = q.groups(rowwise)
     ms: dict = {}
     for part, m in groups:
         ms[part] = ms.get(part, 0) + m
@@ -786,6 +885,39 @@ def verify(q: MSQ, db_q: dict) -> tuple:
     if any(d[k] != ms[k] for k in shared):
         return False, "marks of a sub-part differ"
     return True, "ok" if set(d) == set(ms) else "ok (sub-part labels grouped differently)"
+
+
+HEADER_TAIL = re.compile(r"(indicative content|answer|answers|marks?|guidance|additional guidance|notes|partial marks?|"
+                         r"mark scheme|scheme|working|comments?|accept|reject|ignore)\s*$", re.I)
+
+
+def header_name(t: str) -> str:
+    """Name of a column from its header cell. Some schemes print the question's own text in the header row
+    ("Which one of the following ... Answer"): only the printed column name at the end is kept."""
+    t = re.sub(r"\s+", " ", t or "").strip()
+    m = HEADER_TAIL.search(t)
+    if m and len(t) > len(m.group(1)) + 2:
+        return m.group(1)[:1].upper() + m.group(1)[1:]
+    return t
+
+
+def _norm_header(t: str) -> str:
+    n = re.sub(r"[^a-z]", "", header_name(t).lower())
+    return "answer" if n in ("answers", "indicativecontent", "scheme", "markscheme", "workings") else n
+
+
+def columns_problem(q: MSQ) -> str | None:
+    """The pages of one question may use different column positions (each page's picture carries its own rules, the
+    meta records them), but they must still be the same columns: same count, same names."""
+    first = q.segs[0].block
+    names = [_norm_header(h[2]) for h in first.headers]
+    for sg in q.segs[1:]:
+        b = sg.block
+        if len(b.cols) != len(first.cols):
+            return "columns differ between pages (number of columns)"
+        if [_norm_header(h[2]) for h in b.headers] != names:
+            return "columns differ between pages (names)"
+    return None
 
 
 def check_geometry(q: MSQ, rects: list) -> str | None:
@@ -834,11 +966,9 @@ def process_paper(ms_path: str | None, db_questions: list, board: str, types: di
             if g:
                 skipped.append((d, g))
                 continue
-            first_cols = q.segs[0].block.cols
-            rel = lambda cs: [c - cs[1] for c in cs[1:]]  # noqa: E731
-            if any(len(sg.block.cols) != len(first_cols) or not _same_cols(rel(sg.block.cols), rel(first_cols), COL_TOL_MAX)
-                   for sg in q.segs[1:]):
-                skipped.append((d, "columns differ between pages"))
+            why_cols = columns_problem(q)
+            if why_cols:
+                skipped.append((d, why_cols))
                 continue
             try:
                 pdf = make_pdf(src, q, rects)
