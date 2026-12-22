@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
+import { renumber,
   assignAnswers,
   batchesOf,
   buildMarkPrompt,
@@ -302,5 +302,17 @@ describe("the result", () => {
     const list = practiseList(make());
     expect(list[0]).toMatchObject({ label: "algebra", lost: 3, questions: ["2"] });
     expect(list.map((p) => p.label)).toContain("explaining");
+  });
+});
+
+describe("renumber", () => {
+  it("uses this paper's number instead of the original one", () => {
+    const r = renumber("2", ["7(a)", "7(b)(ii)"]);
+    expect(r.label("7(b)(ii)")).toBe("2(b)(ii)");
+    expect(r.text("7(a) Angle CAB = 52 and 17(a) and f(7) = 3")).toBe("2(a) Angle CAB = 52 and 17(a) and f(7) = 3");
+  });
+  it("leaves plain labels and unnumbered papers alone", () => {
+    expect(renumber("2", ["a", "b"]).label("a")).toBe("a");
+    expect(renumber("Section A", ["7(a)"]).label("7(a)")).toBe("7(a)");
   });
 });
