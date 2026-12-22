@@ -9,7 +9,7 @@ import { BlendMode, PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type
 import { hexToRgb, readableOnWhite, safeWatermarkOpacity } from "@/features/branding/colour";
 import { originForCentre, watermarkPlacements } from "@/features/branding/geometry";
 import { MAX_IMAGE_BYTES, imageInfo, isEmbeddable } from "@/features/branding/images";
-import { fillPlaceholders, formatPrintDate } from "@/features/branding/placeholders";
+import { fillPlaceholders, formatPrintDate, printableText } from "@/features/branding/placeholders";
 import { resolveBranding, type BrandingPlan } from "@/features/branding/resolve";
 import { defaultSettings, isOwnAssetPath, type BrandingSettings, type LogoSettings } from "@/features/branding/types";
 import { A4, CONTENT, MARGIN, centredRotatedText } from "./layout";
@@ -168,12 +168,6 @@ async function embedImage(doc: PDFDocument, bytes: Uint8Array | null): Promise<P
   } catch {
     return null;
   }
-}
-
-/** Printable watermark text: WinAnsi-safe, empty when nothing but "?" would be printed. */
-export function printableText(s: string): string {
-  const t = toWinAnsi(s).replace(/\s+/g, " ").trim();
-  return /[^?\s]/.test(t) ? t : "";
 }
 
 export async function createBrandPainter(input: PainterInput): Promise<BrandPainter> {

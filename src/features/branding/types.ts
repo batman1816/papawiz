@@ -156,6 +156,14 @@ export function assetPaths(settings: BrandingSettings): string[] {
   return [settings.logo.path, settings.watermark.path].filter((p): p is string => typeof p === "string");
 }
 
+export type TemplateRow = {
+  id: string;
+  name: string;
+  is_default: boolean;
+  settings: BrandingSettings;
+  updated_at: string;
+};
+
 export const TEMPLATE_NAME = z
   .string()
   .trim()

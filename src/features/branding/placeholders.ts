@@ -1,3 +1,4 @@
+import { toWinAnsi } from "@/features/pdf/text";
 import { PLACEHOLDERS, type Placeholder } from "./types";
 
 export type PlaceholderContext = Partial<Record<Placeholder, string | number | null | undefined>>;
@@ -27,4 +28,10 @@ export function formatPrintDate(d: Date): string {
   } catch {
     return d.toISOString().slice(0, 10);
   }
+}
+
+/** Watermark text as the PDF will print it: standard-font safe, and empty when only "?" would come out (e.g. Bangla). */
+export function printableText(s: string): string {
+  const t = toWinAnsi(s).replace(/\s+/g, " ").trim();
+  return /[^?\s]/.test(t) ? t : "";
 }
