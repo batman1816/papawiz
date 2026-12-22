@@ -7,6 +7,8 @@ How to go back, newest first. Every version of the site stays on Vercel, so goin
 
 | Name | When (UTC) | Commit | Vercel deployment | What it was |
 |---|---|---|---|---|
+| past-papers | 2026-12-22 18:02 | 8cabdcc | dpl_DjPGAYDRFFPpf7XY8H6jVjnMQjfg | Past papers section, fast subject list (migration 044) |
+| my-account | 2026-12-22 17:48 | 5fbd7fb | dpl_Ezm13U8KonqUs9cQGuNimFR9TAJA | My papers moved into my account, instant press feedback, topics load on pick |
 | ai-retry | 2026-12-22 17:31 | 06b8dbc | dpl_HkAKq25myGHxJpvKB1ojazuxrwvP | Free AI retries with other free models |
 | review-fast | 2026-12-22 17:28 | 90bbf81 | dpl_6xjDmhJhHEpU3JnX7Vmcfz9SgJyX | Fast review queue with plain labels, phone layout fix |
 | reports | 2026-12-22 17:09 | fc7d1e0 | dpl_EXa9WhQtGnWi4absoqxXB2piy2st | Report button, review filters with undo, stricter photo marking |

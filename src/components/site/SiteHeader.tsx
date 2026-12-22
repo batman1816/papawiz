@@ -2,13 +2,14 @@ import Link from "next/link";
 import { accountMenuItems, canUse, displayName, initialOf, isPremiumAccount } from "@/features/account/tools";
 import { getAccount, getUser, isStaff } from "@/lib/auth";
 import { ButtonLink } from "@/components/ui/button";
+import { AccountMenu } from "./AccountMenu";
 import { AccountMenuBody } from "./AccountMenuBody";
 import { DisclosureMenu } from "./DisclosureMenu";
 import { Wordmark } from "./Wordmark";
 
 const nav = [
   { href: "/generate", label: "build a paper", color: "var(--color-c2)" },
-  { href: "/papers", label: "my papers", color: "var(--color-c1)" },
+  { href: "/past-papers", label: "past papers", color: "var(--color-c1)" },
   { href: "/account#ai", label: "AI tools", color: "var(--color-c6)" },
   { href: "/pricing", label: "pricing", color: "var(--color-c4)" },
 ];
@@ -51,24 +52,7 @@ export async function SiteHeader() {
         <div className="ml-auto hidden items-center gap-2 md:flex">
           {user ? (
             <>
-              <DisclosureMenu
-                label={`account menu for ${name}`}
-                summaryClassName="flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] py-1 pl-1 pr-3.5 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10"
-                summary={
-                  <>
-                    <span className="grid size-7 place-items-center rounded-full bg-c6 text-[13px] font-extrabold text-black" aria-hidden="true">
-                      {initialOf(name)}
-                    </span>
-                    <span className="max-w-[110px] truncate">{name}</span>
-                    <svg viewBox="0 0 12 12" className="size-3 transition-transform group-open:rotate-180" aria-hidden="true">
-                      <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                    </svg>
-                  </>
-                }
-                panelClassName="w-64"
-              >
-                {body}
-              </DisclosureMenu>
+              <AccountMenu email={user.email} />
               <ButtonLink href="/generate" size="sm">
                 new paper ✨
               </ButtonLink>

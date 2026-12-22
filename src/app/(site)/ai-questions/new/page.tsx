@@ -7,6 +7,7 @@ import { first, type SearchParams } from "@/lib/search-params";
 import { createClient } from "@/lib/supabase/server";
 import { SOURCE_PAGE_SIZE, loadSourceCandidates, type SourcePage } from "@/features/aiq/data";
 import { SourcePicker } from "@/features/aiq/SourcePicker";
+import { StartForm } from "@/features/aiq/StartForm";
 import { findSyllabus, loadTree } from "@/features/generator/data";
 import { Head } from "@/features/generator/Head";
 import { sourceLabel } from "@/features/papers/format";
@@ -82,7 +83,7 @@ export default async function NewAiQuestionsPage({ searchParams }: { searchParam
         pick a syllabus and a topic, then a past-paper question. the ai writes new ones like it, with answers and a mark scheme. questions with diagrams are left out, because the ai can only read words.
       </Head>
 
-      <form method="get" action="/ai-questions/new" className="grid gap-4 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 md:grid-cols-[1fr_1fr_auto] md:items-end md:p-6">
+      <StartForm button={pick ? "show questions" : "next"}>
         <div>
           <label htmlFor="aiq-syllabus" className="label mb-2 block text-white/55">1 · syllabus</label>
           <select id="aiq-syllabus" name="syllabus" defaultValue={pick?.syllabus.id ?? ""} className={select} required>
@@ -105,11 +106,7 @@ export default async function NewAiQuestionsPage({ searchParams }: { searchParam
             ))}
           </select>
         </div>
-        <button type="submit" className="h-12 rounded-full bg-[var(--color-c4)] px-6 font-semibold text-black hover:brightness-110">
-          {pick ? "show questions" : "next"}
-        </button>
-        {pick ? <p className="text-[13px] text-white/45 md:col-span-3">pick a different syllabus, then press the button: the topic list changes with it.</p> : null}
-      </form>
+      </StartForm>
 
       <section className="mt-8" aria-live="polite">
         {error ? (

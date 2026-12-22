@@ -26,6 +26,7 @@ export function PickPanel({
   typeNames,
   filters,
   sources,
+  open = null,
   selected,
   setSelected,
   filterBody,
@@ -38,6 +39,8 @@ export function PickPanel({
   typeNames: ReadonlyMap<string, string>;
   filters: PickFilterValues;
   sources: PickSource[];
+  /** Yearwise: the paper chosen before the page opened. */
+  open?: PickSource | null;
   selected: string[];
   setSelected: (ids: string[]) => void;
   /** The topic tree and filter chips, tucked into a "narrow it down" section. */
@@ -48,9 +51,9 @@ export function PickPanel({
   const [text, setText] = useState("");
   const [diffs, setDiffs] = useState<Diff[]>([]);
   const [shown, setShown] = useState(PAGE);
-  const [yearSel, setYearSel] = useState<number | null>(null);
-  const [sessionSel, setSessionSel] = useState<string | null>(null);
-  const [paperSel, setPaperSel] = useState<string | null>(null);
+  const [yearSel, setYearSel] = useState<number | null>(open?.year ?? null);
+  const [sessionSel, setSessionSel] = useState<string | null>(open?.sessionId ?? null);
+  const [paperSel, setPaperSel] = useState<string | null>(open ? `${open.paper_number ?? ""}|${open.variant ?? ""}` : null);
 
   const topicTitle = (tag: number) => index.nodes[tag]?.title;
   const hay = useMemo(

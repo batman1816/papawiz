@@ -6,6 +6,7 @@ const columns = [
     title: "product",
     links: [
       { href: "/generate", label: "build a paper" },
+      { href: "/past-papers", label: "past papers" },
       { href: "/#boards", label: "subjects" },
       { href: "/pricing", label: "pricing" },
     ],

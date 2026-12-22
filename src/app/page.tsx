@@ -1,3 +1,4 @@
+import { AccountMenu } from "@/components/site/AccountMenu";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { BoardsChapter } from "@/features/landing/BoardsChapter";
 import { BuildDemo } from "@/features/landing/BuildDemo";
@@ -22,7 +23,7 @@ export default async function Home() {
       >
         skip to the demo
       </a>
-      <ChapterNav signedIn={Boolean(user)} />
+      <ChapterNav account={user ? <AccountMenu email={user.email} compact /> : undefined} />
       <main id="main">
         <Hero />
         <TabChaos />

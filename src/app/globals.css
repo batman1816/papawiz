@@ -56,6 +56,17 @@
     color-scheme: dark;
     -webkit-text-size-adjust: 100%;
   }
+  .nav-progress {
+    animation: nav-progress 8s cubic-bezier(0.05, 0.7, 0.1, 1) forwards;
+  }
+  @keyframes nav-progress {
+    from {
+      transform: scaleX(0.08);
+    }
+    to {
+      transform: scaleX(0.95);
+    }
+  }
   body {
     font-family: var(--font-sans);
     overflow-x: clip; /* tilted decorations may poke out a few pixels: never scroll sideways */

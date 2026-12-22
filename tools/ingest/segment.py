@@ -153,8 +153,10 @@ def parse_cover(pages: list, board: str) -> dict:
     out["choice"] = bool(out["answer_n"]) or bool(re.search(
         r"answer\s+(one|two|three|any|either)\b[^.]{0,40}\b(question|section)|\bchoose\b|\banswer either\b", flat, re.I))
     out["needs_insert"] = bool(re.search(r"\binsert\b", flat, re.I))
+    # "the copy of the pre-release material on page 2": it is printed inside the paper, nothing else is needed
+    own = re.sub(r"copy of the pre-?release material on page", "", flat, flags=re.I)
     out["needs_booklet"] = bool(re.search(
-        r"(source|extracts?|resource|text|reading|case[\s-]?study|pre-?release)\s*(booklet|material)", flat, re.I))
+        r"(source|extracts?|resource|text|reading|case[\s-]?study|pre-?release)\s*(booklet|material)", own, re.I))
     out["listening"] = bool(re.search(r"\blistening\b|\baudio\b|\brecording\b", flat, re.I))
     out["computer_practical"] = bool(re.search(
         r"evidence document|source files|files? (?:are|is) (?:provided|supplied)|candidate files", flat, re.I))

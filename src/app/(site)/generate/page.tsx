@@ -5,6 +5,7 @@ import { first, type SearchParams } from "@/lib/search-params";
 import { Builder } from "@/features/generator/Builder";
 import { findSyllabus, loadPoolRows, loadQuestionTypes, loadSources, loadTree } from "@/features/generator/data";
 import { Head } from "@/features/generator/Head";
+import { findOpenPaper } from "@/features/generator/open-paper";
 import { toLitePool } from "@/features/generator/estimate";
 import { summarisePool, toCandidateUnits } from "@/features/generator/pool";
 import { buildTreeIndex } from "@/features/generator/tree";
@@ -16,7 +17,8 @@ export default async function GeneratePage({ searchParams }: { searchParams: Sea
   const sp = await searchParams;
   const syllabusId = first(sp.syllabus);
   const kind = first(sp.kind) === "worksheet" ? "worksheet" : "exam";
-  const query = new URLSearchParams({ ...(syllabusId ? { syllabus: syllabusId } : {}), ...(kind === "worksheet" ? { kind } : {}) }).toString();
+  const link = { year: first(sp.year), session: first(sp.session), paper: first(sp.paper), variant: first(sp.variant) };
+  const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(link).filter((e): e is [string, string] => Boolean(e[1]))), ...(syllabusId ? { syllabus: syllabusId } : {}), ...(kind === "worksheet" ? { kind } : {}) }).toString();
   await requireUser(query ? `/generate?${query}` : "/generate");
   const catalog = await getCatalog();
   const pick = findSyllabus(catalog, syllabusId);
@@ -29,6 +31,8 @@ export default async function GeneratePage({ searchParams }: { searchParams: Sea
       loadQuestionTypes(),
       loadPoolRows(versionId).catch(() => []),
     ]);
+    const papers = sources.map((s) => ({ year: s.year, sessionId: s.session_id, series: s.series, paper_number: s.paper_number, variant: s.variant, questions: s.questions }));
+    const open = findOpenPaper(papers, link);
     const summary = summarisePool(toCandidateUnits(rows));
     const lite = toLitePool(rows, buildTreeIndex(tree).indexOf, types.map((t) => t.id));
     const typeList = types
@@ -50,7 +54,9 @@ export default async function GeneratePage({ searchParams }: { searchParams: Sea
             questions: pick.syllabus.questions,
           }}
           tree={tree.map((n) => ({ id: n.id, parent_id: n.parent_id, code: n.code, title: n.title, questions: n.questions, depth: n.depth }))}
-          sources={sources.map((s) => ({ year: s.year, sessionId: s.session_id, series: s.series, paper_number: s.paper_number, variant: s.variant, questions: s.questions }))}
+          key={open ? `${open.sessionId}|${open.paper_number}|${open.variant}` : "builder"}
+          open={open}
+          sources={papers}
           types={typeList}
           pool={{ questions: summary.questions, marks: summary.marks, used: summary.used }}
           lite={lite}
