@@ -279,4 +279,14 @@ describe("free stand-ins", () => {
     await provider().complete(req);
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).not.toHaveProperty("models");
   });
+  it("starts every retry with another free model and says who failed", async () => {
+    const busy = () => new Response(JSON.stringify({ error: { message: "Provider returned error", metadata: { provider_name: "Nvidia", raw: '{"error":{"message":"Worker is overloaded"}}' } } }), { status: 503 });
+    fetchMock.mockImplementation(async () => busy());
+    const p = provider({ baseUrl: "https://openrouter.ai/api/v1", model: "google/gemma-4-31b-it:free" });
+    await expect(p.complete({ ...req, images: ["data:image/jpeg;base64,AA"] })).rejects.toThrow(/Nvidia: Worker is overloaded/);
+    const sent = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body));
+    expect(new Set(sent.map((b) => b.model)).size).toBe(3);
+    expect(sent.every((b) => b.models[0] === b.model && b.models.every((m: string) => m.endsWith(":free")))).toBe(true);
+    expect(sleep.mock.calls.map((c) => c[0])).toEqual([3000, 12000]);
+  });
 });
