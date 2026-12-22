@@ -300,4 +300,14 @@ select tests.expect_error('select public.review_apply(''approve'', null, null, n
 select tests.expect_error('select public.review_undo(gen_random_uuid())', '42501', 'undo is staff only');
 select tests.logout();
 
+-- the importer's sentences become labels to filter on (migration 043)
+do $$ begin
+  assert public.review_reason_tags('zz_flag_a') = array['zz_flag_a'], 'plain keys stay';
+  assert public.review_reason_tags('question marks sum to 107, cover says 75; mark scheme marks (20) differ from question marks (10)')
+         = array['mark_scheme_marks_differ', 'paper_total_differs'], 'two problems, two labels';
+  assert public.review_reason_tags('no mark scheme entry found for this question; crop size implausible')
+         = array['mark_scheme_missing', 'picture_edges_uncertain'], 'missing scheme and picture';
+  assert public.review_reason_tags('A sentence nobody expected') = array['something_else'], 'never lost';
+end $$;
+
 rollback;
