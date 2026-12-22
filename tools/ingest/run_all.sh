@@ -2,6 +2,7 @@
 # Resumes the whole past-paper import, then tags topics and recalculates difficulty.
 #   1. ingest.py run --recent-first --retry-failed --retry-skipped   (OCR fallback is built in; papers
 #      done earlier are never repeated, state is in $S/state.jsonl)
+#   1b. tools/ingest/ms_crops.py run   (real mark-scheme crops of the new papers; skipped without PyMuPDF / migration 038)
 #   2. tools/topics/classify.py --all
 #   3. tools/ingest/rediff.py --apply
 # Safe to start twice: a lock file holding our PID is checked against the live process, a stale lock
@@ -47,6 +48,16 @@ say "step 1: ingest"
 "$PY" -I tools/ingest/ingest.py run --recent-first --retry-failed --retry-skipped \
   --log-file "$S/run_all_ingest.log" --status-file "$S/status_all.txt" >> "$S/run_all.stdout" 2>&1 < /dev/null
 say "ingest exit $? ($(cat "$S/status_all.txt" 2>/dev/null))"
+
+# Real mark-scheme crops for the papers just ingested (needs PyMuPDF: PAPAWIZ_MSCROPS_PY points at an interpreter that has it).
+# Does nothing until migration 038 is applied (the script exits with code 3 then) or when the interpreter is missing.
+MSPY="${PAPAWIZ_MSCROPS_PY:-$S/ms_crops_venv/bin/python}"
+if [ -x "$MSPY" ]; then
+  say "step 1b: mark-scheme crops"
+  "$MSPY" -I tools/ingest/ms_crops.py run --budget-mb "${PAPAWIZ_MSCROPS_BUDGET_MB:-200}" --reserve-mb "${PAPAWIZ_MSCROPS_RESERVE_MB:-0}" \
+    --log-file "$S/ms_crops.log" >> "$S/ms_crops.stdout" 2>&1 < /dev/null
+  say "ms_crops exit $?"
+fi
 
 say "step 2: topic tagging"
 python3 -I tools/topics/classify.py --all >> "$S/classify.log" 2>&1 < /dev/null
