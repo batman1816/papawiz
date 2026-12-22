@@ -47,7 +47,7 @@ export async function solutionsStatusAction(paperId: string): Promise<SolutionsP
 }
 
 /**
- * Writes worked solutions for up to 6 not-yet-solved questions of the caller's paper (2 at a time, 120 s budget).
+ * Writes worked solutions for up to 6 not-yet-solved questions of the caller's paper (2 at a time, 240 s budget).
  * Returns 'working' while more are left (call it again), 'done' when none are. Solutions are cached once per
  * question for everybody, so each question costs one AI call ever. The paper must be the caller's own.
  */

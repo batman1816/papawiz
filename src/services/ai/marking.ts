@@ -499,7 +499,7 @@ export type AskResult<T> = { ok: true; value: T; usage: AskUsage } | { ok: false
 
 export const ATTEMPTS = 2;
 const MIN_RETRY_MS = 20_000;
-const CALL_TIMEOUT_MS = 80_000;
+const CALL_TIMEOUT_MS = 150_000;
 
 /**
  * Never throws. Asks at most twice, the second time only if there is still time and the first answer was unusable.

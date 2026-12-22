@@ -247,3 +247,13 @@ describe("pictures", () => {
     ]);
   });
 });
+
+describe("OpenRouter", () => {
+  it("asks for low thinking in OpenRouter's own format", async () => {
+    fetchMock.mockResolvedValueOnce(ok("{}"));
+    await provider({ baseUrl: "https://openrouter.ai/api/v1" }).complete(req);
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
+    expect(body.reasoning).toEqual({ effort: "low" });
+    expect(body).not.toHaveProperty("reasoning_effort");
+  });
+});

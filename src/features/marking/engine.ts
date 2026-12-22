@@ -25,7 +25,7 @@ import { StoreError, type MarkingStore, type SubmissionRow } from "./store";
 import type { MarkingPhase, MarkingProgress } from "./types";
 
 /** One call does one step (read up to 4 photos, or mark up to 8 questions, or finish) and must end well inside this. */
-export const STEP_BUDGET_MS = 110_000;
+export const STEP_BUDGET_MS = 240_000;
 
 export type MarkingDeps = {
   store: MarkingStore;

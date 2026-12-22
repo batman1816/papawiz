@@ -2,7 +2,8 @@ import { AiError, type AiCompletion, type AiProvider, type AiRequest } from "./t
 
 /** Google AI Studio's OpenAI-compatible endpoint: the default because it has a free tier. */
 export const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
-export const DEFAULT_TIMEOUT_MS = 60_000;
+/** Free "thinking" models can take a minute or two. Pages that call the AI allow 300 s. */
+export const DEFAULT_TIMEOUT_MS = 150_000;
 export const MAX_RETRIES = 2;
 /** Longest we wait because a provider asked us to (Retry-After). */
 export const MAX_RETRY_WAIT_MS = 20_000;
@@ -18,7 +19,7 @@ export type OpenAiCompatOptions = {
   /**
    * How hard a "thinking" model may think before answering (reasoning_effort). Thinking tokens count against
    * max_tokens, so a thinking model with a small limit can spend it all and send an empty answer.
-   * Default: "low" for Google's endpoint, nothing for other providers. "" or "off" sends nothing.
+   * Default: "low" for Google's endpoint and OpenRouter, nothing for other providers. "" or "off" sends nothing.
    */
   reasoningEffort?: string | null;
   /** Test hook: how to wait between retries. */
@@ -90,7 +91,8 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
   const model = opts.model?.trim() || null;
   const defaultTimeout = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const sleep = opts.sleep ?? realSleep;
-  const configuredEffort = (opts.reasoningEffort ?? (baseUrl.includes("generativelanguage.googleapis.com") ? "low" : "")).trim().toLowerCase();
+  const isOpenRouter = /^https:\/\/openrouter\.ai(\/|$)/.test(baseUrl);
+  const configuredEffort = (opts.reasoningEffort ?? (baseUrl.includes("generativelanguage.googleapis.com") || isOpenRouter ? "low" : "")).trim().toLowerCase();
   const effort = configuredEffort === "off" ? "" : configuredEffort;
 
   /** One request; the timeout covers the headers and the whole body. The key only ever goes in the Authorization header. */
@@ -165,7 +167,8 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
           ],
           max_tokens: maxTokens,
           temperature: 0.2,
-          ...(withEffort && effort ? { reasoning_effort: effort } : {}),
+          // OpenRouter has its own spelling of the same setting
+          ...(withEffort && effort ? (isOpenRouter ? { reasoning: { effort } } : { reasoning_effort: effort }) : {}),
           ...(req.json ? { response_format: { type: "json_object" } } : {}),
         });
       const timeout = req.timeoutMs ?? defaultTimeout;

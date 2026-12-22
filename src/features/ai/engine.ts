@@ -6,9 +6,9 @@ import type { SolutionsProgress } from "./types";
 /** At most this many questions per call, two at a time, and stop starting new ones after the budget. */
 export const BATCH_SIZE = 6;
 export const CONCURRENCY = 2;
-export const BUDGET_MS = 120_000;
+export const BUDGET_MS = 240_000;
 /** Do not start a question with less than this left: the model call alone can take most of it. */
-const MIN_START_MS = 15_000;
+const MIN_START_MS = 60_000;
 
 export type EngineDeps = {
   store: SolutionsStore;
