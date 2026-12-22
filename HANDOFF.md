@@ -19,28 +19,36 @@ Supabase project `bkzlyvhtwaxnmmfhowzk`; no personal data in external requests).
 - Vercel project `papawiz` (team `team_J6L1K9jJVM0c3cDs5TD5UKvT`, region bom1); test build OK.
 - Real past papers importing (0580 P42 2023, 4PH1 1P 2023 verified).
 
-## Live (2026-12-20)
-- https://papawiz.vercel.app = main @ 0ea73a2 (+ free premium admin, migration 023) (all 4 branches merged: generator + PDF, pricing/account/admin/contact, importer, topics).
-  Production deploy: Vercel MCP `create_deployment` (target production, gitSource main sha), then
-  `assign_alias` papawiz.vercel.app → the new deployment (it does not move by itself yet).
-- Checked live: public pages 200, private pages redirect to /login, bot login → /generate, /papers, PDF download (200).
-- Queued, no model needed: `scratchpad/ingest/after-batch.sh` (waits for the batch, then OCR re-run of skipped papers + topic tagging) and `after-ocr.sh` (then `rediff.py --apply`). Progress: `scratchpad/ingest/after-batch.log`.
-- Import runs on its own (no model): status `/tmp/claude-0/s/711542353282/scratchpad/ingest/status.txt`,
-  resume command in `tools/ingest/README.md`. After it finishes: `python3 -I tools/topics/classify.py --all`.
-- Known gaps: 2025 + some late-2024 Cambridge PDFs skipped (scrambled fonts); essay/IAL mark-scheme
-  matching weak (more needs_review); no easy-rated 0580 questions; iframe PDF preview untested.
+## Live (2026-12-22)
+- https://papawiz.vercel.app = `main`. Deploy: Vercel MCP `create_deployment` (target production, gitSource main sha); the
+  address follows by itself in about a minute. **Every version and how to go back: `docs/RESTORE.md`** (add a row per deploy).
+- Built and live: account menu + hub, `/solve`, AI questions (`/ai-questions`, "ai remake" in the editor), photo marking
+  (`/check`, premium, photos gone within 7 days), own branding (`/account/branding`), worksheets, real-looking papers and
+  mark schemes (`src/features/pdf/{cover,frame,layout,scheme*}.ts`), "report" on every question, `/admin/reports`,
+  `/admin/review` with filters, typed confirmation and undo.
+- Migrations 001–034, 037–039, 041, 043 are live (033, 035, 036, 040, 042 unused).
+- AI: free OpenRouter models only (`:free`), one per job on `/admin/ai`; busy models fall back to other free ones
+  (`freeStandIns`). Site cap 45 a day because the key allows 50. Never pick a model without `:free`.
+- Test login state for Playwright: `scratchpad/login.js` → `scratchpad/live7/state.json`.
+
+## Running without a model (container-local, restart after a container restart; commands in `tools/ingest/README.md`)
+- Import: `tools/ingest/run_all.sh` from `/home/user/papawiz-corpus`. Status `scratchpad/ingest/status_all.txt`. It ends with
+  topic tagging and difficulty.
+- Mark scheme rows: `tools/ingest/ms_crops.py` from `/home/user/papawiz-mscrops`. Log `scratchpad/ingest/ms_crops.log`.
+  Run it once more after the import so new papers get their rows.
 
 ## Next
-1. Owner decision on board permissions (docs/past-paper-rules.md): both boards forbid web publishing/charging without written permission.
-2. Admin review queue for needs_review questions; difficulty spread.
-3. Owner actions: Supabase Auth site/redirect URLs, custom SMTP, Google provider, leaked-password
-   protection; claim admin at /admin/claim; payment numbers + prices in /admin/settings.
-4. Before charging: read `docs/past-paper-rules.md` (board rules on reusing past papers).
+1. Merge `claude/msquality` (more real mark scheme rows, cleaner text fallback; WIP) and `claude/edxcrops` (Edexcel pictures
+   still print the original "Total for Question N" line; long empty answer areas in worksheets).
+2. Owner: go through `/admin/review` (thousands of doubtful questions wait there on purpose), SMTP sender, leaked-password
+   protection, payment details and prices in /admin/settings, permission emails to the boards (`docs/permission-requests.md`)
+   before charging anyone.
+3. Small gaps: contact form has only a global rate limit; asking for more AI questions than the AI returns still charges in full.
 
 ## Key decisions (full list: docs/decisions.md D-110..D-119)
 Free tiers only · Gen Z look everywhere · sign in to build papers · one Premium plan paid manually
 (bKash/Nagad/bank, admin approves) · PDFs from vector question crops with pdf-lib · licence
-`owner_authorised` (copyright risk with owner) · AI engine on hold (no paid provider).
+`owner_authorised` (copyright risk with owner) · AI on free models only.
 
 ## File map
 - `src/app/` routes (`(site)` group = header/footer; `(site)/(auth)` = sign-in pages; `auth/*` = callbacks)

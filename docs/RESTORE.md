@@ -7,6 +7,7 @@ How to go back, newest first. Every version of the site stays on Vercel, so goin
 
 | Name | When (UTC) | Commit | Vercel deployment | What it was |
 |---|---|---|---|---|
+| review-fast | 2026-12-22 17:28 | 90bbf81 | dpl_6xjDmhJhHEpU3JnX7Vmcfz9SgJyX | Fast review queue with plain labels, phone layout fix |
 | reports | 2026-12-22 17:09 | fc7d1e0 | dpl_EXa9WhQtGnWi4absoqxXB2piy2st | Report button, review filters with undo, stricter photo marking |
 | stand-ins | 2026-12-22 14:17 | 87f34ee | dpl_3A6rVYqgSdR1qnZkRtMZohqmPJiU | Free backup AI models |
 | real-look | 2026-12-22 14:11 | 679aca2 | dpl_24hGu41HxVQDahz6jFgC1LYrs1qu | Real-looking papers and mark schemes |
