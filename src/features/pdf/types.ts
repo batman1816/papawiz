@@ -26,9 +26,27 @@ export type RenderSolution = {
   notes?: string | null;
 };
 
+/** An AI-made question as paper_render_data hands it over (`item.ai`). Untrusted JSON: ./ai-item.ts reads it safely. */
+export type RenderAi = {
+  id?: string;
+  /** {"v":1,"stem":"...","parts":[{"label":"a","text":"...","marks":2}],"based_on":"..."} */
+  content?: unknown;
+  /** {"v":1,"entries":[{"part":"a"|null,"text":"..."}]} */
+  answers?: unknown;
+  /** {"v":1,"entries":[{"part":"a"|null,"text":"...","marks":2}]} */
+  mark_scheme?: unknown;
+  /** Same shape as RenderSolution. */
+  worked_solution?: unknown;
+  validation_status?: string | null;
+  source_question_id?: string | null;
+};
+
 export type RenderItem = {
   position: number;
-  question_id: string;
+  /** Null for an AI-made question: it has `ai` instead and no crop, parts or board mark scheme. */
+  question_id: string | null;
+  ai_question_id?: string | null;
+  ai?: RenderAi | null;
   part_ids: string[] | null;
   /** Effective marks: the teacher's override when set, else the board's. */
   marks: number;

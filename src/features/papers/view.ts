@@ -7,10 +7,18 @@ import { explainAll, type PlainShortfall } from "@/features/generator/shortfall"
 import { cropUrl } from "@/features/pdf/fetch";
 import { cropAsset, type RenderData } from "@/features/pdf/types";
 import type { Shortfall } from "@/services/exam-engine";
+import { toQuestion } from "@/features/aiq/parse";
+import type { AiqQuestion } from "@/features/aiq/types";
 import { DEFAULT_INSTRUCTIONS, instructionLines, sourceLabel } from "./format";
 
 export type PaperViewItem = {
-  questionId: string;
+  /** The past-paper question, or null for an AI-made one (then `aiQuestionId` is set). */
+  questionId: string | null;
+  aiQuestionId: string | null;
+  /** One per item, whichever kind: "q:<id>" or "ai:<id>". For React keys and for finding the item again. */
+  key: string;
+  /** The AI-made question's text, parts, marks, answers and check; null for past-paper questions. */
+  ai: AiqQuestion | null;
   number: number;
   marks: number;
   /** What the exam board gave this question; `marks` differs when the teacher re-marked it. */
@@ -102,16 +110,21 @@ export async function loadPaperView(supabase: SupabaseClient, id: string, userId
     notes,
     items: render.items.map((it, i) => {
       const asset = cropAsset(it);
+      const aiQuestionId = it.ai_question_id ?? null;
+      const ai = it.ai && aiQuestionId ? toQuestion({ ...(it.ai as Record<string, unknown>), id: aiQuestionId }) : null;
       return {
         questionId: it.question_id,
+        aiQuestionId,
+        key: aiQuestionId ? `ai:${aiQuestionId}` : `q:${it.question_id}`,
+        ai,
         number: i + 1,
         marks: it.marks,
         naturalMarks: (it as { natural_marks?: number | null }).natural_marks ?? it.marks,
         marksOverride: (it as { marks_override?: number | null }).marks_override ?? null,
         difficulty: it.difficulty,
         type: it.type,
-        topic: topicTitle(poolById.get(it.question_id), nodes),
-        source: sourceLabel(code, it.source, it.question_number),
+        topic: it.question_id ? topicTitle(poolById.get(it.question_id), nodes) : null,
+        source: ai ? (ai.basedOn ? `AI-made, based on ${ai.basedOn}` : "AI-made") : sourceLabel(code, it.source, it.question_number),
         locked: it.locked,
         cropUrl: asset ? cropUrl(asset.path) : null,
       };
