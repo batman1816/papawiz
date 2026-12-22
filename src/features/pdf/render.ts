@@ -9,9 +9,9 @@
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFEmbeddedPage, type PDFFont, type PDFPage } from "pdf-lib";
 import { instructionLines, sourceLong, typeLabel } from "@/features/papers/format";
 import { A4, CONTENT, MARGIN, SPACING, centredRotatedText, formatDuration, gridCells, gridRows, layoutQuestions, type QuestionBox } from "./layout";
-import { buildAnswerLines, type AnswerFont, type AnswerLine } from "./answer";
-import { aiMcqKey, aiSourceLine, buildAiAnswerLines, buildAiQuestionLines } from "./ai-item";
-import { buildSolutionLines } from "./solution";
+import { type AnswerFont, type AnswerLine } from "./answer";
+import { aiMcqKey, aiSourceLine, buildAiQuestionLines } from "./ai-item";
+import { drawMarkschemeDocument, embedSchemeFonts, prepareTeacherScheme } from "./scheme-draw";
 import { createBrandPainter, logoPlacement, type BrandPainter, type PdfBranding } from "./branding";
 import { toWinAnsi, truncateToWidth, wrapText } from "./text";
 import { cropAsset, isRemarked, marksLabel, paperKind, totalMarks, type PdfCopy, type RenderData, type RenderItem } from "./types";
@@ -27,6 +27,8 @@ export type RenderOptions = {
   teacher?: boolean;
   /** Crop PDF bytes per item (same order as `data.items`); null when it couldn't be fetched. */
   crops: Array<Uint8Array | null>;
+  /** The board's mark scheme rows as vector pictures per item (mark_scheme_crop assets); absent or null: rows are set from the stored text. */
+  msCrops?: Array<Uint8Array | null>;
   siteHost?: string;
   /** Premium branding (template settings, logo and watermark pictures). Absent: the plain paper. */
   branding?: PdfBranding | null;
@@ -76,17 +78,6 @@ function width(font: PDFFont, s: string, size: number) {
 
 function fontOf(f: Fonts, name: AnswerFont): PDFFont {
   return name === "bold" ? f.bold : name === "italic" ? f.italic : f.regular;
-}
-
-/** Wrapped answer lines of every item, for the width of the answer block (or full width for the mark scheme). */
-function answerLinesFor(data: RenderData, f: Fonts, mode: "teacher" | "markscheme", textWidth: number): AnswerLine[][] {
-  const measure = (font: AnswerFont, size: number, t: string) => fontOf(f, font).widthOfTextAtSize(t, size);
-  return data.items.map((item, i) => {
-    if (item.ai) return buildAiAnswerLines(item, { number: i + 1, mode, width: textWidth }, measure); // AI-made: see ai-item.ts
-    const lines = buildAnswerLines(item, { number: i + 1, mode, width: textWidth }, measure);
-    // Only the teacher copy carries the AI worked solution, straight after the mark scheme block.
-    return mode === "teacher" ? [...lines, ...buildSolutionLines(item, { width: textWidth }, measure)] : lines;
-  });
 }
 
 const rowsOf = (lines: AnswerLine[]) => lines.map((l) => ({ height: l.leading, keepNext: l.keepNext }));
@@ -187,48 +178,6 @@ function planWorksheetHeader(data: RenderData, f: Fonts, right: string, brand: B
   return { bottom: y, draw: (p) => ops.forEach((o) => o(p)) };
 }
 
-/** Header of the standalone mark scheme: label, title, board / subject, totals. */
-function planMarkschemeHeader(data: RenderData, f: Fonts, brand: BrandPainter): HeaderPlan {
-  const ops: Array<(page: PDFPage) => void> = [];
-  const left = CONTENT.left;
-  const w = CONTENT.width;
-  let y = CONTENT.top + 6;
-  if (brand.logo) {
-    const lg = brand.logo;
-    const box = logoPlacement(lg, { left, right: CONTENT.right }, 0.8);
-    const top = y - 2;
-    ops.push((p) => p.drawImage(lg.image, { x: box.x, y: top - box.h, width: box.w, height: box.h }));
-    y -= box.h + 4;
-  }
-  y -= 10;
-  const labelAt = y;
-  ops.push((p) => text(p, "MARK SCHEME", left, labelAt, 9, f.bold, GREY));
-  y -= 8;
-  for (const line of wrapText(toWinAnsi(data.paper.title || "Untitled paper"), w, (t) => brand.titleFont.widthOfTextAtSize(t, 19)).slice(0, 3)) {
-    y -= 20;
-    const at = y;
-    ops.push((p) => text(p, line, left, at, 19, brand.titleFont));
-    y -= 3;
-  }
-  if (data.syllabus) {
-    const s = data.syllabus;
-    const sub = `${s.board_short ?? s.board} \u00b7 ${s.qualification} \u00b7 ${s.subject} (${s.code})`;
-    for (const line of wrapText(toWinAnsi(sub), w, (t) => f.regular.widthOfTextAtSize(t, 10.5)).slice(0, 2)) {
-      y -= 14;
-      const at = y;
-      ops.push((p) => text(p, line, left, at, 10.5, f.regular, GREY));
-    }
-  }
-  y -= 14;
-  const totalsAt = y;
-  const n = data.items.length;
-  ops.push((p) => text(p, `${n} question${n === 1 ? "" : "s"} \u00b7 ${marksLabel(totalMarks(data))} in total`, left, totalsAt, 9.5, f.regular, GREY));
-  y -= 10;
-  const ruleY = y;
-  ops.push((p) => p.drawLine({ start: { x: left, y: ruleY }, end: { x: CONTENT.right, y: ruleY }, thickness: 1, color: brand.accent }));
-  return { bottom: y, draw: (p) => ops.forEach((o) => o(p)) };
-}
-
 export async function buildPaperPdf(data: RenderData, opts: RenderOptions): Promise<Uint8Array> {
   const copy: PdfCopy = opts.copy ?? (opts.teacher ? "teacher" : "student");
   const doc = await PDFDocument.create();
@@ -261,7 +210,7 @@ export async function buildPaperPdf(data: RenderData, opts: RenderOptions): Prom
     branding: opts.branding,
   });
 
-  if (copy === "markscheme") drawMarkscheme(doc, data, fonts, pageInfo, brand);
+  if (copy === "markscheme") await drawMarkscheme(doc, data, opts, pageInfo, brand);
   else await drawPaper(doc, data, opts, fonts, copy, runningRight, pageInfo, addPages, brand);
 
   // Header, footer and watermarks on every page (see branding.ts).
@@ -306,8 +255,10 @@ async function drawPaper(
     pageInfo.push({ bare: true });
   }
 
-  const blockPad = 10;
-  const teacherLines = teacher ? answerLinesFor(data, fonts, "teacher", CONTENT.width - blockPad * 2) : [];
+  // Teacher copy: the board's rows as a ruled table under each question (scheme-draw.ts), then any AI worked solution.
+  const measureSol = (font: AnswerFont, size: number, t: string) => fontOf(fonts, font).widthOfTextAtSize(t, size);
+  const scheme = teacher ? await prepareTeacherScheme({ doc, data, fonts: await embedSchemeFonts(doc), crops: opts.msCrops ?? data.items.map(() => null), brand, measure: measureSol }) : null;
+  const teacherLines = scheme ? scheme.lines : [];
   // AI-made questions have no crop: their text is typeset as rows (ai-item.ts), followed by the answer block on the teacher copy.
   const measureLine = (font: AnswerFont, size: number, t: string) => fontOf(fonts, font).widthOfTextAtSize(t, size);
   const lines: AnswerLine[][] = data.items.map((item, i) =>
@@ -353,6 +304,8 @@ async function drawPaper(
     }
   }
 
+  // The tables first, then the shaded solution blocks and the AI question text that flow around them.
+  scheme?.draw(questionPages, layout.rowPlacements, lines);
   if (teacher || data.items.some((i) => i.ai)) drawAnswerBlocks(questionPages, layout.rowPlacements, lines, fonts, teacher);
 
   if (teacher) {
@@ -371,7 +324,7 @@ function drawAnswerBlocks(pages: PDFPage[], rows: ReturnType<typeof layoutQuesti
     if (r.row >= 0) return lines[r.question]![r.row];
     for (let j = i + 1; j < rows.length && rows[j]!.question === r.question; j++) {
       const l = rows[j]!.row >= 0 ? lines[r.question]![rows[j]!.row] : undefined;
-      if (l && !l.spacer) return l;
+      if (l && (!l.spacer || l.scheme)) return l;
     }
     return undefined;
   };
@@ -403,6 +356,13 @@ function drawAnswerBlocks(pages: PDFPage[], rows: ReturnType<typeof layoutQuesti
   rows.forEach((r, i) => {
     const page = pages[r.page]!;
     if (r.row < 0) {
+      // the ruled mark scheme table repeats its own header row (scheme-draw.ts)
+      for (let j = i + 1; j < rows.length && rows[j]!.question === r.question; j++) {
+        if (rows[j]!.row >= 0) {
+          if (lines[r.question]![rows[j]!.row]?.scheme) return;
+          break;
+        }
+      }
       const block = lineOf(i)?.block;
       const label = block === "solution" ? "Worked solution" : block === "question" ? "Question" : "Answer / mark scheme";
       text(page, `${label}${block === "question" ? " " : ", question "}${r.question + 1} (continued)`, CONTENT.left + (block === "question" ? 0 : pad), baselineIn(r.y, r.height, 8.5), 8.5, f.italic, GREY);
@@ -437,20 +397,9 @@ function drawAiLineExtras(page: PDFPage, line: AnswerLine, f: Fonts, x: number, 
 // ---------------------------------------------------------------------------------------------
 // Standalone mark scheme
 
-function drawMarkscheme(doc: PDFDocument, data: RenderData, f: Fonts, pageInfo: PageInfo[], brand: BrandPainter) {
-  const header = planMarkschemeHeader(data, f, brand);
-  const lines = answerLinesFor(data, f, "markscheme", CONTENT.width);
-  const layout = layoutQuestions(
-    data.items.map((_, i) => ({ segments: [], rows: rowsOf(lines[i]!) })),
-    { firstPageTop: header.bottom },
-  );
-  const pages: PDFPage[] = [];
-  for (let p = 0; p < layout.pages; p++) {
-    pages.push(doc.addPage([A4.width, A4.height]));
-    pageInfo.push(p === 0 ? { bare: true } : {});
-  }
-  header.draw(pages[0]!);
-  drawAnswerBlocks(pages, layout.rowPlacements, lines, f, false);
+async function drawMarkscheme(doc: PDFDocument, data: RenderData, opts: RenderOptions, pageInfo: PageInfo[], brand: BrandPainter) {
+  const fonts = await embedSchemeFonts(doc);
+  await drawMarkschemeDocument({ doc, data, fonts, brand, pageInfo, crops: opts.msCrops ?? data.items.map(() => null), institution: opts.institution, platform: opts.watermark });
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import "server-only";
 import { SUPABASE_URL } from "@/lib/supabase/config";
-import { cropAsset, isSafeStoragePath, type RenderItem } from "./types";
+import { msCropAsset } from "./scheme-crop";
+import { cropAsset, isSafeStoragePath, type RenderAsset, type RenderItem } from "./types";
 
 const BUCKET = "question-assets";
 const MAX_BYTES = 12 * 1024 * 1024;
@@ -30,20 +31,26 @@ async function fetchOnce(url: string): Promise<Uint8Array | null> {
   return buf.byteLength > 0 && buf.byteLength <= MAX_BYTES ? buf : null;
 }
 
-/** The crop PDF of every item (null when missing or unreachable), six at a time, one retry. */
-export async function fetchCrops(items: readonly RenderItem[]): Promise<Array<Uint8Array | null>> {
-  return mapLimit(items, 6, async (item) => {
-    const asset = cropAsset(item);
-    if (!asset || !isSafeStoragePath(asset.path)) return null;
-    const url = cropUrl(asset.path);
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const bytes = await fetchOnce(url);
-        if (bytes) return bytes;
-      } catch {
-        // retry once
-      }
+async function fetchAsset(asset: RenderAsset | null): Promise<Uint8Array | null> {
+  if (!asset || !isSafeStoragePath(asset.path)) return null;
+  const url = cropUrl(asset.path);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const bytes = await fetchOnce(url);
+      if (bytes) return bytes;
+    } catch {
+      // retry once
     }
-    return null;
-  });
+  }
+  return null;
+}
+
+/** The crop PDF of every item (null when missing or unreachable), six at a time, one retry. */
+export function fetchCrops(items: readonly RenderItem[]): Promise<Array<Uint8Array | null>> {
+  return mapLimit(items, 6, (item) => fetchAsset(cropAsset(item)));
+}
+
+/** The real mark scheme rows (vector pictures) of every item: null when it has none or they can't be reached. */
+export function fetchMsCrops(items: readonly RenderItem[]): Promise<Array<Uint8Array | null>> {
+  return mapLimit(items, 6, (item) => fetchAsset(msCropAsset(item)));
 }

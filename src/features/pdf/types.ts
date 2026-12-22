@@ -10,7 +10,7 @@ export type RenderAsset = {
   width: number | null;
   height: number | null;
   meta: {
-    segments?: Array<{ page?: number; bbox?: number[]; w_pt?: number; h_pt?: number }>;
+    segments?: Array<{ page?: number; bbox?: number[]; w_pt?: number; h_pt?: number; [key: string]: unknown }>;
     number_x_pt?: number;
     [key: string]: unknown;
   } | null;
@@ -125,7 +125,7 @@ export function marksLabel(n: number): string {
 
 /** The question's printable crop: a PDF asset (first `page_crop` if several). */
 export function cropAsset(item: RenderItem): RenderAsset | null {
-  const pdfs = item.assets.filter((a) => typeof a.path === "string" && a.path && (a.mime === "application/pdf" || a.path.toLowerCase().endsWith(".pdf")));
+  const pdfs = item.assets.filter((a) => a.kind !== "mark_scheme_crop" && typeof a.path === "string" && a.path && (a.mime === "application/pdf" || a.path.toLowerCase().endsWith(".pdf")));
   return pdfs.find((a) => a.kind === "page_crop") ?? pdfs[0] ?? null;
 }
 

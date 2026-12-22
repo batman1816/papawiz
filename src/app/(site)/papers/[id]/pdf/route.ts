@@ -3,7 +3,7 @@ import { loadBranding } from "@/features/pdf/branding";
 import { resolveBranding } from "@/features/branding/resolve";
 import { getAccount, getUser, hasEntitlement } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { fetchCrops } from "@/features/pdf/fetch";
+import { fetchCrops, fetchMsCrops } from "@/features/pdf/fetch";
 import { buildPaperPdf } from "@/features/pdf/render";
 import { fileStem } from "@/features/pdf/text";
 import { parsePdfCopy, type RenderData } from "@/features/pdf/types";
@@ -49,14 +49,16 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   const plan = resolveBranding(account?.entitlements ?? [], (data as { branding?: unknown } | null)?.branding ?? null);
   const institution = plan.custom ? plan.settings.institution.trim() || account?.profile?.institution?.trim() || null : null;
 
-  // The standalone mark scheme has no question crops: skip the downloads. A missing logo never breaks the pdf.
-  const [crops, branding] = await Promise.all([
+  // The standalone mark scheme has no question crops: skip those downloads. The board's mark scheme rows (pictures)
+  // are fetched for the mark scheme and the teacher copy. A missing logo never breaks the pdf.
+  const [crops, msCrops, branding] = await Promise.all([
     copy === "markscheme" ? Promise.resolve(render.items.map(() => null)) : fetchCrops(render.items),
+    copy === "student" ? Promise.resolve(render.items.map(() => null)) : fetchMsCrops(render.items),
     loadBranding(supabase.storage, user.id, plan).catch(() => ({ plan, logo: null, watermarkImage: null })),
   ]);
   let bytes: Uint8Array;
   try {
-    bytes = await buildPaperPdf(render, { watermark, institution, copy, crops, siteHost: "papawiz.vercel.app", branding });
+    bytes = await buildPaperPdf(render, { watermark, institution, copy, crops, msCrops, siteHost: "papawiz.vercel.app", branding });
   } catch {
     return plain(500, "couldn't build the pdf. try again in a moment.");
   }
