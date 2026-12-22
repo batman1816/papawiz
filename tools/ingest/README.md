@@ -58,3 +58,42 @@ cd /home/user/papawiz-corpus && setsid nohup tools/ingest/run_all.sh > /dev/null
 ```
 
 Progress: `status_all.txt` and `run_all_ingest.log` in the ingest scratch folder.
+
+## Real mark-scheme crops (`ms_crops.py`)
+
+For every non-multiple-choice question already in the bank, `ms_crops.py` cuts the question's rows out of the REAL
+mark scheme PDF and attaches them as a `question_assets` row of kind `mark_scheme_crop` (mime `application/pdf`,
+`qa/<uuid>/ms.pdf`, one vector PDF per question, one page per segment, no question-number column, header row, margins
+or site watermark; the shape of `meta` is the one agreed for the renderer). The papers come from `ingest/state.jsonl`
+(read only); our own state is `ingest/ms_crops/state.jsonl`.
+
+How it works: ruled tables are found from the vertical and horizontal rules (PyMuPDF), the label column is the first
+column, header rows are recognised by their words, tables that continue over pages (repeated header or none) and rows
+with no label are followed, and rows are mapped to questions by the printed number (`2(b)(i)` = question 2, part
+`(b)(i)`; `(ii)` alone after `(d)(i)` is `(d)(ii)`). A question is accepted only when the scheme's total, its top-level
+part labels and the marks of each part agree with `questions.total_marks` / `question_parts`; everything else is skipped
+with a reason (`marks differ`, `part labels differ`, `question not found in a ruled mark-scheme table`, `columns differ
+between pages`, `label not readable`, ...). Content outside the crop is removed from the page, TrueType hinting and
+unused tables are stripped, so a crop is about 8 to 40 KB.
+
+Needs PyMuPDF and fontTools (free) in the interpreter, plus pdfplumber/pypdfium2 only for the other importer scripts:
+
+    python3 -m venv $S/ms_crops_venv && $S/ms_crops_venv/bin/pip install pymupdf fonttools requests
+    PY=$S/ms_crops_venv/bin/python
+    $PY -I tools/ingest/ms_crops.py plan                                   # papers in scope
+    $PY -I tools/ingest/ms_crops.py run --dry-run --sample 40 --out $S/ms_dry   # files + meta + coverage, no upload
+    $PY -I tools/ingest/ms_crops.py run --dry-run --papers 0580/2023 4PH1/ --out $S/ms_dry
+    $PY -I tools/ingest/ms_crops.py status                                 # coverage per subject (reads the state file)
+    $PY -I tools/ingest/ms_crops.py run --budget-mb 200 --reserve-mb 300   # real run (needs migration 038)
+
+- **Upload mode refuses to run** until `asset_kind` has the value `mark_scheme_crop` (it probes the database; exit code 3).
+  A dry run works without the migration.
+- **Resume:** run the same command again; papers recorded as done are not repeated. `--redo` replaces existing crops
+  (old rows and files are deleted after the new ones are in). `--papers` takes job keys or key prefixes, `--syllabus` codes.
+- **Budget:** `--budget-mb N` stops once N MB of crops have been produced (all runs counted). In upload mode the script also
+  stops when storage reaches 850 MB minus `--reserve-mb` (room for the papers still being imported); it reads
+  `admin_overview` every 40 papers.
+- **Downloads:** mark schemes come through `fetch.py` (host check, 0.4 s gap, at most 2 at once) and are deleted after use
+  (dry runs keep them in `ingest/ms_crops/pdf` so they can be repeated offline).
+- **New papers:** `run_all.sh` runs the same command after the ingest step (see `PAPAWIZ_MSCROPS_PY` there).
+- Tests: `$PY -I -m unittest discover -s tools/ingest/tests -p test_ms_crops.py`.
