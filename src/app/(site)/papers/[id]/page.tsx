@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth";
+import { getAccount, hasEntitlement, isStaff, requireUser } from "@/lib/auth";
 import { first, type SearchParams } from "@/lib/search-params";
 import { createClient } from "@/lib/supabase/server";
 import { Head } from "@/features/generator/Head";
 import { Editor } from "@/features/papers/Editor";
 import { loadPaperView } from "@/features/papers/view";
 
-/** Generating AI solutions runs from this page (server actions), up to ~2 minutes per call. */
+/** Generating AI solutions and remaking questions run from this page (server actions), up to ~4 minutes per call. */
 export const maxDuration = 300;
 
 export const metadata: Metadata = { title: "Paper" };
@@ -19,8 +19,10 @@ export default async function PaperPage({ params, searchParams }: { params: Prom
   if (!z.guid().safeParse(id).success) notFound();
   const user = await requireUser(`/papers/${id}`);
   const supabase = await createClient();
-  const view = await loadPaperView(supabase, id, user.id);
+  const [view, account] = await Promise.all([loadPaperView(supabase, id, user.id), getAccount()]);
   if (!view) notFound();
+  // the database checks premium again when the AI is asked; this only decides whether to show the button
+  const canRemake = hasEntitlement(account, "ai.generate") || isStaff(account);
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
@@ -31,7 +33,7 @@ export default async function PaperPage({ params, searchParams }: { params: Prom
         small
         sticker={first(sp.new) ? "party" : "printer"}
       />
-      <Editor initial={view} isNew={Boolean(first(sp.new))} />
+      <Editor initial={view} isNew={Boolean(first(sp.new))} canRemake={canRemake} />
     </div>
   );
 }

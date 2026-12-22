@@ -3,7 +3,10 @@
 import { useState, useTransition } from "react";
 import { Spinner } from "@/components/ui/submit-button";
 import { cn } from "@/lib/cn";
-import { deletePaper, duplicatePaper, replaceQuestion, rerollUnlocked, savePaperEdits, type EditResponse } from "./actions";
+import Link from "next/link";
+import { AiQuestionCard } from "@/features/aiq/AiQuestionCard";
+import { RemakePanel } from "@/features/aiq/RemakePanel";
+import { addAiQuestionToPaper, deletePaper, duplicatePaper, replaceQuestion, rerollUnlocked, savePaperEdits, type EditResponse } from "./actions";
 import { DEFAULT_INSTRUCTIONS, difficultyLabel, typeLabel } from "./format";
 import { SolutionsPanel } from "./SolutionsPanel";
 import type { PaperView, PaperViewItem } from "./view";
@@ -12,7 +15,7 @@ const DIFF_COLORS: Record<string, string> = { easy: "var(--color-c2)", medium: "
 const inputCls =
   "w-full rounded-xl border border-white/15 bg-white/[0.04] px-3.5 text-[15px] text-white placeholder:text-white/35 focus:border-[var(--color-c6)] focus:outline-none focus:ring-4 focus:ring-[var(--color-c6)]/15";
 
-export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean }) {
+export function Editor({ initial, isNew, canRemake = false }: { initial: PaperView; isNew: boolean; /** Premium (or staff): may use the AI question maker. */ canRemake?: boolean }) {
   const [view, setView] = useState(initial);
   const [title, setTitle] = useState(initial.title);
   const [duration, setDuration] = useState(String(initial.durationMinutes ?? 60));
@@ -25,6 +28,8 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
   const [pending, start] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [solutionCount, setSolutionCount] = useState(0);
+  /** The past-paper question whose "AI remake" panel is open. */
+  const [remakeKey, setRemakeKey] = useState<string | null>(null);
 
   const id = view.id;
   const total = view.items.reduce((a, i) => a + i.marks, 0);
@@ -59,7 +64,7 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
         durationMinutes: minutes,
         instructions: (fields?.instructions ?? instructions).split("\n"),
         kind: fields?.kind ?? view.kind,
-        items: items.map((i) => ({ questionId: i.questionId, locked: i.locked, marksOverride: i.marksOverride })),
+        items: items.map((i) => ({ questionId: i.questionId, aiQuestionId: i.aiQuestionId, locked: i.locked, marksOverride: i.marksOverride })),
       }),
     );
   }
@@ -105,7 +110,7 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
           </div>
           <SolutionsPanel
             paperId={id}
-            questionKey={view.items.map((i) => i.questionId).join(",")}
+            questionKey={view.items.map((i) => i.key).join(",")}
             onChange={(have, generated) => {
               setSolutionCount(have);
               if (generated) setPreviewKey((k) => k + 1);
@@ -137,66 +142,134 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
           </div>
           <p className="mt-1 text-sm text-white/50">🔒 lock the ones you love, reroll the rest. swap finds a similar question.</p>
           <p className="mt-1 text-sm text-white/50">
-            ✏️ re-marking changes the mark we count and print next to the question, and the totals follow. the original picture still shows the board&apos;s mark, and the mark scheme stays the board&apos;s. rewriting a question to fit new marks needs the AI add-on (not live yet).
+            ✏️ re-marking changes the mark we count and print next to the question, and the totals follow. the original picture still shows the board&apos;s mark, and the mark scheme stays the board&apos;s. need a question with different marks? ✨ ai remake (premium) writes a fresh one for the marks you pick, with its own mark scheme.
           </p>
           <ol className="mt-5 space-y-3">
-            {view.items.map((it, i) => (
-              <li key={it.questionId} className={cn("rounded-2xl border p-4", it.locked ? "border-[var(--color-c4)]/60 bg-[var(--color-c4)]/[0.06]" : "border-white/10")}>
-                <div className="flex items-start gap-3">
-                  <span className="font-display text-3xl font-extrabold leading-none tracking-[-0.04em] text-white/90">{it.number}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                      <span className="font-semibold">[{it.marks}]{it.marksOverride !== null ? <span className="ml-1 text-xs font-normal text-[var(--color-c1)]">re-marked from {it.naturalMarks}</span> : null}</span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="size-2 rounded-full" style={{ background: DIFF_COLORS[it.difficulty ?? ""] ?? "#666" }} aria-hidden="true" />
-                        {difficultyLabel(it.difficulty)}
-                      </span>
-                      <span className="text-white/60">{typeLabel(it.type)}</span>
-                      {it.topic ? <span className="text-white/60">{it.topic.toLowerCase()}</span> : null}
-                    </p>
-                    <p className="mt-1 font-mono text-xs text-white/45">{it.source}</p>
+            {view.items.map((it, i) => {
+              const ai = it.ai;
+              const mapItems = (fn: (x: PaperViewItem) => PaperViewItem) => view.items.map((x) => (x.key === it.key ? fn(x) : x));
+              return (
+                <li key={it.key} className={cn("rounded-2xl border p-4", it.locked ? "border-[var(--color-c4)]/60 bg-[var(--color-c4)]/[0.06]" : "border-white/10")}>
+                  {ai ? (
+                    <AiQuestionCard
+                      q={{ ...ai, totalMarks: it.marks }}
+                      number={it.number}
+                      header={it.marksOverride !== null ? <span className="text-xs text-[var(--color-c1)]">re-marked from {it.naturalMarks}</span> : null}
+                    />
+                  ) : (
+                    <div className="flex items-start gap-3">
+                      <span className="font-display text-3xl font-extrabold leading-none tracking-[-0.04em] text-white/90">{it.number}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                          <span className="font-semibold">[{it.marks}]{it.marksOverride !== null ? <span className="ml-1 text-xs font-normal text-[var(--color-c1)]">re-marked from {it.naturalMarks}</span> : null}</span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="size-2 rounded-full" style={{ background: DIFF_COLORS[it.difficulty ?? ""] ?? "#666" }} aria-hidden="true" />
+                            {difficultyLabel(it.difficulty)}
+                          </span>
+                          <span className="text-white/60">{typeLabel(it.type)}</span>
+                          {it.topic ? <span className="text-white/60">{it.topic.toLowerCase()}</span> : null}
+                        </p>
+                        <p className="mt-1 font-mono text-xs text-white/45">{it.source}</p>
+                      </div>
+                    </div>
+                  )}
+                  <MarksControl item={it} disabled={pending} onChange={(m) => save(mapItems((x) => ({ ...x, marksOverride: m === x.naturalMarks ? null : m })))} />
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    <IconBtn label={`move question ${it.number} up`} disabled={pending || i === 0} onClick={() => move(i, i - 1)}>↑</IconBtn>
+                    <IconBtn label={`move question ${it.number} down`} disabled={pending || i === view.items.length - 1} onClick={() => move(i, i + 1)}>↓</IconBtn>
+                    <button type="button" aria-pressed={it.locked} disabled={pending} onClick={() => save(mapItems((x) => ({ ...x, locked: !x.locked })))} className={cn(btn, "h-9 px-3 text-sm", it.locked ? "bg-[var(--color-c4)] text-black" : "bg-white/5 hover:bg-white/10")}>
+                      {it.locked ? "🔒 locked" : "🔓 lock"}
+                    </button>
+                    {ai ? null : (
+                      <button
+                        type="button"
+                        disabled={pending || it.locked}
+                        onClick={() => {
+                          const qid = it.questionId!;
+                          setAvoid((a) => [...a, qid].slice(-150));
+                          run(() => replaceQuestion(id, { questionId: qid, avoid: [...avoid, qid].slice(-150) }), it.key);
+                        }}
+                        className={cn(btn, "h-9 bg-white/5 px-3 text-sm hover:bg-white/10")}
+                      >
+                        {busyId === it.key ? <Spinner /> : "⇄"} swap
+                      </button>
+                    )}
+                    {ai ? (
+                      <Link href={`/ai-questions?edit=${ai.id}`} className={cn(btn, "h-9 bg-white/5 px-3 text-sm hover:bg-white/10")}>
+                        ✏️ edit text
+                      </Link>
+                    ) : canRemake ? (
+                      <button
+                        type="button"
+                        aria-expanded={remakeKey === it.key}
+                        aria-controls={`remake-${it.key}`}
+                        onClick={() => setRemakeKey((k) => (k === it.key ? null : it.key))}
+                        className={cn(btn, "h-9 border border-[var(--color-c4)]/60 px-3 text-sm text-[var(--color-c4)] hover:bg-[var(--color-c4)]/15")}
+                      >
+                        ✨ ai remake
+                      </button>
+                    ) : (
+                      <Link href="/pricing" className={cn(btn, "h-9 border border-white/15 px-3 text-sm text-white/60 hover:border-white/40 hover:text-white")} title="premium: the ai writes a new version of this question, with any marks you like">
+                        💎 ai remake
+                      </Link>
+                    )}
+                    <button type="button" disabled={pending || view.items.length <= 1} onClick={() => save(view.items.filter((x) => x.key !== it.key))} className={cn(btn, "h-9 px-3 text-sm text-white/60 hover:bg-white/5 hover:text-[var(--color-c3)]")} aria-label={`remove question ${it.number}`}>
+                      ✕ remove
+                    </button>
+                    {it.cropUrl ? (
+                      <a href={it.cropUrl} target="_blank" rel="noreferrer" className={cn(btn, "h-9 px-3 text-sm text-white/60 hover:bg-white/5 hover:text-white")}>
+                        view ↗
+                      </a>
+                    ) : null}
                   </div>
-                </div>
-                <MarksControl
-                  item={it}
-                  disabled={pending}
-                  onChange={(m) => save(view.items.map((x) => (x.questionId === it.questionId ? { ...x, marksOverride: m === x.naturalMarks ? null : m } : x)))}
-                />
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  <IconBtn label={`move question ${it.number} up`} disabled={pending || i === 0} onClick={() => move(i, i - 1)}>↑</IconBtn>
-                  <IconBtn label={`move question ${it.number} down`} disabled={pending || i === view.items.length - 1} onClick={() => move(i, i + 1)}>↓</IconBtn>
-                  <button type="button" aria-pressed={it.locked} disabled={pending} onClick={() => save(view.items.map((x) => (x.questionId === it.questionId ? { ...x, locked: !x.locked } : x)))} className={cn(btn, "h-9 px-3 text-sm", it.locked ? "bg-[var(--color-c4)] text-black" : "bg-white/5 hover:bg-white/10")}>
-                    {it.locked ? "🔒 locked" : "🔓 lock"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pending || it.locked}
-                    onClick={() => {
-                      setAvoid((a) => [...a, it.questionId].slice(-150));
-                      run(() => replaceQuestion(id, { questionId: it.questionId, avoid: [...avoid, it.questionId].slice(-150) }), it.questionId);
-                    }}
-                    className={cn(btn, "h-9 bg-white/5 px-3 text-sm hover:bg-white/10")}
-                  >
-                    {busyId === it.questionId ? <Spinner /> : "⇄"} swap
-                  </button>
-                  <button type="button" disabled={pending || view.items.length <= 1} onClick={() => save(view.items.filter((x) => x.questionId !== it.questionId))} className={cn(btn, "h-9 px-3 text-sm text-white/60 hover:bg-white/5 hover:text-[var(--color-c3)]")} aria-label={`remove question ${it.number}`}>
-                    ✕ remove
-                  </button>
-                  {it.cropUrl ? (
-                    <a href={it.cropUrl} target="_blank" rel="noreferrer" className={cn(btn, "h-9 px-3 text-sm text-white/60 hover:bg-white/5 hover:text-white")}>
-                      view ↗
-                    </a>
+                  {!ai && canRemake && remakeKey === it.key && it.questionId ? (
+                    <div id={`remake-${it.key}`} className="mt-4">
+                      <RemakePanel
+                        idPrefix={`rm-${i}`}
+                        source={{ id: it.questionId, label: it.source }}
+                        defaultMarks={it.marks}
+                        onClose={() => setRemakeKey(null)}
+                        actions={(q, busy) => (
+                          <>
+                            <button
+                              type="button"
+                              disabled={pending || busy || it.locked}
+                              title={it.locked ? "unlock the question first" : undefined}
+                              onClick={() =>
+                                run(async () => {
+                                  const r = await addAiQuestionToPaper(id, { aiQuestionId: q.id, replaceQuestionId: it.questionId });
+                                  if (r.ok) setRemakeKey(null);
+                                  return r;
+                                }, `use:${q.id}`)
+                              }
+                              className={cn(btn, "h-10 bg-[var(--color-c6)] px-4 text-sm text-black hover:bg-[var(--color-accent-ink)]")}
+                            >
+                              {busyId === `use:${q.id}` ? <Spinner /> : null} replace this question
+                            </button>
+                            <button
+                              type="button"
+                              disabled={pending || busy}
+                              onClick={() => run(() => addAiQuestionToPaper(id, { aiQuestionId: q.id }), `add:${q.id}`)}
+                              className={cn(btn, "h-10 border border-white/20 px-4 text-sm hover:bg-white/10")}
+                            >
+                              {busyId === `add:${q.id}` ? <Spinner /> : null} add to paper
+                            </button>
+                          </>
+                        )}
+                      />
+                    </div>
                   ) : null}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ol>
         </section>
 
         <section className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 md:p-6">
           <h2 className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">details</h2>
           <p className="mt-1 text-sm text-white/50">saves when you leave a field.</p>
-          <fieldset className="mt-5">
+          <div className="mt-5 flex flex-wrap items-start gap-x-8 gap-y-5">
+          <fieldset>
             <legend className="label mb-2 text-white/55">paper type</legend>
             <div className="inline-flex rounded-full border border-white/15 p-1">
               {(["exam", "worksheet"] as const).map((k) => (
@@ -214,6 +287,9 @@ export function Editor({ initial, isNew }: { initial: PaperView; isNew: boolean 
             </div>
             <p className="mt-1.5 text-[13px] text-white/45">worksheets skip the exam cover and timer: just a name line, your title and the questions.</p>
           </fieldset>
+          {/* TEMPLATE PICKER SLOT (the lead fills this in): the branding template picker goes here, next to paper type. */}
+          <div id="template-picker-slot" data-slot="template-picker" className="min-w-0 empty:hidden" />
+          </div>
           <div className={cn("mt-5 grid gap-5", !worksheet && "sm:grid-cols-[1fr_160px]")}>
             <div>
               <label htmlFor="p-title" className="label mb-2 block text-white/55">paper name</label>
