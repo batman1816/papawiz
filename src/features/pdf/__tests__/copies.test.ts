@@ -99,29 +99,32 @@ afterEach(() => vi.restoreAllMocks());
 const base = { watermark: false, institution: null };
 
 describe("copies", () => {
-  it("teacher copy puts a solved answer block under every question, ordered by part, with marks", async () => {
+  it("teacher copy puts the ruled mark scheme under every question, parts in order, with marks", async () => {
     const items = [item(1), item(2)];
     const crops = [await fixtureCrop([[485, 200]]), await fixtureCrop([[485, 200]])];
     const strings = await drawn(() => buildPaperPdf(data(items), { ...base, copy: "teacher", crops }));
-    const joined = strings.join("\n");
-    expect(joined).toContain("Answer / mark scheme \u00b7 Question 1 \u00b7 3 marks");
-    expect(joined).toContain("Answer / mark scheme \u00b7 Question 2 \u00b7 3 marks");
-    expect(strings.indexOf("(a) [1 mark]")).toBeLessThan(strings.indexOf("(b) [2 marks]"));
+    const joined = strings.join(" ");
+    // two tables, each with the header row and this paper's numbering
+    expect(strings.filter((t) => t === "Partial Marks")).toHaveLength(2);
+    expect(strings.filter((t) => t === "Question").length).toBeGreaterThanOrEqual(2);
+    expect(strings.indexOf("1(a)")).toBeLessThan(strings.indexOf("1(b)"));
+    expect(strings.indexOf("1(b)")).toBeLessThan(strings.indexOf("2(a)"));
     expect(joined).toContain("A1 for x = 7");
-    expect(joined).toContain("Guidance: allow 7.0");
+    expect(joined).toContain("allow 7.0");
+    expect(strings).toContain("2");
     // the sources list sits at the end, with the grid page title
     expect(joined).toContain("Sources");
-    expect(strings.indexOf("Sources")).toBeGreaterThan(strings.lastIndexOf("A1 for x = 7"));
+    expect(strings.indexOf("Sources")).toBeGreaterThan(strings.lastIndexOf("A1"));
     // student copy has none of it
     const student = (await drawn(() => buildPaperPdf(data(items), { ...base, copy: "student", crops }))).join("\n");
-    expect(student).not.toContain("Answer / mark scheme");
+    expect(student).not.toContain("Partial Marks");
     expect(student).not.toContain("Sources");
   });
 
   it("the legacy teacher flag still means the teacher copy", async () => {
     const crops = [await fixtureCrop([[485, 200]])];
     const s = (await drawn(() => buildPaperPdf(data([item(1)]), { ...base, teacher: true, crops }))).join("\n");
-    expect(s).toContain("Answer / mark scheme");
+    expect(s).toContain("Partial Marks");
   });
 
   it("teacher copy of a long mark scheme wraps and spills onto more pages without losing lines", async () => {
@@ -130,8 +133,9 @@ describe("copies", () => {
     const crops = [await fixtureCrop([[485, 300]])];
     const d = data([heavy]);
     const strings = await drawn(() => buildPaperPdf(d, { ...base, copy: "teacher", crops }));
-    expect(strings.some((s) => s.startsWith("Marking point 69"))).toBe(true);
-    expect(strings.some((s) => s.includes("(continued)"))).toBe(true);
+    expect(strings.join(" ")).toContain("Marking point 69");
+    // a row taller than a page is cut in pieces and the table's header row repeats on the next page
+    expect(strings.filter((t) => t === "Partial Marks").length).toBeGreaterThan(1);
     const pdf = await PDFDocument.load(await buildPaperPdf(d, { ...base, copy: "teacher", crops }));
     expect(pdf.getPageCount()).toBeGreaterThan(3);
   });
@@ -147,8 +151,7 @@ describe("copies", () => {
       expect(s.filter((x) => x.startsWith("re-marked")).length).toBe(1);
     }
     const t = (await drawn(() => buildPaperPdf(d, { ...base, copy: "teacher", crops }))).join("\n");
-    expect(t).toContain("Re-marked: board mark 3, set to 5.");
-    expect(t).toContain("Question 1 \u00b7 5 marks");
+    expect(t.replace(/\n/g, " ")).toContain("Re-marked for this paper: the board gave 3 marks, this paper awards 5.");
     const st = (await drawn(() => buildPaperPdf(d, { ...base, copy: "student", crops }))).join("\n");
     expect(st).not.toContain("Re-marked");
   });
@@ -163,25 +166,31 @@ describe("copies", () => {
     const ws = await drawn(() => buildPaperPdf({ ...d, paper: { ...d.paper, kind: "worksheet" } }, { ...base, copy: "student", crops }));
     expect(ws).toContain("/ 8");
     const ms = await drawn(() => buildPaperPdf(d, { ...base, copy: "markscheme", crops: [] }));
-    expect(ms.join("\n")).toContain("8 marks in total");
+    expect(ms.join(" ")).toContain("Maximum Mark: 8");
   });
 });
 
 describe("markscheme copy", () => {
-  it("is a standalone document: title, subject/board, 'Question N' by position, no sources or teacher notes", async () => {
+  it("is a standalone document: front page, marking notes, then the ruled table numbered by position", async () => {
     const items = [item(3, { marks: 4, natural_marks: 3, marks_override: 4 }), item(7)];
     const d = data(items);
     const strings = await drawn(() => buildPaperPdf(d, { ...base, copy: "markscheme", crops: [] }));
-    const j = strings.join("\n");
+    const j = strings.join(" ");
     expect(j).toContain("MARK SCHEME");
-    expect(j).toContain("0580 algebra practice");
-    expect(j).toContain("Cambridge \u00b7 Cambridge IGCSE \u00b7 Mathematics (0580)");
-    expect(j).toContain("Question 1 [4 marks]");
-    expect(j).toContain("Question 2 [3 marks]");
-    expect(j).not.toMatch(/Question (3|7|8)\b/);
-    expect(j).not.toMatch(/Sources|Re-marked|Teacher copy|Answer \/ mark scheme/);
+    expect(j).toContain("MATHEMATICS");
+    expect(j).toContain("Maximum Mark: 7");
+    expect(j).toContain("Practice paper, not an official exam document");
+    expect(j).toContain("Marking principles for mathematics");
+    expect(j).toContain("Shorthand");
+    // the ruled table: header row, this paper's numbers, the re-mark line after the board's rows
+    for (const h of ["Question", "Answer", "Marks", "Partial Marks"]) expect(strings).toContain(h);
+    expect(strings).toEqual(expect.arrayContaining(["1(a)", "1(b)", "2(a)", "2(b)"]));
+    expect(strings).not.toContain("3(a)");
+    expect(strings).not.toContain("7(a)");
+    expect(j).toContain("Re-marked for this paper: the board gave 3 marks, this paper awards 4.");
+    expect(j).not.toMatch(/Sources|Teacher copy|Answer \/ mark scheme/);
     const pdf = await PDFDocument.load(await buildPaperPdf(d, { ...base, copy: "markscheme", crops: [] }));
-    expect(pdf.getPageCount()).toBe(1);
+    expect(pdf.getPageCount()).toBe(3);
     expect(pdf.getTitle()).toBe("0580 algebra practice - mark scheme");
   });
 
@@ -245,7 +254,7 @@ describe("worksheet kind", () => {
   it("teacher copy of a worksheet is solved too and still has no cover", async () => {
     const crops = [await fixtureCrop([[485, 150]])];
     const j = (await drawn(() => buildPaperPdf(ws([item(1)]), { ...base, copy: "teacher", crops }))).join("\n");
-    expect(j).toContain("Answer / mark scheme");
+    expect(j).toContain("Partial Marks");
     expect(j).toContain("Score");
     expect(j).not.toMatch(/TIME|CANDIDATE/);
   });
@@ -300,7 +309,7 @@ describe("worked solutions (teacher copy only)", () => {
     const joined = strings.join("\n");
     expect(strings).toContain(SOL_HEAD);
     // after the last mark scheme line, before the sources
-    expect(strings.indexOf(SOL_HEAD)).toBeGreaterThan(strings.lastIndexOf("A1 for x = 7"));
+    expect(strings.indexOf(SOL_HEAD)).toBeGreaterThan(strings.lastIndexOf("A1"));
     expect(strings.indexOf(SOL_HEAD)).toBeLessThan(strings.indexOf("Sources"));
     // unicode maths is substituted safely, never crashes or prints "?"
     expect(joined).toContain("2 \u00d7 3\u00b2 - 5 = 13");
@@ -326,7 +335,7 @@ describe("worked solutions (teacher copy only)", () => {
     for (const sol of [undefined, null, { v: 1, steps: [], final: [] }, { steps: "nope" }, "garbage"] as unknown[]) {
       const strings = await drawn(() => buildPaperPdf(data([item(1, { solution: sol as RenderItem["solution"] })]), { ...base, copy: "teacher", crops }));
       expect(strings.join("\n")).not.toContain("Worked solution");
-      expect(strings.join("\n")).toContain("Answer / mark scheme");
+      expect(strings.join("\n")).toContain("Partial Marks");
     }
   });
 
@@ -356,7 +365,7 @@ describe("worked solutions (teacher copy only)", () => {
     const strings = await drawn(() => buildPaperPdf(data(items), { ...base, copy: "teacher", crops }));
     expect(strings).toContain("(solution shortened: too long to print)");
     expect(strings).toContain("Worked solution, question 1 (continued)");
-    expect(strings.indexOf("Answer / mark scheme \u00b7 Question 2 \u00b7 3 marks")).toBeGreaterThan(strings.indexOf("(solution shortened: too long to print)"));
+    expect(strings).toContain("2(a)"); // question 2's table still follows
   });
 });
 

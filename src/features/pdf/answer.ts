@@ -27,6 +27,8 @@ export type AnswerLine = {
   num?: string;
   /** Empty gap between two blocks: takes room, draws nothing, is not part of either block. */
   spacer?: boolean;
+  /** A placeholder for a row of the ruled mark scheme table (scheme-draw.ts draws it): unit -1 is the header row. */
+  scheme?: { unit: number };
 };
 
 export type AnswerOptions = {
