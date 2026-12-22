@@ -24,6 +24,18 @@ def _read_env_file(path: str) -> dict:
     return out
 
 
+def strip_nul(x):
+    """Removes U+0000 from every string (keys and values) of a JSON-like structure: Postgres
+    rejects it in text/jsonb (22P05, "unsupported Unicode escape sequence")."""
+    if isinstance(x, str):
+        return x.replace("\x00", "") if "\x00" in x else x
+    if isinstance(x, list):
+        return [strip_nul(v) for v in x]
+    if isinstance(x, dict):
+        return {strip_nul(k): strip_nul(v) for k, v in x.items()}
+    return x
+
+
 class SupabaseError(RuntimeError):
     def __init__(self, status: int, body: str, what: str):
         super().__init__(f"{what}: HTTP {status}: {body[:500]}")
@@ -83,7 +95,7 @@ class Supabase:
         if method == "GET":
             r = self._request_simple("GET", url, f"rpc {name}")
         else:
-            r = self._request_simple("POST", url, f"rpc {name}", data=json.dumps(args or {}),
+            r = self._request_simple("POST", url, f"rpc {name}", data=json.dumps(strip_nul(args or {})),
                                      ctype="application/json")
         if r.status_code >= 300:
             raise SupabaseError(r.status_code, r.text, f"rpc {name}")

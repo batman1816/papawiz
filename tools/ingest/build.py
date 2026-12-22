@@ -31,7 +31,7 @@ INSERT_REF = re.compile(r"\binsert\b|\bsource\s+[A-H1-9]\b|\btext\s+[A-D]\b|\bpa
 # ---------------------------------------------------------------- small helpers
 
 def content(text: str) -> dict:
-    text = (text or "").strip()
+    text = (text or "").replace("\x00", "").strip()
     blocks = [{"type": "paragraph", "inlines": [{"type": "text", "text": ln}]}
               for ln in text.split("\n") if ln.strip()] or [
         {"type": "paragraph", "inlines": [{"type": "text", "text": "(see image)"}]}]
@@ -52,7 +52,7 @@ def sha256_file(path: str) -> str:
 
 
 def clip(text: str, n: int) -> str:
-    text = (text or "").strip()
+    text = (text or "").replace("\x00", "").strip()
     return text if len(text) <= n else text[: n - 1].rstrip() + "…"
 
 
@@ -291,6 +291,21 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
         reasons = list(paper_reasons)
         if marks < 1:
             reasons.append("no marks found")
+        # Owner rule: anything the importer is unsure about goes to needs_review, never approved.
+        if problem:
+            reasons.append(f"parts uncertain: {problem}")
+        if ms_path and not ms:
+            reasons.append("mark scheme could not be read")
+        elif ms and ms.get(q.number) is None:
+            reasons.append("no mark scheme entry found for this question")
+        elif ms and ms.get(q.number) is not None:
+            m0 = ms[q.number]
+            if not (m0.rows or m0.key):
+                reasons.append("mark scheme entry is empty")
+            elif not ((m0.scheme_marks == marks) or (mcq and m0.key is not None)):
+                reasons.append(f"mark scheme marks ({m0.scheme_marks}) differ from question marks ({marks})")
+        if any(w.startswith("insert unreadable") for w in L.warnings):
+            reasons.append("insert booklet could not be read")
         segs = trim_segments(question_segments(L, q, pages), rend, L.noise)
         widened = any(sg.get("widened") for sg in segs)
         if not segs:
@@ -312,6 +327,8 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
         if len(pdf) > 9_500_000:
             reasons.append("crop over 9.5 MB")
             pdf = b""
+        if widened:
+            reasons.append("crop had to be widened to the left (layout uncertain)")
         status = "needs_review" if reasons else "approved"
         if status == "approved":
             n_appr += 1
