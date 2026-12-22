@@ -6,6 +6,9 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import difficulty  # noqa: E402
 import ocr  # noqa: E402
+import fetch  # noqa: E402
+import sbclient  # noqa: E402
+import build  # noqa: E402
 
 
 class Difficulty(unittest.TestCase):
@@ -46,6 +49,32 @@ class Garbled(unittest.TestCase):
 
     def test_ascii_gibberish_long_page(self):
         self.assertTrue(ocr.is_garbled(["xqz%d" % i for i in range(80)]))
+
+
+class Downloads(unittest.TestCase):
+    GOOD = b"%PDF-1.7\n" + b"x" * 5000 + b"\n%%EOF\n"
+
+    def test_whole_pdf_ok(self):
+        self.assertIsNone(fetch.looks_complete(self.GOOD, len(self.GOOD)))
+        self.assertIsNone(fetch.looks_complete(self.GOOD, None))
+
+    def test_html_challenge_page_rejected(self):
+        self.assertIn("not a PDF", fetch.looks_complete(b"<!DOCTYPE html><title>Just a moment...</title>"))
+
+    def test_truncated_rejected(self):
+        self.assertIn("truncated", fetch.looks_complete(self.GOOD[:3000], len(self.GOOD)))
+        self.assertIn("truncated", fetch.looks_complete(self.GOOD[:3000], None))
+
+
+class NulStripping(unittest.TestCase):
+    def test_strip_nul_nested(self):
+        got = sbclient.strip_nul({"a\x00": ["x\x00y", {"k": "\x00"}], "n": 3, "t": None})
+        self.assertEqual(got, {"a": ["xy", {"k": ""}], "n": 3, "t": None})
+        self.assertNotIn("\\u0000", __import__("json").dumps(got))
+
+    def test_content_and_clip(self):
+        self.assertNotIn("\x00", build.clip("ab\x00cd", 50))
+        self.assertEqual(build.content("a\x00b")["blocks"][0]["inlines"][0]["text"], "ab")
 
 
 if __name__ == "__main__":

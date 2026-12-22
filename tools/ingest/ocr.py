@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 DPI = 300
@@ -64,14 +65,20 @@ def _overlaps(r, rows) -> bool:
     return any(l2 - 2 <= cx <= l2 + w2 + 2 and t2 - 2 <= cy <= t2 + h2 + 2 for _, l2, t2, w2, h2 in rows)
 
 
+# pdfium is not thread-safe: opening/rendering from two threads at once can corrupt its global state
+# for the rest of the process (every later PdfDocument() then fails with "Data format error").
+_PDFIUM_LOCK = threading.Lock()
+
+
 def ocr_page(pdf_path: str, index: int, crop_offset: tuple, scale: float = DPI / 72.0) -> list:
     """Returns [(text, x0, top, x1, bottom)] in pdfplumber coordinates (points, top-left origin)."""
     import pypdfium2 as pdfium
-    pdf = pdfium.PdfDocument(pdf_path)
-    try:
-        img = pdf[index].render(scale=scale).to_pil().convert("L")
-    finally:
-        pdf.close()
+    with _PDFIUM_LOCK:
+        pdf = pdfium.PdfDocument(pdf_path)
+        try:
+            img = pdf[index].render(scale=scale).to_pil().convert("L")
+        finally:
+            pdf.close()
     with tempfile.TemporaryDirectory() as td:
         png = os.path.join(td, "p.png")
         img.save(png)

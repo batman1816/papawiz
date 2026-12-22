@@ -22,6 +22,31 @@ class FetchError(RuntimeError):
     pass
 
 
+def looks_complete(data: bytes, declared: int | None = None) -> str | None:
+    """None when data looks like a whole PDF, else the reason it does not. Catches HTML/challenge
+    pages, truncated bodies (length mismatch or no %%EOF near the end) and empty files."""
+    if data[:5] != b"%PDF-":
+        return f"not a PDF (starts {data[:12]!r})"
+    if declared is not None and len(data) != declared:
+        return f"truncated ({len(data)} of {declared} bytes)"
+    if b"%%EOF" not in data[-2048:]:
+        return f"truncated (no %%EOF in the last 2 KB of {len(data)} bytes)"
+    return None
+
+
+def cached_ok(path: str) -> bool:
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(5)
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - 2048))
+            tail = fh.read()
+    except OSError:
+        return False
+    return head == b"%PDF-" and b"%%EOF" in tail
+
+
 class Fetcher:
     def __init__(self, dest_dir: str, log=print):
         self.dest = dest_dir
@@ -52,8 +77,10 @@ class Fetcher:
         if host != ALLOWED_HOST:
             raise FetchError(f"refusing host {host!r}")
         out = self.path_for(url)
-        if os.path.exists(out) and os.path.getsize(out) > 0:
-            return out
+        if os.path.exists(out):
+            if cached_ok(out):
+                return out
+            os.replace(out, out + ".bad")      # damaged leftover (kept for inspection, overwritten next time)
         last = ""
         for attempt in range(attempts):
             with self._slots:
@@ -64,6 +91,9 @@ class Fetcher:
                     status = r.status_code
                     ctype = r.headers.get("content-type", "")
                     data = b""
+                    declared = None
+                    if r.headers.get("content-encoding") in (None, "", "identity") and r.headers.get("content-length", "").isdigit():
+                        declared = int(r.headers["content-length"])
                     if status == 200:
                         chunks, n = [], 0
                         for chunk in r.iter_content(65536):
@@ -74,8 +104,9 @@ class Fetcher:
                         data = b"".join(chunks)
                     r.close()
                 except requests.RequestException as e:
-                    status, ctype, data, last = 0, "", b"", repr(e)[:200]
-            if status == 200 and data[:5] == b"%PDF-":
+                    status, ctype, data, declared, last = 0, "", b"", None, repr(e)[:200]
+            problem = looks_complete(data, declared) if status == 200 else None
+            if status == 200 and problem is None:
                 tmp = out + ".part"
                 with open(tmp, "wb") as fh:
                     fh.write(data)
@@ -85,7 +116,7 @@ class Fetcher:
             if status == 404:
                 raise FetchError("404 not found")
             if status == 200:
-                last = f"not a PDF ({ctype[:40]}, {len(data)} bytes)"  # Cloudflare page or error page
+                last = f"{problem} [{ctype[:40]}]"          # error page, challenge page or short body
             elif status:
                 last = f"HTTP {status}"
             delay = min(300, 5 * (2 ** attempt))

@@ -184,8 +184,10 @@ def main(argv=None) -> int:
     todo = []
     for j in jobs:
         st = state.get(j["key"], {}).get("status")
-        retry_sk = (st == "skipped" and a.retry_skipped
-                    and a.retry_skipped in (state.get(j["key"], {}).get("reason") or ""))
+        old = state.get(j["key"], {})
+        # records written since the OCR fallback existed carry ocr_v: those skips are final, not retried again
+        retry_sk = (st == "skipped" and a.retry_skipped and not old.get("ocr_v")
+                    and a.retry_skipped in (old.get("reason") or ""))
         if st in ("ingested", "skipped") and not a.redo and not retry_sk:
             continue
         if st == "failed" and not (a.retry_failed or a.redo or a.only):
@@ -332,6 +334,7 @@ def main(argv=None) -> int:
     t_start = time.time()
 
     def on_done(job, t0, rec):
+        rec["ocr_v"] = 1
         append_state(a.state, rec, slock)
         state[job["key"]] = rec
         counters[rec["status"]] += 1
@@ -355,6 +358,12 @@ def main(argv=None) -> int:
                 return
             fut = pool.submit(_work, job, paths, fetched)
             res = fut.result()
+            if res.get("status") == "error" and "PdfiumError" in res.get("reason", ""):
+                # pdfium state in a long-lived worker can go bad; the file itself was validated on
+                # download. Try once in a throw-away process before calling the paper failed.
+                log(f"   {job['key']}: pdfium error in worker, retrying in a fresh process")
+                with cf.ProcessPoolExecutor(max_workers=1, mp_context=ctx) as one:
+                    res = one.submit(_work, job, paths, fetched).result()
             rec = up_pool.submit(finish, job, paths, fetched, res, t0).result()
             on_done(job, t0, rec)
         except Exception as e:  # noqa: BLE001
