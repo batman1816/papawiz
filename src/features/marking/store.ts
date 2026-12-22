@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { StoreError } from "@/features/ai/store";
+import { StoreError, toStoreError } from "@/features/ai/store";
 import { BUCKET } from "./bucket";
 import type { SubmissionStatus } from "./types";
 
@@ -59,7 +59,7 @@ export interface MarkingStore {
 
 type Failure = { code?: string; message?: string } | null;
 function fail(error: NonNullable<Failure>): never {
-  throw new StoreError(error.message ?? "database error", error.code);
+  throw toStoreError(error);
 }
 
 const COLUMNS =

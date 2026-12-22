@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { parseSourceQuestion, type SolutionContent, type SourceQuestion } from "@/services/ai/solution";
@@ -50,10 +51,29 @@ const statusSchema = z.object({
 
 const beginSchema = z.object({ request_id: z.string(), credits_left: z.number().nullable() });
 
-type Failure = { code?: string; message?: string } | null;
+type Failure = { code?: string; message?: string; hint?: string | null } | null;
+
+/** Our own code for "this person's daily share is used up", which the database reports as 53400 with a hint. */
+export const MY_DAY_USED_UP = "AIUSR";
+
+/** A database error as a StoreError. Shared by every AI feature so the daily limit reads the same everywhere. */
+export function toStoreError(error: NonNullable<Failure>): StoreError {
+  const code = error.code === "53400" && error.hint === "daily" ? MY_DAY_USED_UP : error.code;
+  return new StoreError(error.message ?? "database error", code);
+}
+
+/**
+ * Solutions are shared by everybody, so the database only accepts text this server signed: somebody calling the API
+ * directly cannot plant invented answers. Must match ai_solution_signature() in migration 037.
+ */
+export function signSolution(secret: string, questionId: string, promptVersion: string, requestId: string, c: SolutionContent): string {
+  const part = (tag: string, entries: SolutionContent["steps"]) => entries.map((e) => `${tag}\x1f${e.part ?? ""}\x1f${e.text}\x1e`).join("");
+  const text = `v1\n${questionId}\n${promptVersion}\n${requestId}\n${part("S", c.steps)}${part("F", c.final)}N\x1f${c.notes ?? ""}`;
+  return createHmac("sha256", secret).update(text, "utf8").digest("hex");
+}
 
 function fail(error: NonNullable<Failure>): never {
-  throw new StoreError(error.message ?? "database error", error.code);
+  throw toStoreError(error);
 }
 
 /** The store on a signed-in Supabase client: every call goes through an RPC that checks premium and credits in the database. */
@@ -116,10 +136,11 @@ export function supabaseStore(supabase: SupabaseClient): SolutionsStore {
     },
 
     async saveSolution(questionId, promptVersion, content, requestId) {
+      const secret = process.env.AI_SIGNING_SECRET?.trim();
       const { error } = await supabase.rpc("ai_save_solution", {
         p_question: questionId,
         p_prompt_version: promptVersion,
-        p_content: content,
+        p_content: secret ? { ...content, sig: signSolution(secret, questionId, promptVersion, requestId, content) } : content,
         p_request: requestId,
       });
       if (error) fail(error);

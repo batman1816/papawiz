@@ -1,3 +1,4 @@
+import { MY_DAY_USED_UP } from "@/features/ai/store";
 import {
   MARKING_PROMPT_VERSION,
   MARK_MAX_TOKENS,
@@ -41,6 +42,7 @@ export const MSG = {
   not_configured: "ai isn't switched on yet. the owner still has to add the key.",
   no_model: "no ai model is chosen for marking yet. an admin picks one on /admin/ai.",
   out_of_credits: "you've used all your ai credits for this month. marking a paper costs 3. they come back next month.",
+  my_day_used_up: "you've used your ai calls for today. they reset at 6am bangladesh time (midnight utc).",
   day_used_up: "the free ai has used up today's allowance for everyone. it resets at 6am bangladesh time (midnight utc).",
   signed_out: "your session ran out. sign in again, then retry.",
   not_found: "couldn't find that check. it might have been deleted.",
@@ -70,6 +72,7 @@ export function progressFromError(e: unknown): MarkingProgress {
   if (code === "42501" && /sign in/i.test(msg)) return progress("error", MSG.signed_out);
   if (code === "42501") return progress("not_premium", MSG.not_premium);
   if (code === "53400") return progress("out_of_credits", MSG.out_of_credits);
+  if (code === MY_DAY_USED_UP) return progress("error", MSG.my_day_used_up);
   if (code === "AIDAY") return progress("error", MSG.day_used_up);
   if (code === "P0002") return progress("error", MSG.not_found);
   if (code === "PGRST301") return progress("error", MSG.signed_out);

@@ -36,6 +36,7 @@ export type PaperView = {
   id: string;
   title: string;
   kind: "exam" | "worksheet";
+  templateId: string | null;
   durationMinutes: number | null;
   targetMarks: number | null;
   totalMarks: number;
@@ -92,6 +93,7 @@ export async function loadPaperView(supabase: SupabaseClient, id: string, userId
     id: render.paper.id,
     title: render.paper.title,
     kind: (render.paper as { kind?: string }).kind === "worksheet" ? "worksheet" : "exam",
+    templateId: (render.paper as { template_id?: string | null }).template_id ?? null,
     durationMinutes: render.paper.duration_minutes,
     targetMarks: render.paper.target_marks,
     totalMarks: render.paper.total_marks,

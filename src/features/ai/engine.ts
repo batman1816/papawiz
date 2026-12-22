@@ -1,6 +1,6 @@
 import { PROMPT_VERSION, solveQuestion } from "@/services/ai/solution";
 import type { AiErrorKind, AiProvider } from "@/services/ai/types";
-import { StoreError, type PaperStatus, type SolutionsStore } from "./store";
+import { MY_DAY_USED_UP, StoreError, type PaperStatus, type SolutionsStore } from "./store";
 import type { SolutionsProgress } from "./types";
 
 /** At most this many questions per call, two at a time, and stop starting new ones after the budget. */
@@ -27,6 +27,7 @@ const MSG = {
   not_configured: "ai isn't switched on yet. the owner still has to add the key.",
   out_of_credits: "you've used all your ai credits for this month. they come back next month.",
   day_used_up: "the free ai has used up today's allowance for everyone. it resets at 6am bangladesh time (midnight utc).",
+  my_day_used_up: "you've used your ai calls for today. they reset at 6am bangladesh time (midnight utc).",
   signed_out: "your session ran out. sign in again, then retry.",
   no_paper: "couldn't find that paper. it might have been deleted.",
   generic: "something went wrong on our side. try again in a minute.",
@@ -59,6 +60,7 @@ export function progressFromError(e: unknown): SolutionsProgress {
   if (code === "42501" && /sign in/i.test(msg)) return { ...EMPTY, state: "error", message: MSG.signed_out };
   if (code === "42501") return { ...EMPTY, state: "not_premium", message: MSG.not_premium };
   if (code === "53400") return { ...EMPTY, state: "out_of_credits", message: MSG.out_of_credits, creditsLeft: 0 };
+  if (code === MY_DAY_USED_UP) return { ...EMPTY, state: "error", message: MSG.my_day_used_up };
   if (code === "AIDAY") return { ...EMPTY, state: "error", message: MSG.day_used_up };
   if (code === "P0002") return { ...EMPTY, state: "error", message: MSG.no_paper };
   if (code === "PGRST301") return { ...EMPTY, state: "error", message: MSG.signed_out };
@@ -91,7 +93,7 @@ type Outcome =
   | { kind: "saved" }
   | { kind: "skipped" }
   | { kind: "failed" }
-  | { kind: "stop"; reason: "not_premium" | "out_of_credits" | "day_used_up" | "provider"; aiKind?: AiErrorKind };
+  | { kind: "stop"; reason: "not_premium" | "out_of_credits" | "day_used_up" | "my_day_used_up" | "provider"; aiKind?: AiErrorKind };
 
 /** One question, start to finish. Always closes the request it opened: a failure gives the credit back. */
 async function doQuestion(deps: EngineDeps, provider: AiProvider, paperId: string, questionId: string, deadline: number): Promise<Outcome> {
@@ -142,6 +144,7 @@ async function doQuestion(deps: EngineDeps, provider: AiProvider, paperId: strin
     // begin_request refused (premium or credits) or a read failed before anything was charged.
     if (e instanceof StoreError && e.code === "42501") return { kind: "stop", reason: "not_premium" };
     if (e instanceof StoreError && e.code === "53400") return { kind: "stop", reason: "out_of_credits" };
+    if (e instanceof StoreError && e.code === MY_DAY_USED_UP) return { kind: "stop", reason: "my_day_used_up" };
     if (e instanceof StoreError && e.code === "AIDAY") return { kind: "stop", reason: "day_used_up" };
     return { kind: "failed" };
   }
@@ -199,7 +202,7 @@ export async function generateSolutions(deps: EngineDeps, paperId: string): Prom
 
   if (stop?.reason === "not_premium") return { ...s1, state: "not_premium", message: MSG.not_premium };
   if (stop?.reason === "out_of_credits") return { ...s1, state: "out_of_credits", message: MSG.out_of_credits, creditsLeft: 0 };
-  if (stop?.reason === "day_used_up" && s1.remaining > 0) return { ...s1, state: "error", message: MSG.day_used_up };
+  if ((stop?.reason === "day_used_up" || stop?.reason === "my_day_used_up") && s1.remaining > 0) return { ...s1, state: "error", message: MSG[stop.reason] };
   if (stop?.reason === "provider" && saved === 0) {
     const k = stop.aiKind;
     if (k === "not_configured") return { ...s1, state: "not_configured", message: MSG.not_configured };

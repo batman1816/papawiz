@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getAccount, hasEntitlement, isStaff, requireUser } from "@/lib/auth";
 import { first, type SearchParams } from "@/lib/search-params";
 import { createClient } from "@/lib/supabase/server";
+import { listMyTemplates } from "@/features/branding/actions";
 import { Head } from "@/features/generator/Head";
 import { Editor } from "@/features/papers/Editor";
 import { loadPaperView } from "@/features/papers/view";
@@ -20,6 +21,7 @@ export default async function PaperPage({ params, searchParams }: { params: Prom
   const user = await requireUser(`/papers/${id}`);
   const supabase = await createClient();
   const [view, account] = await Promise.all([loadPaperView(supabase, id, user.id), getAccount()]);
+  const templates = hasEntitlement(account, "templates.save") ? await listMyTemplates() : null;
   if (!view) notFound();
   // the database checks premium again when the AI is asked; this only decides whether to show the button
   const canRemake = hasEntitlement(account, "ai.generate") || isStaff(account);
@@ -33,7 +35,7 @@ export default async function PaperPage({ params, searchParams }: { params: Prom
         small
         sticker={first(sp.new) ? "party" : "printer"}
       />
-      <Editor initial={view} isNew={Boolean(first(sp.new))} canRemake={canRemake} />
+      <Editor initial={view} isNew={Boolean(first(sp.new))} canRemake={canRemake} templates={templates} />
     </div>
   );
 }

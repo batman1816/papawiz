@@ -1,3 +1,4 @@
+import { MY_DAY_USED_UP } from "@/features/ai/store";
 import {
   PROMPT_VERSION,
   generateQuestions,
@@ -36,6 +37,7 @@ export const MSG = {
   not_configured: "ai isn't switched on yet. the owner still has to add the key.",
   no_model: "no ai model is chosen yet. an admin picks one on /admin/ai.",
   out_of_credits: "you've used all your ai credits for this month. they come back next month.",
+  my_day_used_up: "you've used your ai calls for today. they reset at 6am bangladesh time (midnight utc).",
   day_used_up: "the free ai has used up today's allowance for everyone. it resets at 6am bangladesh time (midnight utc).",
   signed_out: "your session ran out. sign in again, then retry.",
   no_question: "couldn't find that question. it might have been removed.",
@@ -57,6 +59,7 @@ export function outcomeFromError(e: unknown): RemakeOutcome {
   if (code === "42501" && /sign in/i.test(msg)) return { ...EMPTY, state: "error", message: MSG.signed_out };
   if (code === "42501") return { ...EMPTY, state: "not_premium", message: MSG.not_premium };
   if (code === "53400") return { ...EMPTY, state: "out_of_credits", message: MSG.out_of_credits, creditsLeft: 0 };
+  if (code === MY_DAY_USED_UP) return { ...EMPTY, state: "error", message: MSG.my_day_used_up };
   if (code === "AIDAY") return { ...EMPTY, state: "error", message: MSG.day_used_up };
   if (code === "P0002") return { ...EMPTY, state: "error", message: MSG.no_question };
   if (code === "PGRST301") return { ...EMPTY, state: "error", message: MSG.signed_out };

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Spinner } from "@/components/ui/submit-button";
+import { TemplatePicker, type PickerTemplate } from "@/features/branding/TemplatePicker";
 import { cn } from "@/lib/cn";
 import Link from "next/link";
 import { AiQuestionCard } from "@/features/aiq/AiQuestionCard";
@@ -15,7 +16,7 @@ const DIFF_COLORS: Record<string, string> = { easy: "var(--color-c2)", medium: "
 const inputCls =
   "w-full rounded-xl border border-white/15 bg-white/[0.04] px-3.5 text-[15px] text-white placeholder:text-white/35 focus:border-[var(--color-c6)] focus:outline-none focus:ring-4 focus:ring-[var(--color-c6)]/15";
 
-export function Editor({ initial, isNew, canRemake = false }: { initial: PaperView; isNew: boolean; /** Premium (or staff): may use the AI question maker. */ canRemake?: boolean }) {
+export function Editor({ initial, isNew, canRemake = false, templates = null }: { /** The user's branding templates; null hides the picker (free accounts). */ templates?: PickerTemplate[] | null; initial: PaperView; isNew: boolean; /** Premium (or staff): may use the AI question maker. */ canRemake?: boolean }) {
   const [view, setView] = useState(initial);
   const [title, setTitle] = useState(initial.title);
   const [duration, setDuration] = useState(String(initial.durationMinutes ?? 60));
@@ -287,8 +288,7 @@ export function Editor({ initial, isNew, canRemake = false }: { initial: PaperVi
             </div>
             <p className="mt-1.5 text-[13px] text-white/45">worksheets skip the exam cover and timer: just a name line, your title and the questions.</p>
           </fieldset>
-          {/* TEMPLATE PICKER SLOT (the lead fills this in): the branding template picker goes here, next to paper type. */}
-          <div id="template-picker-slot" data-slot="template-picker" className="min-w-0 empty:hidden" />
+          {templates ? <TemplatePicker paperId={id} templateId={view.templateId} templates={templates} className="min-w-0" /> : null}
           </div>
           <div className={cn("mt-5 grid gap-5", !worksheet && "sm:grid-cols-[1fr_160px]")}>
             <div>

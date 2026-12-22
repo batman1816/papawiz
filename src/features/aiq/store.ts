@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { StoreError } from "@/features/ai/store";
+import { StoreError, toStoreError } from "@/features/ai/store";
 import { parseSourceQuestion, type SourceQuestion } from "@/services/ai/solution";
 
 export { StoreError };
@@ -37,7 +37,7 @@ export interface AiqStore {
 const beginSchema = z.object({ request_id: z.string(), credits_left: z.number().nullable() });
 
 function fail(error: { code?: string; message?: string }): never {
-  throw new StoreError(error.message ?? "database error", error.code);
+  throw toStoreError(error);
 }
 
 /** The store on a signed-in Supabase client: premium, credits and ownership are checked by the database functions. */
