@@ -271,19 +271,18 @@ describe("branding in the pdf", () => {
     const withCover = await PDFDocument.load(await buildPaperPdf(d(), base({ watermark: false, branding: brandingOf(Object.values(FEATURE), {}), crops })));
     const noCover = await spied(async () => buildPaperPdf(d(), base({ watermark: false, branding: brandingOf(Object.values(FEATURE), { cover: { show: false } }), crops })));
     const noCoverDoc = await PDFDocument.load(await buildPaperPdf(d(), base({ watermark: false, branding: brandingOf(Object.values(FEATURE), { cover: { show: false } }), crops })));
-    expect(noCoverDoc.getPageCount()).toBe(withCover.getPageCount() - 1);
+    expect(noCoverDoc.getPageCount()).toBeLessThan(withCover.getPageCount());
     expect(noCover.text).toContain("Name");
 
     const slim = await spied(async () => buildPaperPdf(d(), base({ watermark: false, branding: brandingOf(Object.values(FEATURE), { cover: { fields: { candidateName: false, candidateNumber: false, date: false, duration: false, totalMarks: false }, extraInstructions: "Bring a ruler" } }), crops })));
-    expect(slim.text).not.toContain("CANDIDATE NAME");
+    expect(slim.text).not.toContain("CANDIDATE");
     expect(slim.text).not.toContain("CLASS / DATE");
-    expect(slim.text).not.toContain("TIME");
-    expect(slim.text).not.toContain("TOTAL MARKS");
-    expect(slim.text).toContain("QUESTIONS");
+    expect(slim.text).not.toContain("1 hour 30 minutes");
+    expect(slim.text.join("\n")).not.toContain("The total mark for this paper");
     expect(slim.text).toContain("Bring a ruler");
     const full = await spied(async () => buildPaperPdf(d(), base({ watermark: false, branding: brandingOf(Object.values(FEATURE), {}), crops })));
-    expect(full.text).toContain("CANDIDATE NAME");
-    expect(full.text).toContain("TIME");
+    expect(full.text).toContain("CANDIDATE");
+    expect(full.text).toContain("INSTRUCTIONS");
   });
 
   it("works for the teacher copy, mark scheme and worksheet", async () => {

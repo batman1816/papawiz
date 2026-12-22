@@ -143,8 +143,8 @@ describe("copies", () => {
     expect(isRemarked(re)).toBe(true);
     for (const copy of ["student", "teacher"] as const) {
       const s = await drawn(() => buildPaperPdf(d, { ...base, copy, crops }));
-      expect(s).toContain("[5 marks]");
-      expect(s.filter((x) => x.startsWith("[") && x.endsWith("marks]")).length).toBe(1);
+      expect(s).toContain("re-marked [5 marks]");
+      expect(s.filter((x) => x.startsWith("re-marked")).length).toBe(1);
     }
     const t = (await drawn(() => buildPaperPdf(d, { ...base, copy: "teacher", crops }))).join("\n");
     expect(t).toContain("Re-marked: board mark 3, set to 5.");
@@ -158,7 +158,6 @@ describe("copies", () => {
     expect(totalMarks(d)).toBe(8);
     const crops = [await fixtureCrop([[485, 200]]), await fixtureCrop([[485, 200]])];
     const s = await drawn(() => buildPaperPdf(d, { ...base, copy: "student", crops }));
-    expect(s).toContain("8");
     expect(s.join("\n")).toContain("The total mark for this paper is 8.");
     expect(s.join("\n")).not.toContain("999");
     const ws = await drawn(() => buildPaperPdf({ ...d, paper: { ...d.paper, kind: "worksheet" } }, { ...base, copy: "student", crops }));
@@ -268,8 +267,9 @@ describe("exam cover", () => {
   it("keeps the cover with the time and total banner, marked as the teacher copy when teacher", async () => {
     const crops = [await fixtureCrop([[485, 150]])];
     const st = (await drawn(() => buildPaperPdf(data([item(1)]), { ...base, copy: "student", crops }))).join("\n");
-    expect(st).toContain("TOTAL MARKS");
-    expect(st).toContain("CANDIDATE NAME");
+    expect(st).toContain("INSTRUCTIONS");
+    expect(st).toContain("CANDIDATE");
+    expect(st).toContain("You must answer on the question paper.");
     expect(st).not.toContain("TEACHER COPY");
     const te = (await drawn(() => buildPaperPdf(data([item(1)]), { ...base, copy: "teacher", crops }))).join("\n");
     expect(te).toContain("TEACHER COPY");

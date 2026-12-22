@@ -155,8 +155,8 @@ export type BrandPainter = {
   /** Bold font for titles (serif or sans). */
   titleFont: PDFFont;
   logo: PreparedLogo | null;
-  /** Header, footer and watermarks of one page. `running`: false on pages that draw their own header. */
-  paintPage(page: PDFPage, index: number, total: number, running: boolean): void;
+  /** Header, footer and watermarks of one page. `running`: false on pages that draw their own header; `chrome`: false when the caller draws header and footer too. */
+  paintPage(page: PDFPage, index: number, total: number, running: boolean, chrome?: boolean): void;
 };
 
 async function embedImage(doc: PDFDocument, bytes: Uint8Array | null): Promise<PDFImage | null> {
@@ -297,7 +297,7 @@ export async function createBrandPainter(input: PainterInput): Promise<BrandPain
     const w = fonts.bold.widthOfTextAtSize("papawiz", size);
     const cap = fonts.bold.heightAtSize(size, { descender: false }) * 0.72;
     const at = centredRotatedText(w, cap, 35);
-    page.drawText("papawiz", { x: at.x, y: at.y, size, font: fonts.bold, color: rgb(0.5, 0.5, 0.52), opacity: 0.085, rotate: degrees(35) });
+    page.drawText("papawiz", { x: at.x, y: at.y, size, font: fonts.bold, color: rgb(0.5, 0.5, 0.52), opacity: 0.085, rotate: degrees(35), blendMode: BlendMode.Multiply });
   }
 
   return {
@@ -307,9 +307,12 @@ export async function createBrandPainter(input: PainterInput): Promise<BrandPain
     accentText,
     titleFont,
     logo,
-    paintPage(page, index, total, running) {
-      if (running) drawHeader(page, index, total);
-      drawFooter(page, index, total);
+    paintPage(page, index, total, running, chrome = true) {
+      // chrome false: the caller draws the header, page number and footer itself (frame.ts); only the watermarks are added here.
+      if (chrome) {
+        if (running) drawHeader(page, index, total);
+        drawFooter(page, index, total);
+      }
       // Watermarks go on top: question crops are opaque.
       drawCustomWatermark(page);
       if (platform) drawPlatformWatermark(page);

@@ -6,11 +6,13 @@
  *  - markscheme: a standalone mark scheme for handing out.
  * Layout maths live in ./layout.ts, the answer text in ./answer.ts.
  */
-import { PDFDocument, StandardFonts, degrees, rgb, type PDFEmbeddedPage, type PDFFont, type PDFPage } from "pdf-lib";
+import { LineCapStyle, PDFDocument, StandardFonts, rgb, type PDFEmbeddedPage, type PDFFont, type PDFPage } from "pdf-lib";
 import { instructionLines, sourceLong, typeLabel } from "@/features/papers/format";
-import { A4, CONTENT, MARGIN, SPACING, centredRotatedText, formatDuration, gridCells, gridRows, layoutQuestions, type QuestionBox } from "./layout";
+import { A4, CONTENT, DEFAULT_NUMBER_X, MARGIN, SPACING, formatDuration, gridCells, gridRows, layoutQuestions, type QuestionBox } from "./layout";
+import { drawCover, isMcqPaper, layoutFor, usesSerif } from "./cover";
+import { END_ROW, drawBlankPage, drawEnd, drawFrame, needsBlankPage } from "./frame";
 import { buildAnswerLines, type AnswerFont, type AnswerLine } from "./answer";
-import { aiMcqKey, aiSourceLine, buildAiAnswerLines, buildAiQuestionLines } from "./ai-item";
+import { aiMcqKey, aiSourceLine, buildAiAnswerLines, buildAiQuestionLines, type QLine } from "./ai-item";
 import { buildSolutionLines } from "./solution";
 import { createBrandPainter, logoPlacement, type BrandPainter, type PdfBranding } from "./branding";
 import { toWinAnsi, truncateToWidth, wrapText } from "./text";
@@ -43,8 +45,10 @@ const SOLUTION_TINT = rgb(1, 0.965, 0.89);
 const SOLUTION_EDGE = rgb(0.86, 0.55, 0.1);
 
 type Fonts = { regular: PDFFont; bold: PDFFont; italic: PDFFont; number: PDFFont };
+/** Fonts of the question text: Times for maths, Helvetica for everything else. */
+type BodyFonts = { regular: PDFFont; bold: PDFFont; italic: PDFFont };
 /** Pages that draw their own header (cover, worksheet / mark scheme first page) skip the running one. */
-type PageInfo = { bare?: boolean };
+type PageInfo = { bare?: boolean; cover?: boolean; blank?: boolean };
 
 type Segment = { embedded: PDFEmbeddedPage | null; width: number; height: number; x: number | null };
 
@@ -74,7 +78,7 @@ function width(font: PDFFont, s: string, size: number) {
   return font.widthOfTextAtSize(toWinAnsi(s), size);
 }
 
-function fontOf(f: Fonts, name: AnswerFont): PDFFont {
+function fontOf(f: BodyFonts, name: AnswerFont): PDFFont {
   return name === "bold" ? f.bold : name === "italic" ? f.italic : f.regular;
 }
 
@@ -236,8 +240,8 @@ export async function buildPaperPdf(data: RenderData, opts: RenderOptions): Prom
     regular: await doc.embedFont(StandardFonts.Helvetica),
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
-    // Cambridge papers set question numbers in a serif, Pearson Edexcel in a sans.
-    number: await doc.embedFont(/pearson|edexcel/i.test(`${data.syllabus?.board ?? ""} ${data.syllabus?.board_short ?? ""}`) ? StandardFonts.HelveticaBold : StandardFonts.TimesRomanBold),
+    // Question numbers follow the subject: Times for maths, Helvetica for the rest.
+    number: await doc.embedFont(usesSerif(data.syllabus?.subject) ? StandardFonts.TimesRomanBold : StandardFonts.HelveticaBold),
   };
   const title = data.paper.title || "Untitled paper";
   const brandRight = opts.institution ?? (data.syllabus ? `${data.syllabus.code} ${data.syllabus.subject}` : "");
@@ -266,7 +270,31 @@ export async function buildPaperPdf(data: RenderData, opts: RenderOptions): Prom
 
   // Header, footer and watermarks on every page (see branding.ts).
   const pages = doc.getPages();
-  pages.forEach((page, i) => brand.paintPage(page, i, pages.length, !pageInfo[i]?.bare));
+  // Student and teacher copies get the paper furniture of frame.ts (page number, footer, Turn over) unless a template draws its own.
+  const furniture = copy !== "markscheme" && !brand.custom;
+  const exam = paperKind(data) === "exam";
+  pages.forEach((page, i) => {
+    const info = pageInfo[i];
+    if (copy !== "markscheme" && !info?.cover && !info?.blank) {
+      drawFrame(page, {
+        fonts,
+        layout: layoutFor(data),
+        title,
+        index: i,
+        total: pages.length,
+        exam,
+        platform: opts.watermark,
+        siteHost: opts.siteHost ?? "papawiz.vercel.app",
+        copyLabel: copy === "teacher" ? "Teacher copy" : null,
+        customChrome: !furniture,
+        hideTopNumber: !!info?.bare,
+        nextIsBlank: !!pageInfo[i + 1]?.blank,
+      });
+    }
+    if (info?.blank) drawBlankPage(page, fonts);
+    // Our own furniture stands in for the template chrome, except on the mark scheme, which keeps the running header.
+    brand.paintPage(page, i, pages.length, !info?.bare, !furniture && !info?.cover);
+  });
 
   doc.setTitle(toWinAnsi(copy === "markscheme" ? `${title} - mark scheme` : title));
   doc.setAuthor(opts.institution ? toWinAnsi(opts.institution) : "papawiz");
@@ -292,6 +320,8 @@ async function drawPaper(
 ) {
   const teacher = copy === "teacher";
   const worksheet = paperKind(data) === "worksheet";
+  const mcq = !worksheet && isMcqPaper(data);
+  const body = await bodyFonts(doc, data);
 
   // Embed every crop first: the layout needs their sizes.
   const segments = await Promise.all(data.items.map((item, i) => embedCrop(doc, item, opts.crops[i] ?? null)));
@@ -299,17 +329,18 @@ async function drawPaper(
   // A template can switch the cover off: the paper then opens with the compact name / date / score header.
   const compact = worksheet || (brand.custom && !brand.settings.cover.show);
   let header: HeaderPlan | null = null;
+  let coverPage: PDFPage | null = null;
   if (compact) {
     header = planWorksheetHeader(data, fonts, runningRight, brand);
   } else {
-    drawCover(doc, data, opts, fonts, teacher, brand);
-    pageInfo.push({ bare: true });
+    coverPage = doc.addPage([A4.width, A4.height]); // drawn once the page count is known
+    pageInfo.push({ bare: true, cover: true });
   }
 
   const blockPad = 10;
   const teacherLines = teacher ? answerLinesFor(data, fonts, "teacher", CONTENT.width - blockPad * 2) : [];
   // AI-made questions have no crop: their text is typeset as rows (ai-item.ts), followed by the answer block on the teacher copy.
-  const measureLine = (font: AnswerFont, size: number, t: string) => fontOf(fonts, font).widthOfTextAtSize(t, size);
+  const measureLine = (font: AnswerFont, size: number, t: string) => fontOf(body, font).widthOfTextAtSize(t, size);
   const lines: AnswerLine[][] = data.items.map((item, i) =>
     item.ai ? [...buildAiQuestionLines(item, { number: i + 1, width: CONTENT.width }, measureLine), ...(teacherLines[i] ?? [])] : (teacherLines[i] ?? []),
   );
@@ -321,7 +352,14 @@ async function drawPaper(
     if (!segs) return { ...base, segments: [{ ...PLACEHOLDER }] };
     return { ...base, segments: segs.map((s) => ({ width: s.width, height: s.height, x: s.x })) };
   });
-  const layout = layoutQuestions(boxes, { firstPageTop: header?.bottom, keepTogether: worksheet });
+  const closing = !teacher;
+  const layout = layoutQuestions(boxes, {
+    firstPageTop: header?.bottom,
+    keepTogether: true,
+    gap: mcq ? SPACING.questionTight : SPACING.question,
+    spread: mcq ? 8 : 26,
+    endRow: closing ? END_ROW : undefined,
+  });
 
   const first = doc.getPageCount();
   const questionPages: PDFPage[] = [];
@@ -330,6 +368,22 @@ async function drawPaper(
   if (compact && questionPages[0]) {
     pageInfo[first] = { bare: true };
     header!.draw(questionPages[0]);
+  }
+
+  // Exam papers are printed double-sided: an odd page count gets a blank page at the end.
+  const blank = needsBlankPage((coverPage ? 1 : 0) + layout.pages, { exam: !worksheet, student: copy === "student" });
+  const totalPages = (coverPage ? 1 : 0) + layout.pages + (blank ? 1 : 0);
+  if (coverPage) {
+    drawCover(coverPage, {
+      data,
+      fonts,
+      brand,
+      layout: layoutFor(data),
+      pages: totalPages,
+      institution: opts.institution ?? (brand.custom ? brand.settings.institution : null) ?? null,
+      teacher,
+      date: coverDate(data),
+    });
   }
 
   for (const pl of layout.placements) {
@@ -341,19 +395,28 @@ async function drawPaper(
       page.drawRectangle({ x: pl.x, y: pl.y, width: pl.width, height: pl.height, borderColor: LIGHT, borderWidth: 1, borderDashArray: [4, 3] });
       text(page, "This question couldn't be loaded. Please download the paper again.", pl.x + 12, pl.y + pl.height / 2 - 4, 10, fonts.italic, GREY);
     }
-    if (pl.number) text(page, String(pl.question + 1), pl.number.x, pl.number.y, 11.5, fonts.number);
+    // Our number sits where the board's sits (the crop starts right of it).
+    if (pl.number) text(page, String(pl.question + 1), pl.number.x, pl.number.y, 11, fonts.number);
     if (pl.badge) {
-      // The board's marks are printed inside the crop; this shows the teacher's re-mark.
-      const label = `[${marksLabel(data.items[pl.question]!.marks)}]`;
-      const bw = width(fonts.bold, label, 8.5) + 10;
+      // The board's marks are printed inside the crop; this quietly shows the teacher's re-mark.
+      const label = `re-marked [${marksLabel(data.items[pl.question]!.marks)}]`;
+      const bw = width(fonts.italic, label, 7) + 10;
       const bx = CONTENT.right - bw;
-      const by = pl.badge.y + 1.5;
-      page.drawRectangle({ x: bx, y: by, width: bw, height: pl.badge.height - 3, color: rgb(1, 1, 1), borderColor: INK, borderWidth: 0.8 });
-      text(page, label, bx + 5, by + 3.2, 8.5, fonts.bold);
+      const by = pl.badge.y + 1;
+      page.drawRectangle({ x: bx, y: by, width: bw, height: pl.badge.height - 3, borderColor: LIGHT, borderWidth: 0.5 });
+      text(page, label, bx + 5, by + 3, 7, fonts.italic, GREY);
     }
   }
 
-  if (teacher || data.items.some((i) => i.ai)) drawAnswerBlocks(questionPages, layout.rowPlacements, lines, fonts, teacher);
+  if (teacher || data.items.some((i) => i.ai)) drawAnswerBlocks(questionPages, layout.rowPlacements, lines, fonts, teacher, body);
+
+  if (layout.end) {
+    drawEnd(questionPages[layout.end.page]!, fonts, layout.end.y, brand.custom ? brand.accent : null, worksheet ? "end of worksheet." : "end of paper.");
+  }
+  if (blank) {
+    doc.addPage([A4.width, A4.height]);
+    pageInfo.push({ blank: true, bare: true });
+  }
 
   if (teacher) {
     const before = doc.getPageCount();
@@ -362,8 +425,26 @@ async function drawPaper(
   }
 }
 
+async function bodyFonts(doc: PDFDocument, data: RenderData): Promise<BodyFonts> {
+  if (usesSerif(data.syllabus?.subject)) {
+    return { regular: await doc.embedFont(StandardFonts.TimesRoman), bold: await doc.embedFont(StandardFonts.TimesRomanBold), italic: await doc.embedFont(StandardFonts.TimesRomanItalic) };
+  }
+  return { regular: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold), italic: await doc.embedFont(StandardFonts.HelveticaOblique) };
+}
+
+/** "22 December 2026" (Bangladesh time) from the paper's creation date. */
+function coverDate(data: RenderData): string {
+  const d = new Date(data.paper.created_at);
+  if (Number.isNaN(d.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Dhaka" }).format(d);
+  } catch {
+    return "";
+  }
+}
+
 /** Draw the rows the layout placed. `tinted`: the teacher's shaded blocks; otherwise plain text (mark scheme). */
-function drawAnswerBlocks(pages: PDFPage[], rows: ReturnType<typeof layoutQuestions>["rowPlacements"], lines: AnswerLine[][], f: Fonts, tinted: boolean) {
+function drawAnswerBlocks(pages: PDFPage[], rows: ReturnType<typeof layoutQuestions>["rowPlacements"], lines: AnswerLine[][], f: Fonts, tinted: boolean, qf: BodyFonts = f) {
   const pad = tinted ? 10 : 0;
   /** The line a placed row draws; a "continued" row takes the block of the next real line after it. */
   const lineOf = (i: number): AnswerLine | undefined => {
@@ -415,23 +496,43 @@ function drawAnswerBlocks(pages: PDFPage[], rows: ReturnType<typeof layoutQuesti
     }
     const x = CONTENT.left + (line.block === "question" ? 0 : pad) + line.indent;
     const base = baselineIn(r.y, r.height, line.size);
+    if (line.block === "question") {
+      drawQuestionLine(page, line as QLine, f, qf, x, base);
+      return;
+    }
     text(page, line.text, x, base, line.size, fontOf(f, line.font), line.grey ? GREY : INK);
-    drawAiLineExtras(page, line, f, x, base);
   });
 }
 
-/** What an AI question line adds to its text: number, "AI-made" tag, [marks] at the right edge, a ruled answer line. */
-function drawAiLineExtras(page: PDFPage, line: AnswerLine, f: Fonts, x: number, base: number) {
-  if (line.num) text(page, line.num, CONTENT.left, base, 11.5, f.number);
+/**
+ * One line of an AI-made question, typeset like a real paper: bold number at the number position, "(a)" labels in bold,
+ * [marks] at the right edge, dotted answer lines, and the "AI-made" tag as a small pill at the right.
+ */
+function drawQuestionLine(page: PDFPage, line: QLine, f: Fonts, qf: BodyFonts, x: number, base: number) {
+  const font = line.font === "bold" ? qf.bold : line.font === "italic" ? qf.italic : qf.regular;
+  const color = line.grey ? GREY : INK;
+  if (line.num) text(page, line.num, DEFAULT_NUMBER_X, base, 11, f.number);
   if (line.tag) {
-    const w = width(f.bold, line.text, line.size) + 6;
-    page.drawRectangle({ x: x - 3, y: base - 2.5, width: w, height: line.size + 4, borderColor: GREY, borderWidth: 0.5 });
+    const w = width(f.bold, line.text, line.size) + 10;
+    const bx = CONTENT.right - w;
+    page.drawRectangle({ x: bx, y: base - 2.5, width: w, height: line.size + 5, borderColor: LIGHT, borderWidth: 0.5 });
+    text(page, line.text, bx + 5, base, line.size, f.bold, GREY);
+    return;
+  }
+  const label = line.lab ? /^(\([A-Za-z0-9]{1,6}\))\s+(.*)$/.exec(line.text) : null;
+  if (label) {
+    text(page, label[1]!, x, base, line.size, qf.bold, color);
+    text(page, label[2]!, x + width(qf.bold, label[1]!, line.size) + 4, base, line.size, font, color);
+  } else if (line.text) {
+    text(page, line.text, x, base, line.size, font, color);
   }
   if (line.marks !== undefined) {
-    const label = `[${line.marks}]`;
-    text(page, label, CONTENT.right - width(f.regular, label, line.size), base, line.size, f.regular);
+    const m = `[${line.marks}]`;
+    text(page, m, CONTENT.right - width(qf.regular, m, line.size), base, line.size, qf.regular, color);
   }
-  if (line.rule) page.drawLine({ start: { x, y: base - 3 }, end: { x: CONTENT.right, y: base - 3 }, thickness: 0.5, color: LIGHT });
+  if (line.rule) {
+    page.drawLine({ start: { x, y: base - 3 }, end: { x: CONTENT.right - 2, y: base - 3 }, thickness: 0.9, color: rgb(0.3, 0.3, 0.32), dashArray: [0.1, 2.5], lineCap: LineCapStyle.Round });
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -451,122 +552,6 @@ function drawMarkscheme(doc: PDFDocument, data: RenderData, f: Fonts, pageInfo: 
   }
   header.draw(pages[0]!);
   drawAnswerBlocks(pages, layout.rowPlacements, lines, f, false);
-}
-
-// ---------------------------------------------------------------------------------------------
-// Cover
-
-function drawCover(doc: PDFDocument, data: RenderData, opts: RenderOptions, f: Fonts, teacher: boolean, brand: BrandPainter) {
-  const page = doc.addPage([A4.width, A4.height]);
-  const left = CONTENT.left;
-  const right = CONTENT.right;
-  const w = right - left;
-  const cover = brand.settings.cover;
-  const heading = brand.titleFont;
-  let y = A4.height - 64;
-
-  // Logo above the brand line
-  if (brand.logo) {
-    const box = logoPlacement(brand.logo, { left, right }, 1);
-    page.drawImage(brand.logo.image, { x: box.x, y: A4.height - 42 - box.h, width: box.w, height: box.h });
-    y -= box.h + 14;
-  }
-
-  // Brand line
-  if (opts.institution) {
-    const inst = truncateToWidth(toWinAnsi(opts.institution), w * 0.7, (s) => heading.widthOfTextAtSize(s, 13));
-    text(page, inst, left, y, 13, heading);
-  } else if (opts.watermark) {
-    text(page, "papawiz", left, y, 12, f.bold);
-  }
-  if (data.syllabus) {
-    const code = data.syllabus.code;
-    text(page, code, right - width(f.bold, code, 12), y, 12, f.bold);
-  }
-  y -= 14;
-  page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 2, color: brand.accent });
-  if (teacher) text(page, "TEACHER COPY", right - width(f.bold, "TEACHER COPY", 9), y - 14, 9, f.bold, GREY);
-
-  // Title
-  y -= 44;
-  const titleLines = wrapText(toWinAnsi(data.paper.title || "Untitled paper"), w, (s) => heading.widthOfTextAtSize(s, 26)).slice(0, 4);
-  for (const line of titleLines) {
-    text(page, line, left, y, 26, heading);
-    y -= 31;
-  }
-
-  // Board / qualification / subject + code
-  if (data.syllabus) {
-    const s = data.syllabus;
-    const sub = `${s.qualification} \u00b7 ${s.subject} (${s.code})`;
-    for (const line of wrapText(toWinAnsi(sub), w, (t) => f.regular.widthOfTextAtSize(t, 12)).slice(0, 2)) {
-      text(page, line, left, y + 4, 12, f.regular, GREY);
-      y -= 16;
-    }
-  }
-
-  // Facts: time, total marks, questions (the template can hide the first two)
-  y -= 22;
-  const facts: Array<[string, string]> = [];
-  if (cover.fields.duration) facts.push(["Time", formatDuration(data.paper.duration_minutes) || "-"]);
-  if (cover.fields.totalMarks) facts.push(["Total marks", String(totalMarks(data))]);
-  facts.push(["Questions", String(data.items.length)]);
-  const cellW = w / facts.length;
-  facts.forEach(([label, value], i) => {
-    const x = left + i * cellW;
-    page.drawRectangle({ x, y: y - 46, width: cellW, height: 52, borderColor: INK, borderWidth: 1 });
-    text(page, label.toUpperCase(), x + 10, y - 8, 7.5, f.bold, GREY);
-    text(page, value, x + 10, y - 32, 15, heading);
-  });
-  y -= 82;
-
-  // Candidate boxes (the template can hide each)
-  const box = (label: string, x: number, bw: number) => {
-    text(page, label.toUpperCase(), x, y, 7.5, f.bold, GREY);
-    page.drawRectangle({ x, y: y - 34, width: bw, height: 28, borderColor: INK, borderWidth: 1 });
-  };
-  if (cover.fields.candidateName) {
-    box("Candidate name", left, w);
-    y -= 54;
-  }
-  const pair: Array<[string, boolean]> = [["Candidate number", cover.fields.candidateNumber], ["Class / date", cover.fields.date]];
-  const shown = pair.filter(([, on]) => on);
-  if (shown.length === 2) {
-    box(shown[0]![0], left, w * 0.48);
-    box(shown[1]![0], left + w * 0.52, w * 0.48);
-    y -= 64;
-  } else if (shown.length === 1) {
-    box(shown[0]![0], left, w);
-    y -= 64;
-  } else {
-    y -= 10;
-  }
-
-  // Instructions and information
-  const title = (s: string) => {
-    text(page, s.toUpperCase(), left, y, 9, f.bold, brand.accentText);
-    y -= 16;
-  };
-  const bullet = (s: string) => {
-    const lines = wrapText(toWinAnsi(s), w - 16, (t) => f.regular.widthOfTextAtSize(t, 11));
-    lines.forEach((line, i) => {
-      if (i === 0) text(page, "\u2022", left + 2, y, 11, f.regular);
-      text(page, line, left + 16, y, 11, f.regular);
-      y -= 15;
-    });
-    y -= 2;
-  };
-  title("Instructions");
-  for (const line of instructionLines(data.paper.instructions)) {
-    if (y < 150) break;
-    bullet(line);
-  }
-  const extra = cover.extraInstructions.trim();
-  if (extra && y > 110) bullet(extra);
-  y -= 12;
-  title("Information");
-  bullet(`The total mark for this paper is ${totalMarks(data)}.`);
-  bullet(`This paper has ${data.items.length} question${data.items.length === 1 ? "" : "s"}.`);
 }
 
 // ---------------------------------------------------------------------------------------------
