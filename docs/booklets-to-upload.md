@@ -6,7 +6,7 @@
 
 1. Make one Drive folder called `PapaWiz booklets`.
 2. Put the PDFs in it. Sub-folders are fine.
-3. Name each file with the paper code, month and year, for example `WBS11 January 2024.pdf`.
+3. Name each file with the paper code, month and year, for example `WBS11 January 2024.pdf` or `4EA1 01R May 2024.pdf`.
 4. Start with 2023 to 2025. You do not need to finish the list before telling me.
 
 Keep the folder private. Do not share it publicly.
