@@ -15,7 +15,9 @@ export const metadata: Metadata = { title: "Build a paper" };
 export default async function GeneratePage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const syllabusId = first(sp.syllabus);
-  await requireUser(syllabusId ? `/generate?syllabus=${encodeURIComponent(syllabusId)}` : "/generate");
+  const kind = first(sp.kind) === "worksheet" ? "worksheet" : "exam";
+  const query = new URLSearchParams({ ...(syllabusId ? { syllabus: syllabusId } : {}), ...(kind === "worksheet" ? { kind } : {}) }).toString();
+  await requireUser(query ? `/generate?${query}` : "/generate");
   const catalog = await getCatalog();
   const pick = findSyllabus(catalog, syllabusId);
 
@@ -38,6 +40,7 @@ export default async function GeneratePage({ searchParams }: { searchParams: Sea
           {pick.qualification.name.toLowerCase()} · {summary.questions.toLocaleString("en-IN")} real questions ready. a few taps and it&apos;s yours.
         </Head>
         <Builder
+          initialKind={kind}
           syllabus={{
             id: pick.syllabus.id,
             code: pick.syllabus.code,
@@ -82,7 +85,7 @@ export default async function GeneratePage({ searchParams }: { searchParams: Sea
           the question bank is filling up right now 🔥 syllabuses light up the moment their questions land.
         </p>
       ) : null}
-      <SyllabusPicker boards={boards} initial={pick ? { boardId: pick.board.id, qualificationId: pick.qualification.id, syllabusId: pick.syllabus.id } : undefined} />
+      <SyllabusPicker kind={kind} boards={boards} initial={pick ? { boardId: pick.board.id, qualificationId: pick.qualification.id, syllabusId: pick.syllabus.id } : undefined} />
     </div>
   );
 }

@@ -8,7 +8,7 @@ const PAGES = [
   { href: "/copyright", label: "copyright" },
 ];
 
-export const LEGAL_UPDATED = "20 December 2026";
+export const LEGAL_UPDATED = "22 December 2026";
 
 export function LegalPage({
   title,

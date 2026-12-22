@@ -16,7 +16,7 @@ const byLive = (quals: PickerQualification[]) => [...quals].sort((a, b) => Numbe
 const BOARD_COLORS = ["var(--color-c5)", "var(--color-c4)", "var(--color-c2)", "var(--color-c1)"];
 
 /** Step 1: board -> qualification -> syllabus. Picking a syllabus opens the builder for it. */
-export function SyllabusPicker({ boards, initial }: { boards: PickerBoard[]; initial?: { boardId: string; qualificationId: string; syllabusId: string } }) {
+export function SyllabusPicker({ boards, initial, kind = "exam" }: { kind?: "exam" | "worksheet"; boards: PickerBoard[]; initial?: { boardId: string; qualificationId: string; syllabusId: string } }) {
   const [boardId, setBoardId] = useState(initial?.boardId ?? boards[0]?.id ?? "");
   const board = boards.find((b) => b.id === boardId) ?? boards[0];
   const quals = useMemo(() => byLive(board?.qualifications ?? []), [board]);
@@ -151,7 +151,7 @@ export function SyllabusPicker({ boards, initial }: { boards: PickerBoard[]; ini
               <li key={s.id}>
                 {live ? (
                   <Link
-                    href={`/generate?syllabus=${s.id}`}
+                    href={`/generate?syllabus=${s.id}${kind === "worksheet" ? "&kind=worksheet" : ""}`}
                     className="block h-full rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 transition-[border-color,transform] hover:-translate-y-0.5 hover:border-[var(--color-c6)]"
                   >
                     {inner}

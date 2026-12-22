@@ -45,6 +45,7 @@ export function Builder({
   types,
   pool,
   lite,
+  initialKind = "exam",
 }: {
   syllabus: BuilderSyllabus;
   tree: BuilderNode[];
@@ -52,12 +53,13 @@ export function Builder({
   types: BuilderType[];
   pool: BuilderPool;
   lite: LitePool;
+  initialKind?: "exam" | "worksheet";
 }) {
   const index = useMemo(() => buildTreeIndex(tree), [tree]);
   const topicsUsable = tree.some((n) => n.parent_id === null && n.questions > 0);
 
   const [entry, setEntry] = useState<Entry>("random");
-  const [kind, setKind] = useState<"exam" | "worksheet">("exam");
+  const [kind, setKind] = useState<"exam" | "worksheet">(initialKind);
   const [step, setStep] = useState<Step>(topicsUsable ? 2 : 3);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [topicMode, setTopicMode] = useState<TopicMode>("include");
@@ -335,7 +337,7 @@ export function Builder({
               return (
                 <li key={s.n}>
                   {s.n === 1 ? (
-                    <Link href="/generate" className={cls} aria-label={`change syllabus (now ${syllabus.code})`}>{content}</Link>
+                    <Link href={isWorksheet ? "/generate?kind=worksheet" : "/generate"} className={cls} aria-label={`change syllabus (now ${syllabus.code})`}>{content}</Link>
                   ) : (
                     <button type="button" className={cls} style={current ? { background: s.color } : undefined} aria-current={current ? "step" : undefined} onClick={() => setStep(s.n as Step)}>{content}</button>
                   )}

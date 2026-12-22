@@ -26,7 +26,7 @@ export type Tool = {
 
 export const TOOLS: Tool[] = [
   { key: "paper", title: "create an exam paper", blurb: "pick a syllabus, topics, marks and time. real past-paper questions, ready in a minute. free.", href: "/generate", cta: "build a paper", tone: "c2", sticker: "wand" },
-  { key: "worksheet", title: "make a worksheet", blurb: "a practice sheet on the topics you choose. choose \"worksheet\" under \"what is it?\". free.", href: "/generate", cta: "make a worksheet", tone: "c1", sticker: "pencil" },
+  { key: "worksheet", title: "make a worksheet", blurb: "a practice sheet on the topics you choose, no cover and no timer. free.", href: "/generate?kind=worksheet", cta: "make a worksheet", tone: "c1", sticker: "pencil" },
   { key: "papers", title: "my papers", blurb: "everything you built. open, tweak, download the pdf or the teacher copy.", href: "/papers", cta: "open my papers", tone: "c5", sticker: "memo" },
   { key: "solve", title: "solve a paper with AI", blurb: "the AI writes step-by-step worked solutions under every mark scheme on your teacher copy.", href: "/solve", cta: "solve a paper", tone: "c4", sticker: "brain", feature: "ai.answers", ai: true },
   { key: "ai-questions", title: "make AI questions", blurb: "pick a question and get fresh ones that test the same skill, with answers. always labelled AI-made.", href: "/ai-questions", cta: "make questions", tone: "c6", sticker: "crystal", feature: "ai.generate", ai: true },
