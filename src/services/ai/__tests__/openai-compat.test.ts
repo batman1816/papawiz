@@ -249,11 +249,14 @@ describe("pictures", () => {
 });
 
 describe("OpenRouter", () => {
-  it("asks for low thinking in OpenRouter's own format", async () => {
+  it("switches thinking off in OpenRouter's own format, unless asked otherwise", async () => {
     fetchMock.mockResolvedValueOnce(ok("{}"));
     await provider({ baseUrl: "https://openrouter.ai/api/v1" }).complete(req);
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
-    expect(body.reasoning).toEqual({ effort: "low" });
+    expect(body.reasoning).toEqual({ enabled: false });
     expect(body).not.toHaveProperty("reasoning_effort");
+    fetchMock.mockResolvedValueOnce(ok("{}"));
+    await provider({ baseUrl: "https://openrouter.ai/api/v1", reasoningEffort: "low" }).complete(req);
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body).reasoning).toEqual({ effort: "low" });
   });
 });

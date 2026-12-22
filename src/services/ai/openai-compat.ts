@@ -19,7 +19,8 @@ export type OpenAiCompatOptions = {
   /**
    * How hard a "thinking" model may think before answering (reasoning_effort). Thinking tokens count against
    * max_tokens, so a thinking model with a small limit can spend it all and send an empty answer.
-   * Default: "low" for Google's endpoint and OpenRouter, nothing for other providers. "" or "off" sends nothing.
+   * Default: "low" for Google's endpoint, "none" for OpenRouter (its free
+   * models can think for minutes; our prompts already hold the mark scheme), nothing for other providers. "" or "off" sends nothing.
    */
   reasoningEffort?: string | null;
   /** Test hook: how to wait between retries. */
@@ -92,7 +93,7 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
   const defaultTimeout = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const sleep = opts.sleep ?? realSleep;
   const isOpenRouter = /^https:\/\/openrouter\.ai(\/|$)/.test(baseUrl);
-  const configuredEffort = (opts.reasoningEffort ?? (baseUrl.includes("generativelanguage.googleapis.com") || isOpenRouter ? "low" : "")).trim().toLowerCase();
+  const configuredEffort = (opts.reasoningEffort ?? (baseUrl.includes("generativelanguage.googleapis.com") ? "low" : isOpenRouter ? "none" : "")).trim().toLowerCase();
   const effort = configuredEffort === "off" ? "" : configuredEffort;
 
   /** One request; the timeout covers the headers and the whole body. The key only ever goes in the Authorization header. */
@@ -168,7 +169,7 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
           max_tokens: maxTokens,
           temperature: 0.2,
           // OpenRouter has its own spelling of the same setting
-          ...(withEffort && effort ? (isOpenRouter ? { reasoning: { effort } } : { reasoning_effort: effort }) : {}),
+          ...(withEffort && effort ? (isOpenRouter ? { reasoning: effort === "none" ? { enabled: false } : { effort } } : { reasoning_effort: effort }) : {}),
           ...(req.json ? { response_format: { type: "json_object" } } : {}),
         });
       const timeout = req.timeoutMs ?? defaultTimeout;
@@ -179,6 +180,7 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
       let finish: string | undefined;
       // Up to three tries: drop reasoning_effort if the model refuses it; give a thinking model more room once.
       for (let attempt = 0; attempt < 3; attempt++) {
+        const sentAt = Date.now();
         const reply = await sendWithRetry("/chat/completions", { method: "POST", body: build(maxTokens, withEffort) }, timeout);
         if (!reply.ok) {
           if (reply.status === 400 && withEffort && effort && /reasoning/i.test(reply.text)) {
@@ -191,6 +193,10 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
         const choice = data.choices?.[0];
         text = contentText(choice?.message?.content).trim();
         finish = choice?.finish_reason;
+        // Sizes and timing only: never the prompt, the answer or the key.
+        if (process.env.NODE_ENV === "production") {
+          console.info(`[ai] ${data.model ?? model} ${Date.now() - sentAt}ms in=${data.usage?.prompt_tokens ?? "?"} out=${data.usage?.completion_tokens ?? "?"} max=${maxTokens} finish=${finish ?? "?"} chars=${text.length}`);
+        }
         if (!text && finish === "length" && maxTokens < MAX_OUTPUT_TOKENS) {
           maxTokens = Math.min(maxTokens * 4, MAX_OUTPUT_TOKENS);
           continue;
