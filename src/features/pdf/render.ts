@@ -10,6 +10,7 @@ import { PDFDocument, StandardFonts, degrees, rgb, type PDFEmbeddedPage, type PD
 import { instructionLines, sourceLong, typeLabel } from "@/features/papers/format";
 import { A4, CONTENT, MARGIN, SPACING, centredRotatedText, formatDuration, gridCells, gridRows, layoutQuestions, type QuestionBox } from "./layout";
 import { buildAnswerLines, type AnswerFont, type AnswerLine } from "./answer";
+import { aiMcqKey, aiSourceLine, buildAiAnswerLines, buildAiQuestionLines } from "./ai-item";
 import { buildSolutionLines } from "./solution";
 import { createBrandPainter, logoPlacement, type BrandPainter, type PdfBranding } from "./branding";
 import { toWinAnsi, truncateToWidth, wrapText } from "./text";
@@ -81,6 +82,7 @@ function fontOf(f: Fonts, name: AnswerFont): PDFFont {
 function answerLinesFor(data: RenderData, f: Fonts, mode: "teacher" | "markscheme", textWidth: number): AnswerLine[][] {
   const measure = (font: AnswerFont, size: number, t: string) => fontOf(f, font).widthOfTextAtSize(t, size);
   return data.items.map((item, i) => {
+    if (item.ai) return buildAiAnswerLines(item, { number: i + 1, mode, width: textWidth }, measure); // AI-made: see ai-item.ts
     const lines = buildAnswerLines(item, { number: i + 1, mode, width: textWidth }, measure);
     // Only the teacher copy carries the AI worked solution, straight after the mark scheme block.
     return mode === "teacher" ? [...lines, ...buildSolutionLines(item, { width: textWidth }, measure)] : lines;
@@ -305,11 +307,17 @@ async function drawPaper(
   }
 
   const blockPad = 10;
-  const lines = teacher ? answerLinesFor(data, fonts, "teacher", CONTENT.width - blockPad * 2) : [];
+  const teacherLines = teacher ? answerLinesFor(data, fonts, "teacher", CONTENT.width - blockPad * 2) : [];
+  // AI-made questions have no crop: their text is typeset as rows (ai-item.ts), followed by the answer block on the teacher copy.
+  const measureLine = (font: AnswerFont, size: number, t: string) => fontOf(fonts, font).widthOfTextAtSize(t, size);
+  const lines: AnswerLine[][] = data.items.map((item, i) =>
+    item.ai ? [...buildAiQuestionLines(item, { number: i + 1, width: CONTENT.width }, measureLine), ...(teacherLines[i] ?? [])] : (teacherLines[i] ?? []),
+  );
   const boxes: QuestionBox[] = data.items.map((item, i) => {
     const segs = segments[i];
     const numberX = cropAsset(item)?.meta?.number_x_pt ?? null;
-    const base = { numberX, badge: isRemarked(item), rows: teacher ? rowsOf(lines[i]!) : undefined };
+    const base = { numberX, badge: isRemarked(item) && !item.ai, rows: teacher || item.ai ? rowsOf(lines[i]!) : undefined };
+    if (item.ai) return { ...base, segments: [] };
     if (!segs) return { ...base, segments: [{ ...PLACEHOLDER }] };
     return { ...base, segments: segs.map((s) => ({ width: s.width, height: s.height, x: s.x })) };
   });
@@ -345,7 +353,7 @@ async function drawPaper(
     }
   }
 
-  if (teacher) drawAnswerBlocks(questionPages, layout.rowPlacements, lines, fonts, true);
+  if (teacher || data.items.some((i) => i.ai)) drawAnswerBlocks(questionPages, layout.rowPlacements, lines, fonts, teacher);
 
   if (teacher) {
     const before = doc.getPageCount();
@@ -372,7 +380,7 @@ function drawAnswerBlocks(pages: PDFPage[], rows: ReturnType<typeof layoutQuesti
     const extents = new Map<string, { page: number; solution: boolean; min: number; max: number }>();
     rows.forEach((r, i) => {
       const line = lineOf(i);
-      if (line?.spacer) return;
+      if (line?.spacer || line?.block === "question") return;
       const solution = line?.block === "solution";
       const key = `${r.question}:${r.page}:${solution}`;
       const e = extents.get(key) ?? { page: r.page, solution, min: Infinity, max: -Infinity };
@@ -395,8 +403,9 @@ function drawAnswerBlocks(pages: PDFPage[], rows: ReturnType<typeof layoutQuesti
   rows.forEach((r, i) => {
     const page = pages[r.page]!;
     if (r.row < 0) {
-      const solution = lineOf(i)?.block === "solution";
-      text(page, `${solution ? "Worked solution" : "Answer / mark scheme"}, question ${r.question + 1} (continued)`, CONTENT.left + pad, baselineIn(r.y, r.height, 8.5), 8.5, f.italic, GREY);
+      const block = lineOf(i)?.block;
+      const label = block === "solution" ? "Worked solution" : block === "question" ? "Question" : "Answer / mark scheme";
+      text(page, `${label}${block === "question" ? " " : ", question "}${r.question + 1} (continued)`, CONTENT.left + (block === "question" ? 0 : pad), baselineIn(r.y, r.height, 8.5), 8.5, f.italic, GREY);
       return;
     }
     const line = lines[r.question]![r.row]!;
@@ -404,8 +413,25 @@ function drawAnswerBlocks(pages: PDFPage[], rows: ReturnType<typeof layoutQuesti
     if (!tinted && line.heading && r.question > 0) {
       page.drawLine({ start: { x: CONTENT.left, y: r.y + r.height + 3 }, end: { x: CONTENT.right, y: r.y + r.height + 3 }, thickness: 0.5, color: LIGHT });
     }
-    text(page, line.text, CONTENT.left + pad + line.indent, baselineIn(r.y, r.height, line.size), line.size, fontOf(f, line.font), line.grey ? GREY : INK);
+    const x = CONTENT.left + (line.block === "question" ? 0 : pad) + line.indent;
+    const base = baselineIn(r.y, r.height, line.size);
+    text(page, line.text, x, base, line.size, fontOf(f, line.font), line.grey ? GREY : INK);
+    drawAiLineExtras(page, line, f, x, base);
   });
+}
+
+/** What an AI question line adds to its text: number, "AI-made" tag, [marks] at the right edge, a ruled answer line. */
+function drawAiLineExtras(page: PDFPage, line: AnswerLine, f: Fonts, x: number, base: number) {
+  if (line.num) text(page, line.num, CONTENT.left, base, 11.5, f.number);
+  if (line.tag) {
+    const w = width(f.bold, line.text, line.size) + 6;
+    page.drawRectangle({ x: x - 3, y: base - 2.5, width: w, height: line.size + 4, borderColor: GREY, borderWidth: 0.5 });
+  }
+  if (line.marks !== undefined) {
+    const label = `[${line.marks}]`;
+    text(page, label, CONTENT.right - width(f.regular, label, line.size), base, line.size, f.regular);
+  }
+  if (line.rule) page.drawLine({ start: { x, y: base - 3 }, end: { x: CONTENT.right, y: base - 3 }, thickness: 0.5, color: LIGHT });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -573,7 +599,7 @@ function drawTeacherBackMatter(doc: PDFDocument, data: RenderData, f: Fonts) {
 
   // Multiple-choice keys as a grid
   const keys = data.items
-    .map((item, i) => ({ n: i + 1, item, key: item.answers.find((a) => a.type === "mcq_key")?.value?.trim() ?? null }))
+    .map((item, i) => ({ n: i + 1, item, key: item.answers.find((a) => a.type === "mcq_key")?.value?.trim() ?? aiMcqKey(item) }))
     .filter((k) => k.item.type === "multiple_choice" || k.key);
   if (keys.length > 0) {
     line("Multiple choice answers", 11, f.bold);
@@ -607,8 +633,8 @@ function drawTeacherBackMatter(doc: PDFDocument, data: RenderData, f: Fonts) {
   y -= 2;
   const s = data.syllabus;
   data.items.forEach((item, i) => {
-    const facts = [item.difficulty ?? "", typeLabel(item.type)].filter(Boolean).join(", ");
-    const src = sourceLong(s ? (s.board_short ?? s.board) : null, s?.code ?? null, item.source, item.question_number);
+    const facts = item.ai ? "" : [item.difficulty ?? "", typeLabel(item.type)].filter(Boolean).join(", ");
+    const src = item.ai ? aiSourceLine(item) : sourceLong(s ? (s.board_short ?? s.board) : null, s?.code ?? null, item.source, item.question_number);
     line(`${i + 1}.  ${src}${facts ? ` (${facts})` : ""}`, 9, f.regular, GREY, 0, 12.5);
   });
 }

@@ -18,8 +18,13 @@ export type AnswerLine = {
   keepNext?: boolean;
   /** The block heading. */
   heading?: boolean;
-  /** Which shaded block the line belongs to. Absent: the mark scheme / answer block. */
-  block?: "solution";
+  /** Which shaded block the line belongs to. Absent: the mark scheme / answer block. "question" is an AI question's own text (ai-item.ts): never shaded. */
+  block?: "solution" | "question";
+  /** AI question lines: [marks] drawn at the right edge, a ruled answer line, the small "AI-made" tag, the question number at the left. */
+  marks?: number;
+  rule?: boolean;
+  tag?: boolean;
+  num?: string;
   /** Empty gap between two blocks: takes room, draws nothing, is not part of either block. */
   spacer?: boolean;
 };

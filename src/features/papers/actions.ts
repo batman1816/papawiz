@@ -20,6 +20,7 @@ import {
 } from "@/services/exam-engine";
 import { itemFromUnit } from "@/services/exam-engine/paper";
 import { emptyRemovalCounts } from "@/services/exam-engine/pool";
+import { mergeAiItems, slotKey, toSaveItems, type PaperSlot } from "@/features/aiq/merge";
 import { loadPaperView, type PaperView } from "./view";
 
 export type EditResponse = { ok: true; view: PaperView; message?: string } | { ok: false; message: string };
@@ -33,7 +34,18 @@ const EditsSchema = z.object({
   instructions: z.array(z.string().trim().max(300)).max(20),
   kind: z.enum(["exam", "worksheet"]).optional(),
   items: z
-    .array(z.object({ questionId: z.guid(), locked: z.boolean(), marksOverride: z.number().int().min(1, { error: "marks start at 1." }).max(100, { error: "marks can't go over 100." }).nullable().optional() }))
+    .array(
+      z
+        .object({
+          /** A past-paper question... */
+          questionId: z.guid().nullable().optional(),
+          /** ...or an AI-made one. Exactly one of the two. */
+          aiQuestionId: z.guid().nullable().optional(),
+          locked: z.boolean(),
+          marksOverride: z.number().int().min(1, { error: "marks start at 1." }).max(100, { error: "marks can't go over 100." }).nullable().optional(),
+        })
+        .refine((i) => Boolean(i.questionId) !== Boolean(i.aiQuestionId), { error: "something is off with that question. reload the page." }),
+    )
     .min(1, { error: "a paper needs at least one question." })
     .max(200),
 });
@@ -47,14 +59,22 @@ type Row = {
   seed: number | null;
   target_marks: number | null;
   duration_minutes: number | null;
-  generated_paper_items: Array<{ position: number; question_id: string | null; locked: boolean; marks: number; marks_override: number | null }>;
+  generated_paper_items: Array<{ position: number; question_id: string | null; ai_question_id: string | null; locked: boolean; marks: number; marks_override: number | null }>;
 };
+
+/** The paper's items in order, past-paper and AI-made alike, with their lock and re-mark. */
+function slotsOf(row: Row): PaperSlot[] {
+  return row.generated_paper_items.map((i) => ({ questionId: i.question_id, aiQuestionId: i.ai_question_id, locked: i.locked, marksOverride: i.marks_override }));
+}
+
+/** Marks the AI-made questions bring (the engine only knows the past-paper ones). */
+const aiMarksOf = (row: Row) => row.generated_paper_items.filter((i) => i.ai_question_id).reduce((a, i) => a + i.marks, 0);
 
 async function loadRow(paperId: string, userId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("generated_papers")
-    .select("id, title, syllabus_version_id, request, seed, target_marks, duration_minutes, generated_paper_items(position, question_id, locked, marks, marks_override)")
+    .select("id, title, syllabus_version_id, request, seed, target_marks, duration_minutes, generated_paper_items(position, question_id, ai_question_id, locked, marks, marks_override)")
     .eq("id", paperId)
     .eq("user_id", userId)
     .maybeSingle<Row>();
@@ -131,7 +151,11 @@ function paperFromRow(row: Row, pool: CandidateUnit[], request: GenerateRequestI
 }
 
 async function engineContext(row: Row) {
-  const request = requestFor(row);
+  // The engine fills only the marks the AI-made questions don't already take (and never less than the past-paper ones have now).
+  const stored = requestFor(row);
+  const ai = aiMarksOf(row);
+  const pastNow = row.generated_paper_items.filter((i) => i.question_id).reduce((a, i) => a + i.marks, 0);
+  const request = ai > 0 ? { ...stored, targetMarks: Math.max(1, stored.targetMarks - ai, pastNow) } : stored;
   const sources = request.sources;
   const [rows, tree, types] = await Promise.all([
     loadPoolRows(row.syllabus_version_id, sources?.years ?? null, sources?.paperNumbers ?? null),
@@ -163,9 +187,10 @@ export async function savePaperEdits(paperId: string, raw: PaperEdits): Promise<
     const { supabase, row } = await loadRow(paperId, user.id);
     if (!row) return { ok: false, message: "paper not found." };
     // Edits may only drop, reorder or (un)lock questions already in the paper.
-    const current = new Set(row.generated_paper_items.map((i) => i.question_id));
-    const ids = edits.items.map((i) => i.questionId);
-    if (new Set(ids).size !== ids.length || ids.some((q) => !current.has(q))) {
+    const current = new Set(slotsOf(row).map(slotKey));
+    const slots: PaperSlot[] = edits.items.map((i) => ({ questionId: i.questionId ?? null, aiQuestionId: i.aiQuestionId ?? null, locked: i.locked, marksOverride: i.marksOverride ?? null }));
+    const keys = slots.map(slotKey);
+    if (new Set(keys).size !== keys.length || keys.some((k) => !current.has(k))) {
       return { ok: false, message: "this paper changed somewhere else. reload the page." };
     }
     const request = requestFor(row, edits);
@@ -177,7 +202,7 @@ export async function savePaperEdits(paperId: string, raw: PaperEdits): Promise<
         instructions: cleanInstructions(edits.instructions),
         request: storedRequest(row, request),
         ...(edits.kind ? { kind: edits.kind } : {}),
-        items: edits.items.map((i) => ({ question_id: i.questionId, locked: i.locked, marks_override: i.marksOverride ?? null })),
+        items: toSaveItems(slots),
       },
     });
     if (error) return { ok: false, message: "couldn't save that. try again." };
@@ -207,9 +232,11 @@ export async function replaceQuestion(paperId: string, raw: z.input<typeof Repla
     const pool = ctx.pool.filter((u) => inPaper.has(u.questionId) || !avoid.has(u.questionId));
     const { paper, replacement } = replaceItem(pool, ctx.request, ctx.paper, target.unitId, ctx.opts);
     if (!replacement) return { ok: false, message: "no other question fits there (same settings, without going over your total)." };
+    // AI-made questions stay exactly where they are: the engine only knows the past-paper ones.
+    const pastNow: PaperSlot[] = paper.items.map((i) => ({ questionId: i.questionId, aiQuestionId: null, locked: i.locked, marksOverride: overrideOf(row, i.questionId) }));
     const { error } = await supabase.rpc("save_paper", {
       p_paper: paperId,
-      p: { items: paper.items.map((i) => ({ question_id: i.questionId, locked: i.locked, marks_override: overrideOf(row, i.questionId) })) },
+      p: { items: toSaveItems(mergeAiItems(slotsOf(row), pastNow)) },
     });
     if (error) return { ok: false, message: "couldn't save that. try again." };
     return await finish(paperId, user.id, `swapped question ${target.number}.`);
@@ -226,23 +253,64 @@ export async function rerollUnlocked(paperId: string): Promise<EditResponse> {
   try {
     const { supabase, row } = await loadRow(paperId, user.id);
     if (!row) return { ok: false, message: "paper not found." };
+    const aiCount = row.generated_paper_items.filter((i) => i.ai_question_id).length;
+    if (row.generated_paper_items.length === aiCount) return { ok: false, message: "this paper only has AI-made questions, and rerolling never touches those. add or remove questions by hand." };
     const ctx = await engineContext(row);
     const result = regenerate(ctx.pool, ctx.request, ctx.paper, ctx.opts);
     if (result.items.length === 0) return { ok: false, message: "the bank couldn't make a fresh set with these settings." };
+    // AI-made questions are always kept, in their places; the engine's questions fill the rest.
+    const pastNow: PaperSlot[] = result.items.map((i) => ({ questionId: i.questionId, aiQuestionId: null, locked: i.locked, marksOverride: i.locked ? overrideOf(row, i.questionId) : null }));
     const { error } = await supabase.rpc("save_paper", {
       p_paper: paperId,
       p: {
         seed: result.seed,
-        request: storedRequest(row, { ...ctx.request, seed: result.seed }),
+        request: storedRequest(row, { ...requestFor(row), seed: result.seed }),
         shortfall: result.shortfall.length > 0 ? result.shortfall : null,
-        items: result.items.map((i) => ({ question_id: i.questionId, locked: i.locked, marks_override: i.locked ? overrideOf(row, i.questionId) : null })),
+        items: toSaveItems(mergeAiItems(slotsOf(row), pastNow)),
       },
     });
     if (error) return { ok: false, message: "couldn't save that. try again." };
     const locked = result.items.filter((i) => i.locked).length;
-    return await finish(paperId, user.id, locked > 0 ? `rerolled. kept your ${locked} locked.` : "rerolled the whole paper.");
+    const aiNote = aiCount > 0 ? ` your ${aiCount} AI-made question${aiCount === 1 ? "" : "s"} stayed put.` : "";
+    return await finish(paperId, user.id, (locked > 0 ? `rerolled. kept your ${locked} locked.` : "rerolled the whole paper.") + aiNote);
   } catch {
     return { ok: false, message: "couldn't reach the question bank. try again." };
+  }
+}
+
+const AddAiSchema = z.object({ aiQuestionId: z.guid(), replaceQuestionId: z.guid().nullish() });
+
+/**
+ * Puts one of the caller's AI-made questions into a paper: at the end, or in place of a past-paper question
+ * (`replaceQuestionId`). Everything else in the paper, AI-made questions included, is passed through unchanged.
+ */
+export async function addAiQuestionToPaper(paperId: string, raw: z.input<typeof AddAiSchema>): Promise<EditResponse> {
+  const user = await getUser();
+  if (!user) return { ok: false, message: "you're signed out. sign in again." };
+  if (!id.safeParse(paperId).success) return { ok: false, message: "paper not found." };
+  const parsed = AddAiSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: "couldn't read that request." };
+  const { aiQuestionId, replaceQuestionId } = parsed.data;
+  try {
+    const { supabase, row } = await loadRow(paperId, user.id);
+    if (!row) return { ok: false, message: "paper not found." };
+    const { data: mine } = await supabase.from("ai_generated_questions").select("id").eq("id", aiQuestionId).eq("user_id", user.id).maybeSingle();
+    if (!mine) return { ok: false, message: "that AI question isn't there anymore." };
+    const slots = slotsOf(row);
+    if (slots.some((s) => s.aiQuestionId === aiQuestionId)) return { ok: false, message: "that question is already in this paper." };
+    if (slots.length >= 200) return { ok: false, message: "a paper can have up to 200 questions." };
+    const added: PaperSlot = { questionId: null, aiQuestionId, locked: false, marksOverride: null };
+    let next: PaperSlot[];
+    if (replaceQuestionId) {
+      const at = slots.findIndex((s) => s.questionId === replaceQuestionId);
+      if (at < 0) return { ok: false, message: "that question isn't in this paper anymore. reload the page." };
+      next = slots.map((s, i) => (i === at ? added : s));
+    } else next = [...slots, added];
+    const { error } = await supabase.rpc("save_paper", { p_paper: paperId, p: { items: toSaveItems(next) } });
+    if (error) return { ok: false, message: "couldn't save that. try again." };
+    return await finish(paperId, user.id, replaceQuestionId ? "swapped in the AI-made question." : "added the AI-made question at the end.");
+  } catch {
+    return { ok: false, message: "couldn't reach the database. try again." };
   }
 }
 
@@ -268,14 +336,14 @@ export async function duplicatePaper(paperId: string): Promise<{ ok: false; mess
     const supabase = await createClient();
     const { data: row, error } = await supabase
       .from("generated_papers")
-      .select("title, syllabus_version_id, request, seed, engine_version, target_marks, duration_minutes, instructions, shortfall, kind, generated_paper_items(position, question_id, locked, marks_override)")
+      .select("title, syllabus_version_id, request, seed, engine_version, target_marks, duration_minutes, instructions, shortfall, kind, generated_paper_items(position, question_id, ai_question_id, locked, marks_override)")
       .eq("id", paperId)
       .eq("user_id", user.id)
       .maybeSingle();
     if (error || !row) return { ok: false, message: "paper not found." };
-    const items = [...(row.generated_paper_items as Array<{ position: number; question_id: string | null; locked: boolean; marks_override: number | null }>)]
+    const items = [...(row.generated_paper_items as Array<{ position: number; question_id: string | null; ai_question_id: string | null; locked: boolean; marks_override: number | null }>)]
       .sort((a, b) => a.position - b.position)
-      .filter((i) => i.question_id);
+      .filter((i) => i.question_id || i.ai_question_id);
     const title = `${String(row.title).slice(0, 112)} (copy)`;
     const { data, error: saveError } = await supabase.rpc("save_paper", {
       p_paper: null,
@@ -290,7 +358,7 @@ export async function duplicatePaper(paperId: string): Promise<{ ok: false; mess
         instructions: row.instructions,
         shortfall: row.shortfall,
         kind: row.kind,
-        items: items.map((i) => ({ question_id: i.question_id, locked: i.locked, marks_override: i.marks_override })),
+        items: toSaveItems(items.map((i) => ({ questionId: i.question_id, aiQuestionId: i.ai_question_id, locked: i.locked, marksOverride: i.marks_override }))),
       },
     });
     if (saveError || typeof data !== "string") return { ok: false, message: "couldn't copy it. try again." };
