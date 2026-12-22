@@ -8,6 +8,8 @@ export const MAX_RETRIES = 2;
 /** Longest we wait because a provider asked us to (Retry-After). */
 export const MAX_RETRY_WAIT_MS = 20_000;
 const BACKOFF_MS = [1_000, 2_000];
+/** Free models fail in short bursts: wait them out a little longer. */
+const FREE_BACKOFF_MS = [3_000, 12_000];
 /** The most output we will ever ask for when a thinking model runs out of room. */
 export const MAX_OUTPUT_TOKENS = 16_384;
 
@@ -59,7 +61,7 @@ type ChatBody = {
   choices?: Array<{ message?: { content?: unknown }; finish_reason?: string }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
   model?: string;
-  error?: { message?: string } | string;
+  error?: { message?: string; metadata?: { provider_name?: string; raw?: unknown } } | string;
 };
 
 function contentText(content: unknown): string {
@@ -82,7 +84,12 @@ function errorDetail(reply: Reply): string {
     const first = Array.isArray(body) ? body[0] : body;
     const e = first?.error;
     const msg = typeof e === "string" ? e : e?.message;
-    return typeof msg === "string" ? msg.replace(/\s+/g, " ").slice(0, 200) : "";
+    // OpenRouter hides the real cause ("Provider returned error") in metadata: who failed and what they said
+    const meta = typeof e === "object" ? e?.metadata : undefined;
+    const raw = typeof meta?.raw === "string" ? meta.raw : "";
+    const said = /"message"\s*:\s*"([^"]{1,160})/.exec(raw)?.[1] ?? raw.slice(0, 160);
+    const cause = [meta?.provider_name, said].filter(Boolean).join(": ");
+    return [typeof msg === "string" ? msg : "", cause ? `(${cause})` : ""].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 260);
   } catch {
     return "";
   }
@@ -135,9 +142,9 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
   }
 
   /** send() with up to MAX_RETRIES retries on 429 and 5xx. */
-  async function sendWithRetry(path: string, init: { method: "GET" | "POST"; body?: string }, timeoutMs: number): Promise<Reply> {
+  async function sendWithRetry(path: string, init: { method: "GET" | "POST"; body?: string | ((attempt: number) => string) }, timeoutMs: number, backoff = BACKOFF_MS): Promise<Reply> {
     for (let attempt = 0; ; attempt++) {
-      const reply = await send(path, init, timeoutMs);
+      const reply = await send(path, { method: init.method, body: typeof init.body === "function" ? init.body(attempt) : init.body }, timeoutMs);
       const retryable = reply.status === 429 || reply.status >= 500;
       if (!retryable) return reply;
       if (attempt >= MAX_RETRIES) {
@@ -150,7 +157,7 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
           reply.status,
         );
       }
-      await sleep(Math.min(parseRetryAfter(reply.retryAfter) ?? BACKOFF_MS[attempt] ?? 2_000, MAX_RETRY_WAIT_MS));
+      await sleep(Math.min(parseRetryAfter(reply.retryAfter) ?? backoff[attempt] ?? 2_000, MAX_RETRY_WAIT_MS));
     }
   }
 
@@ -167,10 +174,12 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
     async complete(req: AiRequest): Promise<AiCompletion> {
       if (!model) throw new AiError("not_configured", "no AI model is chosen (set one on /admin/ai or set AI_MODEL)");
       const standIns = isOpenRouter ? freeStandIns(model, Boolean(req.images?.length)) : [];
-      const build = (maxTokens: number, withEffort: boolean) =>
+      // every retry starts with another free model, so one that is down is not asked three times
+      const lead = (attempt: number) => (standIns.length > 1 ? standIns.map((_, i) => standIns[(i + attempt) % standIns.length]!) : []);
+      const build = (maxTokens: number, withEffort: boolean) => (attempt: number) =>
         JSON.stringify({
-          model,
-          ...(standIns.length > 1 ? { models: standIns } : {}),
+          model: lead(attempt)[0] ?? model,
+          ...(standIns.length > 1 ? { models: lead(attempt) } : {}),
           messages: [
             { role: "system", content: req.system },
             {
@@ -195,7 +204,7 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
       // Up to three tries: drop reasoning_effort if the model refuses it; give a thinking model more room once.
       for (let attempt = 0; attempt < 3; attempt++) {
         const sentAt = Date.now();
-        const reply = await sendWithRetry("/chat/completions", { method: "POST", body: build(maxTokens, withEffort) }, timeout);
+        const reply = await sendWithRetry("/chat/completions", { method: "POST", body: build(maxTokens, withEffort) }, timeout, standIns.length > 1 ? FREE_BACKOFF_MS : BACKOFF_MS);
         if (!reply.ok) {
           if (reply.status === 400 && withEffort && effort && /reasoning/i.test(reply.text)) {
             withEffort = false;

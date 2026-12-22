@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { ADMIN_ONLY, friendlyDbError, type ActionState } from "@/lib/action-state";
 import { getAccount, getUser, isStaff, type Account } from "@/lib/auth";
+import { reportErrorText } from "@/features/reports/errors";
 import { createClient } from "@/lib/supabase/server";
 import {
   claimSchema,
@@ -18,9 +19,10 @@ import {
   paymentSchema,
   pricesSchema,
   reviewItemSchema,
-  reviewQuestionSchema,
+  reviewOneSchema,
+  bulkReviewSchema,
+  undoBatchSchema,
   restoreQuestionSchema,
-  approveAllSchema,
   settingsIssues,
 } from "./schemas";
 
@@ -166,11 +168,14 @@ export async function setMessageStatusAction(_prev: ActionState, form: FormData)
 
 // ---- review ------------------------------------------------------------------------------
 
-export async function reviewQuestionAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+export type ReviewOneResult = { ok: true; message: string } | { ok: false; message: string };
+
+/** Approve or reject one waiting question (the buttons and the keyboard on the review page). */
+export async function reviewOneAction(input: { questionId: string; decision: "approve" | "reject" }): Promise<ReviewOneResult> {
   const g = await staffGuard();
-  if (!g.ok) return g.state;
-  const parsed = reviewQuestionSchema.safeParse({ question_id: form.get("question_id"), decision: form.get("decision") });
-  if (!parsed.success) return { error: first(parsed.error) };
+  if (!g.ok) return { ok: false, message: g.state.error ?? "not allowed." };
+  const parsed = reviewOneSchema.safeParse({ question_id: input.questionId, decision: input.decision });
+  if (!parsed.success) return { ok: false, message: first(parsed.error) };
   const approve = parsed.data.decision === "approve";
   const now = new Date().toISOString();
 
@@ -182,13 +187,14 @@ export async function reviewQuestionAction(_prev: ActionState, form: FormData): 
     .select("id");
   if (error) {
     if (error.code === "23514") {
-      return { error: "can't approve yet: its licence isn't verified (it must be permitted, licensed or owner-authorised). fix the licence first." };
+      return { ok: false, message: "can't approve yet: its licence isn't verified (it must be permitted, licensed or owner-authorised). fix the licence first." };
     }
-    return { error: friendlyDbError(error, "couldn't save that review. try again.") };
+    return { ok: false, message: friendlyDbError(error, "couldn't save that review. try again.") };
   }
   if (!data || data.length === 0) {
     return {
-      error: isStaff(g.account, ["reviewer", "content_editor", "admin"])
+      ok: false,
+      message: isStaff(g.account, ["reviewer", "content_editor", "admin"])
         ? "it's not waiting for review anymore (someone got there first?). refresh the page."
         : "only reviewers and content editors can approve questions.",
     };
@@ -202,9 +208,8 @@ export async function reviewQuestionAction(_prev: ActionState, form: FormData): 
     .eq("entity_id", parsed.data.question_id)
     .eq("status", "open");
 
-  revalidatePath("/admin/review");
   revalidatePath("/admin");
-  return { message: approve ? "approved ✅" : "rejected." };
+  return { ok: true, message: approve ? "approved ✅" : "rejected." };
 }
 
 /** Undo a reject: the question goes back to the review queue, untouched. */
@@ -226,57 +231,54 @@ export async function restoreQuestionAction(_prev: ActionState, form: FormData):
   return { message: "restored. it's back in the queue ✅" };
 }
 
-const APPROVABLE_LICENCES = ["permitted", "licensed", "owner_authorised"];
-const BATCH = 100;
-
 /**
- * Approve every waiting question that can be approved: licence is fine and it has a crop to print.
- * Others stay in the queue and are counted in the reply. Up to 1,000 per click.
+ * Approve or reject every waiting question that matches the review filter on screen. The person saw (and, over 100, typed)
+ * the number: the database refuses if the list changed since. Everything it changes is saved as a restore point.
  */
-export async function approveAllAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+export async function bulkReviewAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const g = await staffGuard();
   if (!g.ok) return g.state;
-  const parsed = approveAllSchema.safeParse({ confirm: form.get("confirm") });
+  const opt = (k: string) => (form.get(k) ? String(form.get(k)) : undefined);
+  const parsed = bulkReviewSchema.safeParse({
+    action: form.get("action"),
+    board: opt("board"),
+    subject: opt("subject"),
+    paper: opt("paper"),
+    reason: opt("reason"),
+    expected: form.get("expected"),
+    typed: opt("typed"),
+    label: form.get("label") ?? "",
+  });
   if (!parsed.success) return { error: first(parsed.error) };
-
-  const { data: ready, error: readError } = await g.supabase
-    .from("questions")
-    .select("id, question_assets!inner(id)")
-    .eq("status", "needs_review")
-    .in("licence_status", APPROVABLE_LICENCES)
-    .limit(1000);
-  if (readError) return { error: friendlyDbError(readError, "couldn't read the queue. try again.") };
-  const ids = [...new Set((ready ?? []).map((r) => r.id as string))];
-  if (ids.length === 0) return { error: "nothing to approve: every waiting question needs a licence fix or a crop first." };
-
-  const now = new Date().toISOString();
-  let approved = 0;
-  for (let i = 0; i < ids.length; i += BATCH) {
-    const chunk = ids.slice(i, i + BATCH);
-    const { data, error } = await g.supabase
-      .from("questions")
-      .update({ status: "approved", verified_at: now, verified_by: g.userId })
-      .in("id", chunk)
-      .eq("status", "needs_review")
-      .select("id");
-    if (error) {
-      revalidatePath("/admin/review");
-      return { error: `approved ${approved} before an error stopped it. ${friendlyDbError(error, "try again.")}` };
-    }
-    approved += data?.length ?? 0;
-    await g.supabase
-      .from("review_items")
-      .update({ status: "resolved", resolved_by: g.userId, resolved_at: now })
-      .eq("entity_type", "question")
-      .in("entity_id", chunk)
-      .eq("status", "open");
-  }
-  if (approved === 0) return { error: "nothing was approved. only reviewers and content editors can approve questions." };
-
-  const { count } = await g.supabase.from("questions").select("id", { count: "exact", head: true }).eq("status", "needs_review");
+  const d = parsed.data;
+  const { data, error } = await g.supabase.rpc("review_apply", {
+    p_action: d.action,
+    p_board: d.board ?? null,
+    p_subject: d.subject ?? null,
+    p_paper: d.paper ?? null,
+    p_reason: d.reason ?? null,
+    p_expected: d.expected,
+    p_label: d.label,
+  });
+  if (error) return { error: reportErrorText(error, "couldn't do that. nothing changed, try again.") };
+  const changed = (data as { changed?: number } | null)?.changed ?? 0;
   revalidatePath("/admin/review");
   revalidatePath("/admin");
-  return { message: `approved ${approved} ✅${count ? ` ${count} still waiting (they need a licence fix or a crop).` : ""}` };
+  return { message: `${d.action === "approve" ? "approved" : "rejected"} ${changed} ✅ it's saved in restore points below: undo it there if it was a mistake.` };
+}
+
+/** Put a bulk action's questions back in the queue (only the last 10 batches). */
+export async function undoBatchAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const g = await staffGuard();
+  if (!g.ok) return g.state;
+  const parsed = undoBatchSchema.safeParse({ batch_id: form.get("batch_id") });
+  if (!parsed.success) return { error: first(parsed.error) };
+  const { data, error } = await g.supabase.rpc("review_undo", { p_batch: parsed.data.batch_id });
+  if (error) return { error: reportErrorText(error, "couldn't undo that. try again.") };
+  const r = (data ?? {}) as { restored?: number; skipped?: number };
+  revalidatePath("/admin/review");
+  revalidatePath("/admin");
+  return { message: `undone ✅ ${r.restored ?? 0} back in the queue${r.skipped ? `, ${r.skipped} left alone because they changed since` : ""}.` };
 }
 
 export async function resolveReviewItemAction(_prev: ActionState, form: FormData): Promise<ActionState> {

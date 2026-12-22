@@ -6,6 +6,7 @@ import { TemplatePicker, type PickerTemplate } from "@/features/branding/Templat
 import { cn } from "@/lib/cn";
 import Link from "next/link";
 import { AiQuestionCard } from "@/features/aiq/AiQuestionCard";
+import { ReportButton } from "@/features/reports/ReportButton";
 import { RemakePanel } from "@/features/aiq/RemakePanel";
 import { addAiQuestionToPaper, deletePaper, duplicatePaper, replaceQuestion, rerollUnlocked, savePaperEdits, type EditResponse } from "./actions";
 import { DEFAULT_INSTRUCTIONS, difficultyLabel, typeLabel } from "./format";
@@ -222,6 +223,7 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
                         view ↗
                       </a>
                     ) : null}
+                    <ReportButton questionId={it.questionId} aiQuestionId={it.aiQuestionId} number={it.number} />
                   </div>
                   {!ai && canRemake && remakeKey === it.key && it.questionId ? (
                     <div id={`remake-${it.key}`} className="mt-4">

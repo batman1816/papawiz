@@ -7,6 +7,10 @@ How to go back, newest first. Every version of the site stays on Vercel, so goin
 
 | Name | When (UTC) | Commit | Vercel deployment | What it was |
 |---|---|---|---|---|
+| ai-retry | 2026-12-22 17:31 | 06b8dbc | dpl_HkAKq25myGHxJpvKB1ojazuxrwvP | Free AI retries with other free models |
+| review-fast | 2026-12-22 17:28 | 90bbf81 | dpl_6xjDmhJhHEpU3JnX7Vmcfz9SgJyX | Fast review queue with plain labels, phone layout fix |
+| reports | 2026-12-22 17:09 | fc7d1e0 | dpl_EXa9WhQtGnWi4absoqxXB2piy2st | Report button, review filters with undo, stricter photo marking |
+| stand-ins | 2026-12-22 14:17 | 87f34ee | dpl_3A6rVYqgSdR1qnZkRtMZohqmPJiU | Free backup AI models |
 | real-look | 2026-12-22 14:11 | 679aca2 | dpl_24hGu41HxVQDahz6jFgC1LYrs1qu | Real-looking papers and mark schemes |
 | ai-tools | 2026-12-22 14:03 | f89f646 | dpl_DPpXPBnKk1vonrNDAKRJ4gQEkrT7 | Account hub, AI tools and branding, old PDF look |
 | before-swarm | 2026-12-21 18:00 | 342eb10 | dpl_5X5D35c3N3dRY49dMVZL5XQUH8v9 | Worked solutions only, before the account hub |
@@ -18,3 +22,5 @@ Changes to existing data are listed here with the way back:
 |---|---|---|
 | 2026-12-22 | Unsure questions (importer confidence under 80%, let in by "accept all", not used in any paper) moved back to the review queue. The list is saved in `app_settings` key `restore.unsure_questions_dec`. | `update public.questions set status = 'approved' where status = 'needs_review' and id in (select (jsonb_array_elements_text(value -> 'ids'))::uuid from public.app_settings where key = 'restore.unsure_questions_dec');` |
 | 2026-12-22 | AI model for worked solutions set to Nemotron Ultra (was Super VL, which never answered in time). | Pick another on /admin/ai. |
+| 2026-12-22 | AI model for photo marking set to Gemma 4 31B free (was Super VL, which was down). | Pick another on /admin/ai. |
+| any | Bulk approve or reject in the review queue | "undo this batch" on /admin/review (last 10). |

@@ -1,29 +1,30 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Badge, Notice } from "@/components/ui/misc";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { AdminHeader } from "@/features/admin/AdminHeader";
-import { resolveReviewItemAction, restoreQuestionAction, reviewQuestionAction } from "@/features/admin/actions";
+import { resolveReviewItemAction, restoreQuestionAction } from "@/features/admin/actions";
 import { ApproveAll } from "@/features/admin/ApproveAll";
+import { RestorePoints, type BatchRow } from "@/features/reports/RestorePoints";
+import { ReviewDeck } from "@/features/reports/ReviewDeck";
+import { ReviewFilters } from "@/features/reports/ReviewFilters";
+import {
+  PAGE_SIZE,
+  describeFilter,
+  parseFacets,
+  parseReviewList,
+  parseReviewQuery,
+  reviewHref,
+  type ReviewFilter,
+} from "@/features/reports/review";
 import { isStaff, requireStaff } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format-date";
-import { SUPABASE_URL } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Review queue" };
 
 type One<T> = T | T[] | null;
-type QuestionRow = {
-  id: string;
-  question_number: string;
-  total_marks: number;
-  licence_status: string;
-  extraction_confidence: number | null;
-  created_at: string;
-  source_documents: One<{ file_name: string; kind: string }>;
-  exam_papers: One<{ paper_number: string; variant: string | null; title: string | null; exam_sessions: One<{ year: number; series: string }> }>;
-  syllabus_versions: One<{ version_label: string; syllabuses: One<{ code: string; title: string }> }>;
-  question_assets: { id: string; kind: string; storage_path: string; page_number: number | null }[];
-};
 type RejectedRow = {
   id: string;
   question_number: string;
@@ -32,7 +33,7 @@ type RejectedRow = {
   exam_papers: One<{ paper_number: string; variant: string | null; exam_sessions: One<{ year: number; series: string }> }>;
   syllabus_versions: One<{ syllabuses: One<{ code: string; title: string }> }>;
 };
-type ReviewItem = {
+type ReviewItemRow = {
   id: string;
   entity_type: string;
   entity_id: string;
@@ -41,17 +42,10 @@ type ReviewItem = {
   details: unknown;
   created_at: string;
 };
+type BatchDbRow = { id: string; actor_id: string | null; action: string; label: string; question_count: number; created_at: string; undone_at: string | null };
 
 const one = <T,>(v: One<T>): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
-const APPROVABLE = new Set(["permitted", "licensed", "owner_authorised"]);
-
-function assetUrl(path: string) {
-  return `${SUPABASE_URL}/storage/v1/object/public/question-assets/${path.split("/").map(encodeURIComponent).join("/")}`;
-}
-
-function words(s: string) {
-  return s.replace(/_/g, " ");
-}
+const words = (s: string) => s.replace(/_/g, " ");
 
 function detailText(details: unknown): string | null {
   if (!details || typeof details !== "object") return null;
@@ -62,58 +56,79 @@ function detailText(details: unknown): string | null {
   return text ? text.slice(0, 300) : null;
 }
 
-export default async function AdminReviewPage() {
+export default async function AdminReviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const account = await requireStaff("/admin/review");
   const canReview = isStaff(account, ["reviewer", "content_editor", "admin"]);
+  const query = parseReviewQuery(await searchParams);
+  const filter: ReviewFilter = { board: query.board, subject: query.subject, paper: query.paper, reason: query.reason };
   const supabase = await createClient();
 
-  const [qRes, iRes, rejRes, waitRes] = await Promise.all([
-    supabase
-      .from("questions")
-      .select(
-        "id,question_number,total_marks,licence_status,extraction_confidence,created_at," +
-          "source_documents(file_name,kind)," +
-          "exam_papers(paper_number,variant,title,exam_sessions(year,series))," +
-          "syllabus_versions!questions_syllabus_version_id_fkey(version_label,syllabuses(code,title))," +
-          "question_assets(id,kind,storage_path,page_number)",
-      )
-      .eq("status", "needs_review")
-      .order("created_at", { ascending: true })
-      .limit(50),
-    supabase
-      .from("review_items")
-      .select("id,entity_type,entity_id,reason,confidence,details,created_at")
-      .eq("status", "open")
-      .order("created_at", { ascending: true })
-      .limit(200),
+  const args = { p_board: filter.board ?? null, p_subject: filter.subject ?? null, p_paper: filter.paper ?? null, p_reason: filter.reason ?? null };
+  const [facetTry, listTry, rejRes, itemRes, batchRes] = await Promise.all([
+    supabase.rpc("review_facets", args),
+    supabase.rpc("review_list", { ...args, p_limit: PAGE_SIZE, p_offset: (query.page - 1) * PAGE_SIZE }),
     supabase
       .from("questions")
       .select("id,question_number,total_marks,updated_at,exam_papers(paper_number,variant,exam_sessions(year,series)),syllabus_versions!questions_syllabus_version_id_fkey(syllabuses(code,title))")
       .eq("status", "rejected")
       .order("updated_at", { ascending: false })
       .limit(20),
-    supabase.from("questions").select("id", { count: "exact", head: true }).eq("status", "needs_review"),
+    supabase
+      .from("review_items")
+      .select("id,entity_type,entity_id,reason,confidence,details,created_at")
+      .eq("status", "open")
+      .neq("entity_type", "question")
+      .order("created_at", { ascending: true })
+      .limit(100),
+    supabase.from("review_batches").select("id,actor_id,action,label,question_count,created_at,undone_at").order("created_at", { ascending: false }).limit(10),
   ]);
+
+  // the first load after a quiet spell reads from disk and can hit the time limit; the second is quick
+  const [facetRes, listRes] = await Promise.all([
+    facetTry.error ? supabase.rpc("review_facets", args) : facetTry,
+    listTry.error ? supabase.rpc("review_list", { ...args, p_limit: PAGE_SIZE, p_offset: (query.page - 1) * PAGE_SIZE }) : listTry,
+  ]);
+
+  const facets = parseFacets(facetRes.data);
+  const list = parseReviewList(listRes.data);
+  const pages = Math.max(1, Math.ceil(list.total / PAGE_SIZE));
+  // a stale address (the list got shorter): go to the last page instead of showing nothing
+  if (!listRes.error && list.items.length === 0 && list.total > 0 && query.page > 1) redirect(reviewHref({ ...filter, page: pages }));
+
   const rejected = (rejRes.data ?? []) as unknown as RejectedRow[];
-  const waitingTotal = waitRes.count ?? 0;
-  // the question's own picture only: the mark scheme cut-out is a separate asset
-  const questions = ((qRes.data ?? []) as unknown as QuestionRow[]).map((q) => ({
-    ...q,
-    question_assets: q.question_assets.filter((x) => x.kind !== "mark_scheme_crop"),
+  const otherItems = (itemRes.data ?? []) as ReviewItemRow[];
+  const batchRows = (batchRes.data ?? []) as BatchDbRow[];
+
+  // who did each bulk action: first names only (staff can read profiles)
+  const actorIds = [...new Set(batchRows.map((b) => b.actor_id).filter((x): x is string => Boolean(x)))];
+  const { data: profiles } = actorIds.length ? await supabase.from("profiles").select("id,display_name").in("id", actorIds) : { data: [] };
+  const nameOf = new Map((profiles ?? []).map((p) => [p.id as string, (p.display_name as string | null) ?? null]));
+  const batches: BatchRow[] = batchRows.map((b) => ({
+    id: b.id,
+    action: b.action,
+    label: b.label,
+    count: b.question_count,
+    created_at: b.created_at,
+    undone_at: b.undone_at,
+    by: (b.actor_id && nameOf.get(b.actor_id)) || "a teammate",
   }));
-  const items = (iRes.data ?? []) as ReviewItem[];
-  const questionIds = new Set(questions.map((q) => q.id));
-  const itemsFor = (id: string) => items.filter((i) => i.entity_type === "question" && i.entity_id === id);
-  const otherItems = items.filter((i) => !(i.entity_type === "question" && questionIds.has(i.entity_id)));
+
+  const description = describeFilter(filter, {
+    board: facets.boards.find((b) => b.id === filter.board)?.name,
+    subject: facets.subjects.find((s) => s.id === filter.subject)?.name,
+    paper: facets.papers.find((p) => p.id === filter.paper)?.label,
+  });
+  const reasonsForPanel = filter.reason ? [{ reason: filter.reason, n: facets.total }] : facets.reasons;
+  const loadError = facetRes.error || listRes.error;
 
   return (
     <>
       <AdminHeader section="review" title="review queue">
-        questions the importer wasn&apos;t sure about. open the crop, check it against the source, then approve or reject.
+        questions the importer wasn&apos;t sure about, and ones people reported. look at the picture, then approve or reject. filter down to a paper to approve it whole.
         {!canReview ? " your role can look but not decide." : ""}
       </AdminHeader>
 
-      {qRes.error || iRes.error ? (
+      {loadError ? (
         <Notice tone="danger" role="alert" className="mt-8">
           couldn&apos;t load the review queue just now. refresh in a minute.
         </Notice>
@@ -121,109 +136,61 @@ export default async function AdminReviewPage() {
 
       <section aria-labelledby="q-title" className="mt-8">
         <h2 id="q-title" className="flex items-center gap-3 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
-          questions <span className="label rounded-full bg-c3 px-2.5 py-1 text-black">{waitingTotal || questions.length}</span>
+          questions <span className="label rounded-full bg-c3 px-2.5 py-1 text-black">{facets.total.toLocaleString("en-GB")}</span>
         </h2>
+        <p className="mt-1 text-sm text-white/50">
+          {Object.values(filter).some(Boolean) ? `${description}.` : "everything waiting."} {facets.approvable.toLocaleString("en-GB")} of {facets.total.toLocaleString("en-GB")} can be approved (licence cleared and a picture).
+        </p>
+
+        <div className="mt-4">
+          <ReviewFilters facets={facets} filter={filter} />
+        </div>
+
         {canReview ? (
-          <div className="mt-3">
-            <ApproveAll waiting={waitingTotal} />
+          <div className="mt-4">
+            <ApproveAll
+              key={`${facets.total}-${facets.approvable}-${filter.board}-${filter.subject}-${filter.paper}-${filter.reason}`}
+              filter={filter}
+              total={facets.total}
+              approvable={facets.approvable}
+              reasons={reasonsForPanel}
+              description={description}
+              wholePaper={Boolean(filter.paper)}
+            />
           </div>
         ) : null}
-        {questions.length === 0 ? (
-          <p className="mt-4 rounded-3xl border border-dashed border-white/15 px-6 py-10 text-center text-white/60">
-            nothing needs review right now 🎉
-          </p>
-        ) : (
-          <ul className="mt-4 space-y-4">
-            {questions.map((q) => {
-              const paper = one(q.exam_papers);
-              const session = paper ? one(paper.exam_sessions) : null;
-              const version = one(q.syllabus_versions);
-              const syllabus = version ? one(version.syllabuses) : null;
-              const doc = one(q.source_documents);
-              const reasons = itemsFor(q.id);
-              const approvable = APPROVABLE.has(q.licence_status);
-              return (
-                <li key={q.id} className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="label text-white/45">
-                        {[syllabus?.code, syllabus?.title].filter(Boolean).join(" · ") || "unknown syllabus"}
-                      </p>
-                      <p className="mt-1 text-lg font-semibold">
-                        {paper ? `paper ${paper.paper_number}${paper.variant ? `/${paper.variant}` : ""}` : "no paper"}
-                        {session ? ` · ${session.series} ${session.year}` : ""} · Q{q.question_number}
-                      </p>
-                      {doc ? <p className="break-all text-sm text-white/50">from {doc.file_name}</p> : null}
-                    </div>
-                    <p className="font-display text-3xl font-extrabold tracking-[-0.04em]">
-                      {q.total_marks} <span className="text-base font-normal text-white/50">marks</span>
-                    </p>
-                  </div>
 
-                  <div className="mt-4 flex flex-wrap gap-1.5">
-                    <Badge tone={approvable ? "success" : "warn"}>licence: {words(q.licence_status)}</Badge>
-                    {q.extraction_confidence !== null ? (
-                      <Badge>confidence {Math.round(q.extraction_confidence * 100)}%</Badge>
-                    ) : null}
-                  </div>
+        <ReviewDeck key={`${list.items.map((i) => i.id).join(",")}`} initial={list.items} canReview={canReview} total={list.total} />
 
-                  <div className="mt-4">
-                    <p className="label text-white/45">why it&apos;s here</p>
-                    {reasons.length === 0 ? (
-                      <p className="mt-1 text-sm text-white/60">no reason recorded.</p>
-                    ) : (
-                      <ul className="mt-1 space-y-1 text-sm text-white/80">
-                        {reasons.map((r) => (
-                          <li key={r.id}>
-                            • {words(r.reason)}
-                            {r.confidence !== null ? ` (${Math.round(r.confidence * 100)}%)` : ""}
-                            {detailText(r.details) ? <span className="text-white/50"> · {detailText(r.details)}</span> : null}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
+        {pages > 1 ? (
+          <nav aria-label="Pages" className="mt-6 flex items-center justify-between text-sm">
+            {query.page > 1 ? (
+              <Link href={reviewHref({ ...filter, page: query.page - 1 })} className="rounded-full border border-white/15 px-4 py-2 hover:bg-white/10">
+                ← back
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span className="text-white/50">
+              page {query.page} of {pages.toLocaleString("en-GB")} · {PAGE_SIZE} at a time
+            </span>
+            {query.page < pages ? (
+              <Link href={reviewHref({ ...filter, page: query.page + 1 })} className="rounded-full border border-white/15 px-4 py-2 hover:bg-white/10">
+                next →
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
+        ) : null}
+      </section>
 
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {q.question_assets.length === 0 ? (
-                      <p className="text-sm text-warn">⚠️ no crop file. it can&apos;t be printed until one is added.</p>
-                    ) : (
-                      q.question_assets.map((a, i) => (
-                        <a
-                          key={a.id}
-                          href={assetUrl(a.storage_path)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-white/85 transition-colors hover:bg-white/10"
-                        >
-                          open crop {q.question_assets.length > 1 ? i + 1 : ""} ↗
-                          <span className="sr-only"> (opens in a new tab)</span>
-                        </a>
-                      ))
-                    )}
-                  </div>
-
-                  {canReview ? (
-                    <ActionForm action={reviewQuestionAction} className="mt-5 flex flex-wrap items-center gap-2 border-t border-white/10 pt-5">
-                      <input type="hidden" name="question_id" value={q.id} />
-                      <SubmitButton name="decision" value="approve" pendingLabel="saving…" disabled={!approvable}>
-                        approve ✅
-                      </SubmitButton>
-                      <SubmitButton name="decision" value="reject" variant="secondary" pendingLabel="saving…">
-                        reject
-                      </SubmitButton>
-                      {!approvable ? (
-                        <p className="basis-full text-[13px] text-warn">
-                          approve is off: the licence must be permitted, licensed or owner-authorised first.
-                        </p>
-                      ) : null}
-                    </ActionForm>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+      <section aria-labelledby="batch-title" className="mt-12">
+        <h2 id="batch-title" className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
+          restore points <span className="label rounded-full bg-white/10 px-2.5 py-1">{batches.length}</span>
+        </h2>
+        <p className="mt-1 text-sm text-white/50">every bulk approve or reject is saved here. undo puts its questions back in the queue (the last 10 batches).</p>
+        <RestorePoints batches={batches} canReview={canReview} />
       </section>
 
       <section aria-labelledby="rej-title" className="mt-12">
@@ -268,7 +235,7 @@ export default async function AdminReviewPage() {
         <h2 id="items-title" className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
           other open items
         </h2>
-        <p className="mt-1 text-sm text-white/50">flags about files, papers or questions that aren&apos;t in the list above.</p>
+        <p className="mt-1 text-sm text-white/50">flags about files or papers (not questions).</p>
         {otherItems.length === 0 ? (
           <p className="mt-4 text-white/50">none.</p>
         ) : (

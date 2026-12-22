@@ -58,6 +58,7 @@
   }
   body {
     font-family: var(--font-sans);
+    overflow-x: clip; /* tilted decorations may poke out a few pixels: never scroll sideways */
     background-color: #000;
     background-image:
       linear-gradient(to right, var(--color-line) 1px, transparent 1px),

@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/admin/free-premium", label: "free premium", emoji: "🎁", color: "bg-c2", adminOnly: true },
   { href: "/admin/messages", label: "messages", emoji: "💌", color: "bg-c2", adminOnly: false },
   { href: "/admin/review", label: "review", emoji: "🧐", color: "bg-c3", adminOnly: false },
+  { href: "/admin/reports", label: "reports", emoji: "⚑", color: "bg-c1", adminOnly: false },
   { href: "/admin/settings", label: "settings", emoji: "⚙️", color: "bg-c4", adminOnly: true },
   { href: "/admin/ai", label: "ai", emoji: "🤖", color: "bg-c4", adminOnly: true },
 ] as const;

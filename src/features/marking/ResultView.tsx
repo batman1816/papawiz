@@ -224,7 +224,7 @@ export function ResultView({ id, label, paperTitle, date, initial, photosKept }:
 
       <footer className="no-print grid gap-3 border-t border-white/10 pt-6">
         <p className="text-sm text-white/55">
-          {photosKept ? "your photos are still being removed. they're always gone within 7 days. " : "your photos are already deleted. "}
+          {photosKept ? "your photos are being deleted now, and never kept longer than 7 days. " : "your photos are already deleted. "}
           the marks and what we read stay in your account until you delete them.
         </p>
         <DeleteEverything id={id} />

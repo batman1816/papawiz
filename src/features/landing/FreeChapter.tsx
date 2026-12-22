@@ -47,7 +47,7 @@ export function FreeChapter({ monthly = 299, yearly = 2499 }: { monthly?: number
   );
 
   return (
-    <section id="free" ref={root} className="relative py-32 md:py-44">
+    <section id="free" ref={root} className="relative overflow-x-clip py-32 md:py-44">
       <ChapterHead chapter={chapter} title={<>free.<br />like, actually.</>} kicker="the past-paper builder is free forever. we make money from extras for teachers and schools, not from locking questions." />
       <Sticker name="money" size={110} rotate={-12} className="right-[5%] top-28 md:right-[14%]" />
 
