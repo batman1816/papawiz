@@ -43,6 +43,7 @@ SCRATCH = os.environ.get("PAPAWIZ_SCRATCH", "/tmp/claude-0/s/711542353282/scratc
 BUCKET = "question-assets"
 KIND = "mark_scheme_crop"
 STORAGE_LIMIT = 850 * 1000 * 1000
+CUT_PASS = 2                        # raise it when the cutting rules change, so --missing goes over the papers again
 MAX_CROP_BYTES = 1_500_000          # a single crop above this is skipped (should never happen)
 
 # ================================================================= 1. geometry of one page
@@ -1131,6 +1132,22 @@ def upload_accepted(db, acc: list, doc_id: str | None) -> list:
     return assets
 
 
+def wanted(dbq: list, have: set, redo: bool) -> list:
+    """The questions a run may cut: approved ones only (needs_review rows are often merged or misnumbered, so their
+    number cannot be trusted to point at the right scheme rows), and without a crop unless redo."""
+    return [d for d in dbq if d.get("status") == "approved" and (redo or d["id"] not in have)]
+
+
+def paper_todo(jobs: list, state: dict, redo: bool, missing: bool) -> list:
+    """missing: every paper again, except those where an earlier run of this kind already tried everything."""
+    if redo:
+        return list(jobs)
+    if missing:
+        return [j for j in jobs if state.get(j["key"], {}).get("pass") != CUT_PASS
+                or state[j["key"]].get("status") != "done"]
+    return [j for j in jobs if state.get(j["key"], {}).get("status") not in ("done", "dry")]
+
+
 def pick_sample(jobs: list, n: int) -> list:
     """About n papers spread over every board/level/subject (round robin, newest first inside a group)."""
     groups: dict = collections.defaultdict(list)
@@ -1161,6 +1178,8 @@ def main(argv=None) -> int:
     ap.add_argument("--budget-mb", type=float, default=0, help="stop once this much crop data has been produced (all runs counted)")
     ap.add_argument("--reserve-mb", type=float, default=0, help="upload mode: also stop when storage would pass 850 MB minus this reserve")
     ap.add_argument("--redo", action="store_true", help="redo papers already done; existing mark-scheme crops are replaced")
+    ap.add_argument("--missing", action="store_true", help="go over every paper again for questions that still have no crop "
+                    "(after the cutting rules improve); --budget-mb then counts this pass only")
     ap.add_argument("--keep-pdfs", action="store_true", help="keep the downloaded mark schemes (default: kept in dry runs only)")
     ap.add_argument("--workers", type=int, default=2, help="downloads in flight (never more than 2)")
     ap.add_argument("--log-file", default=None)
@@ -1212,10 +1231,10 @@ def main(argv=None) -> int:
                 "Apply supabase/migrations/20261222000038_mark_scheme_crops.sql first (a dry run works without it).")
             return 3
     types = db.types()
-    todo = [j for j in jobs if a.redo or state.get(j["key"], {}).get("status") not in ("done", "dry")]
+    todo = paper_todo(jobs, state, a.redo, a.missing)
     if a.limit:
         todo = todo[: a.limit]
-    spent = sum(r.get("bytes", 0) for r in state.values())
+    spent = sum(r.get("bytes", 0) for r in state.values() if not a.missing or r.get("pass") == CUT_PASS)
     budget = a.budget_mb * 1e6
     log(f"{len(todo)} papers to do of {len(jobs)} in scope; dry_run={a.dry_run}; crop bytes so far {spent / 1e6:.1f} MB"
         + (f"; budget {a.budget_mb} MB" if budget else ""))
@@ -1271,13 +1290,15 @@ def main(argv=None) -> int:
                     os.makedirs(os.path.dirname(cache), exist_ok=True)
                     json.dump(dbq, open(cache, "w"))
             have = {d["id"] for d in dbq if any(x["kind"] == KIND for x in d.get("question_assets") or [])}
-            res = process_paper(path, [d for d in dbq if a.redo or d["id"] not in have], j["board"], types)
+            res = process_paper(path, wanted(dbq, have, a.redo), j["board"], types)
             if err:
                 res["skipped"] = [(d, err) for d, _ in res["skipped"]]
             acc, sk = res["accepted"], res["skipped"]
             rec.update(questions=len(dbq), mcq=res["n_mcq"], already=len(have) if not a.redo else 0, accepted=len(acc),
                        skips=dict(collections.Counter(reason_class(r) for _, r in sk)),
                        bytes=sum(len(x["pdf"]) for x in acc), status="dry" if a.dry_run else "done")
+            if a.missing:
+                rec["pass"] = CUT_PASS
             assets = []
             safe = key.replace("/", "_")
             if a.dry_run:
@@ -1315,7 +1336,7 @@ def main(argv=None) -> int:
         if budget and spent >= budget:
             log(f"budget of {a.budget_mb} MB reached: stopping")
             stopped = True
-        if not a.dry_run and sum(totals[s] for s in ("done",)) - last_check >= 40:
+        if not a.dry_run and sum(totals[s] for s in ("done",)) - last_check >= 20:
             last_check = totals["done"]
             sto = db.storage_bytes()
             if sto >= STORAGE_LIMIT - a.reserve_mb * 1e6:
