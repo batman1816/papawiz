@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import { SITE } from "@/lib/site";
+import { Suspense } from "react";
+import { NavProgress } from "@/components/site/NavProgress";
 import "./globals.css";
 
 const display = Bricolage_Grotesque({
@@ -35,7 +37,12 @@ export const viewport: Viewport = { themeColor: "#000000" };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
-      <body className="flex min-h-dvh flex-col text-ink">{children}</body>
+      <body className="flex min-h-dvh flex-col text-ink">
+        <Suspense fallback={null}>
+          <NavProgress />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }

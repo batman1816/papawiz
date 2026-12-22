@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
 import { CHAPTERS } from "./chapters";
 import { ScrollTrigger } from "@/lib/gsap";
 
-/** Top bar: wordmark, numbered chapter nav (report-style), copy-link button. */
-export function ChapterNav({ signedIn = false }: { signedIn?: boolean }) {
+/** Top bar: wordmark, numbered chapter nav (report-style), and the account menu (or sign in). */
+export function ChapterNav({ account }: { account?: ReactNode }) {
   const [active, setActive] = useState<string>("intro");
 
   useEffect(() => {
@@ -65,18 +66,14 @@ export function ChapterNav({ signedIn = false }: { signedIn?: boolean }) {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
-          {signedIn ? (
-            <a href="/papers" className="label hidden rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-white/80 transition-colors hover:bg-white/10 sm:block">
-              my papers
-            </a>
-          ) : (
+          {account ?? (
             <a href="/login" className="label hidden rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-white/80 transition-colors hover:bg-white/10 sm:block">
               sign in
             </a>
           )}
-          <a href={signedIn ? "/generate" : "/signup"} className="rounded-full bg-[var(--color-c6)] px-4 py-2 text-sm font-bold text-black transition-transform hover:-translate-y-0.5">
-            {signedIn ? "new paper" : "start free"}
-          </a>
+          <Link href={account ? "/generate" : "/signup"} className={`${account ? "hidden sm:block " : ""}rounded-full bg-[var(--color-c6)] px-4 py-2 text-sm font-bold text-black transition-transform hover:-translate-y-0.5`}>
+            {account ? "new paper" : "start free"}
+          </Link>
         </div>
       </div>
     </header>

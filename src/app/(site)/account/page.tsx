@@ -50,6 +50,15 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         what do you want to make today? everything lives here.
       </MegaHeader>
 
+      <nav aria-label="Go to" className="mt-8 flex flex-wrap gap-2.5">
+        <ButtonLink href="/generate">new paper ✨</ButtonLink>
+        <ButtonLink href="/papers" variant="secondary">my papers</ButtonLink>
+        <ButtonLink href="/check" variant="secondary">check my paper</ButtonLink>
+        <ButtonLink href="/solve" variant="secondary">solve with AI</ButtonLink>
+        <ButtonLink href="/ai-questions" variant="secondary">AI questions</ButtonLink>
+        <ButtonLink href="/account/settings" variant="secondary">settings</ButtonLink>
+      </nav>
+
       <div className="mt-8 space-y-3">
         {first(sp.updated) === "password" ? (
           <Notice tone="success" role="status">
