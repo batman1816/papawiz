@@ -1,11 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { StoreError } from "@/features/ai/store";
+import { BUCKET } from "./bucket";
 import type { SubmissionStatus } from "./types";
 
 export { StoreError };
-
-export const BUCKET = "student-work";
 const PAGE_FILE = /^([1-9]|1[0-2])\.(jpg|png|webp)$/;
 
 export type SubmissionRow = {
