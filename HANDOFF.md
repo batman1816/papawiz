@@ -78,3 +78,14 @@ Free tiers only · Gen Z look everywhere · sign in to build papers · one Premi
 - Only `solution` is wired (worked solutions in the teacher copy). generate/validate/grade are for the next features (D-120, D-121). OpenRouter free models share one daily allowance (20/min, 50/day) so per-job models do not add capacity.
 - Migration 028: accounts are private (staff cannot read other people's papers; profiles/AI usage admin-only). Papers list filters by user_id.
 - Known risk: a premium user could call the AI RPCs directly and poison the shared solution cache for a question with no solution yet (needs a server-only key or edge function to close).
+
+## Paused by the owner, 22 Dec 2026 18:15 UTC
+
+Everything is stopped on purpose. Do not restart any of it until the owner says so.
+
+- Mark scheme rows: unfinished on branch `claude/msquality` (WIP, not tested, not live). The last upload run stopped at its storage limit; about 4,060 of 8,940 approved written questions have real rows.
+- Edexcel "Total for Question" lines and long worksheets: not started.
+- Topic tagging: 216 approved questions have no topic yet. `tools/ingest/run_all.sh` picks this up.
+- Photo marking retest: its scheduled task is switched off, not deleted.
+- Papers the importer cannot read: 49, mostly Cambridge English, plus 0478 Feb/Mar 2021 paper 22.
+- Waiting on the owner: booklets in Drive, see `docs/booklets-to-upload.md`.
