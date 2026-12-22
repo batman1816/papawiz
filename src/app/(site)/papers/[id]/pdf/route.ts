@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { loadBranding } from "@/features/pdf/branding";
+import { resolveBranding } from "@/features/branding/resolve";
 import { getAccount, getUser, hasEntitlement } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { fetchCrops } from "@/features/pdf/fetch";
@@ -41,15 +43,20 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   if (!render || render.paper.user_id !== user.id) return plain(404, "paper not found");
   if (render.items.length === 0) return plain(409, "this paper has no questions yet.");
 
+  // The free platform watermark and footer depend ONLY on this entitlement; a template can't remove them.
   const watermark = !hasEntitlement(account, "pdf.no_platform_watermark");
-  const institution =
-    hasEntitlement(account, "pdf.custom_branding") && account?.profile?.institution?.trim() ? account.profile.institution.trim() : null;
+  // The template (picked, else the owner's default) comes from the database already limited to premium accounts.
+  const plan = resolveBranding(account?.entitlements ?? [], (data as { branding?: unknown } | null)?.branding ?? null);
+  const institution = plan.custom ? plan.settings.institution.trim() || account?.profile?.institution?.trim() || null : null;
 
-  // The standalone mark scheme has no question crops: skip the downloads.
-  const crops = copy === "markscheme" ? render.items.map(() => null) : await fetchCrops(render.items);
+  // The standalone mark scheme has no question crops: skip the downloads. A missing logo never breaks the pdf.
+  const [crops, branding] = await Promise.all([
+    copy === "markscheme" ? Promise.resolve(render.items.map(() => null)) : fetchCrops(render.items),
+    loadBranding(supabase.storage, user.id, plan).catch(() => ({ plan, logo: null, watermarkImage: null })),
+  ]);
   let bytes: Uint8Array;
   try {
-    bytes = await buildPaperPdf(render, { watermark, institution, copy, crops, siteHost: "papawiz.vercel.app" });
+    bytes = await buildPaperPdf(render, { watermark, institution, copy, crops, siteHost: "papawiz.vercel.app", branding });
   } catch {
     return plain(500, "couldn't build the pdf. try again in a moment.");
   }
