@@ -156,7 +156,12 @@ export function createOpenAiCompatProvider(opts: OpenAiCompatOptions): AiProvide
           model,
           messages: [
             { role: "system", content: req.system },
-            { role: "user", content: req.user },
+            {
+              role: "user",
+              content: req.images?.length
+                ? [{ type: "text", text: req.user }, ...req.images.map((url) => ({ type: "image_url", image_url: { url } }))]
+                : req.user,
+            },
           ],
           max_tokens: maxTokens,
           temperature: 0.2,

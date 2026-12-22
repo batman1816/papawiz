@@ -36,7 +36,7 @@ describe("getProvider", () => {
     expect(getProvider({ model: "saved-model" })?.model).toBe("saved-model");
     expect(getProvider({ model: "" })?.model).toBe("env-model");
     const s = aiEnvStatus();
-    expect(s).toEqual({ keySet: true, baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", envModel: "env-model" });
+    expect(s).toEqual({ keySet: true, baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", envModel: "env-model", backupModel: null });
     expect(JSON.stringify(s)).not.toContain('"k"'); // never the key itself
   });
 });

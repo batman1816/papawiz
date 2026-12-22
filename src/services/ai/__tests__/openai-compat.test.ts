@@ -236,3 +236,14 @@ describe("thinking models", () => {
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).not.toHaveProperty("reasoning_effort");
   });
 });
+
+describe("pictures", () => {
+  it("sends images after the text", async () => {
+    fetchMock.mockResolvedValueOnce(ok("{}"));
+    await provider().complete({ ...req, images: ["data:image/jpeg;base64,AA"] });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body).messages[1].content).toEqual([
+      { type: "text", text: "usr" },
+      { type: "image_url", image_url: { url: "data:image/jpeg;base64,AA" } },
+    ]);
+  });
+});

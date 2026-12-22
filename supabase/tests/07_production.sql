@@ -18,7 +18,7 @@ begin
   assert (select count(*) from public.difficulty_levels) = 3, '3 difficulty levels';
   assert (select array_agg(slug order by slug) from public.plans) = array['free', 'premium'], 'plans';
   assert (select count(*) from public.plan_features f join public.plans p on p.id = f.plan_id
-          where p.slug = 'premium') = 8, '8 premium features';
+          where p.slug = 'premium') = 9, '9 premium features';
   assert exists (select 1 from public.app_settings where key = 'billing.prices' and is_public), 'prices are public';
 end $$;
 

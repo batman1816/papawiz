@@ -31,6 +31,8 @@ export class AiError extends Error {
 export type AiRequest = {
   system: string;
   user: string;
+  /** Pictures for a model that can see: data URLs (data:image/jpeg;base64,...), sent after the text in this order. */
+  images?: readonly string[];
   maxTokens: number;
   /** Ask for a JSON object back (response_format json_object). */
   json?: boolean;
@@ -57,4 +59,4 @@ export interface AiProvider {
 }
 
 /** What the server tells the admin page about the setup. Never contains the key. */
-export type AiEnvStatus = { keySet: boolean; baseUrl: string; envModel: string | null };
+export type AiEnvStatus = { keySet: boolean; baseUrl: string; envModel: string | null; backupModel?: string | null };
