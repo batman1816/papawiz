@@ -6,7 +6,7 @@
 export const A4 = { width: 595.28, height: 841.89 } as const;
 
 /** Margins of question pages. The header sits in the top margin, the footer in the bottom one. */
-export const MARGIN = { top: 46, bottom: 42, left: 42, right: 36 } as const;
+export const MARGIN = { top: 56, bottom: 52, left: 42, right: 36 } as const;
 
 export const CONTENT = {
   top: A4.height - MARGIN.top,
@@ -19,13 +19,15 @@ export const CONTENT = {
 
 export const SPACING = {
   /** Gap between two questions. */
-  question: 16,
+  question: 24,
+  /** Gap between two multiple-choice questions (real MCQ papers pack them). */
+  questionTight: 12,
   /** Gap between two segments of the same question. */
   segment: 4,
   /** Room kept for the printed question number, right of its x position. */
   numberRoom: 16,
   /** Height of the marks-badge row above a re-marked question. */
-  badge: 14,
+  badge: 12,
   /** Gap between a question's crop and its answer block. */
   block: 8,
   /** Height of the "continued" line when an answer block runs onto a new page. */
@@ -88,13 +90,25 @@ export type RowPlacement = {
   height: number;
 };
 
-export type QuestionLayout = { pages: number; placements: Placement[]; rowPlacements: RowPlacement[] };
+export type QuestionLayout = {
+  pages: number;
+  placements: Placement[];
+  rowPlacements: RowPlacement[];
+  /** Where the closing line goes (bottom edge), when `endRow` was asked for. */
+  end?: { page: number; y: number };
+};
 
 export type LayoutOptions = {
   /** Top of the content on page 0 when a header (worksheet, mark scheme) sits above it. */
   firstPageTop?: number;
   /** Move a whole question to the next page when it fits on one page but not in the room left. */
   keepTogether?: boolean;
+  /** Gap between two questions (default SPACING.question). */
+  gap?: number;
+  /** Spread the room left at the foot of a full page over its question gaps, at most this many points per gap. 0 / absent: off. */
+  spread?: number;
+  /** Height of a closing line ("end of paper") placed after the last question; it moves to a new page when it doesn't fit. */
+  endRow?: number;
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -119,6 +133,7 @@ export function layoutQuestions(questions: readonly QuestionBox[], options: Layo
   // A header above the first question counts as content: the first question must fit under it.
   let pageHasContent = hasHeader;
   let used = false;
+  const gapQ = options.gap ?? SPACING.question;
 
   const newPage = () => {
     page += 1;
@@ -140,14 +155,14 @@ export function layoutQuestions(questions: readonly QuestionBox[], options: Layo
     });
 
     if (options.keepTogether && pageHasContent && scaled.length > 0) {
-      const need = SPACING.question + badgeH + scaled.reduce((a, s) => a + s.dh, 0) + (scaled.length - 1) * SPACING.segment;
-      if (need - SPACING.question <= CONTENT.height && cursor - need < CONTENT.bottom) newPage();
+      const need = gapQ + badgeH + scaled.reduce((a, s) => a + s.dh, 0) + (scaled.length - 1) * SPACING.segment;
+      if (need - gapQ <= CONTENT.height && cursor - need < CONTENT.bottom) newPage();
     }
 
     q.segments.forEach((seg, si) => {
       const { scale, dw, dh } = scaled[si]!;
       const extra = si === 0 ? badgeH : 0;
-      const gap = !pageHasContent ? 0 : si === 0 ? SPACING.question : SPACING.segment;
+      const gap = !pageHasContent ? 0 : si === 0 ? gapQ : SPACING.segment;
       if (pageHasContent && cursor - gap - extra - dh < CONTENT.bottom) newPage();
       const top = cursor - (pageHasContent ? gap : 0);
       const imageTop = top - extra;
@@ -169,7 +184,7 @@ export function layoutQuestions(questions: readonly QuestionBox[], options: Layo
     rows.forEach((row, ri) => {
       let chain = row.height;
       for (let j = ri; rows[j]?.keepNext && j + 1 < rows.length && j - ri < 3; j++) chain += rows[j + 1]!.height;
-      if (ri === 0) cursor -= pageHasContent ? (q.segments.length > 0 ? SPACING.block : SPACING.question) : 0;
+      if (ri === 0) cursor -= pageHasContent ? (q.segments.length > 0 ? SPACING.block : gapQ) : 0;
       if (cursor - chain < CONTENT.bottom && pageHasContent) {
         newPage();
         if (ri > 0) {
@@ -184,7 +199,45 @@ export function layoutQuestions(questions: readonly QuestionBox[], options: Layo
     });
   });
 
-  return { pages: used || hasHeader ? page + 1 : 0, placements, rowPlacements };
+  let end: QuestionLayout["end"];
+  if (options.endRow && (used || hasHeader)) {
+    const need = options.endRow + (pageHasContent ? gapQ * 0.75 : 0);
+    if (cursor - need < CONTENT.bottom && pageHasContent) newPage();
+    else if (pageHasContent) cursor -= gapQ * 0.75;
+    cursor -= options.endRow;
+    end = { page, y: cursor };
+  }
+
+  const pages = used || hasHeader ? page + 1 : 0;
+  if (options.spread && options.spread > 0) spreadPages(placements, rowPlacements, pages - 1, options.spread);
+  return { pages, placements, rowPlacements, ...(end ? { end } : {}) };
+}
+
+/** Moves later questions of a full page down a little each, so its spare room becomes even gaps (the last page is left alone). */
+function spreadPages(placements: Placement[], rows: RowPlacement[], lastPage: number, max: number) {
+  const byPage = new Map<number, { order: number[]; low: number }>();
+  const note = (page: number, q: number, y: number) => {
+    const e = byPage.get(page) ?? { order: [], low: Infinity };
+    if (!e.order.includes(q)) e.order.push(q);
+    e.low = Math.min(e.low, y);
+    byPage.set(page, e);
+  };
+  placements.forEach((p) => note(p.page, p.question, p.y));
+  rows.forEach((r) => note(r.page, r.question, r.y));
+  for (const [page, e] of byPage) {
+    if (page >= lastPage || e.order.length < 2) continue;
+    const extra = Math.min(max, Math.max(0, e.low - CONTENT.bottom - 4) / (e.order.length - 1));
+    if (extra < 1) continue;
+    const shift = (q: number) => e.order.indexOf(q) * extra;
+    for (const p of placements) {
+      if (p.page !== page) continue;
+      const d = shift(p.question);
+      p.y -= d;
+      if (p.number) p.number.y -= d;
+      if (p.badge) p.badge.y -= d;
+    }
+    for (const r of rows) if (r.page === page) r.y -= shift(r.question);
+  }
 }
 
 /** Cells of an answer grid (e.g. multiple-choice keys), row by row from the top-left. */

@@ -13,7 +13,7 @@ export const AI_TAG = "AI-made question";
 export const AI_CHECK_NOTE = "AI-made: check it before you use it.";
 
 /** Left edge of the stem and parts: leaves room for the question number. */
-export const AI_INDENT = 24;
+export const AI_INDENT = 30;
 /** Room kept at the right edge for the [marks] label. */
 const MARKS_ROOM = 34;
 const BODY = { size: 10.5, leading: 14.5 };
@@ -92,17 +92,19 @@ export function aiSourceLine(item: Pick<RenderItem, "ai">): string {
   return a?.basedOn ? `AI-made, based on ${a.basedOn}` : "AI-made";
 }
 
-type Push = (text: string, o: Omit<AnswerLine, "text">) => void;
+/** An AnswerLine of an AI question: `lab` = the text starts with a "(a)" label drawn in bold; `right` = drawn flush right (the tag). */
+export type QLine = AnswerLine & { lab?: boolean; right?: boolean };
+type Push = (text: string, o: Omit<QLine, "text">) => void;
 
-function pusher(out: AnswerLine[], measure: Measure, width: number): Push {
+function pusher(out: QLine[], measure: Measure, width: number): Push {
   return (text, o) => {
     const room = Math.max(40, width - o.indent - (o.marks !== undefined ? MARKS_ROOM : 0));
     const lines = wrapText(toWinAnsi(text), room, (t) => measure(o.font, o.size, t));
     lines.forEach((l, i) => {
       // [marks] and the question number belong to one line of the group: marks to its last, the number to its first
       const last = i === lines.length - 1;
-      const { marks, num, ...rest } = o;
-      out.push({ ...rest, text: l, ...(last && marks !== undefined ? { marks } : {}), ...(i === 0 && num !== undefined ? { num } : {}) });
+      const { marks, num, lab, ...rest } = o;
+      out.push({ ...rest, text: l, ...(last && marks !== undefined ? { marks } : {}), ...(i === 0 && num !== undefined ? { num } : {}), ...(i === 0 && lab ? { lab } : {}) });
     });
   };
 }
@@ -111,9 +113,9 @@ function pusher(out: AnswerLine[], measure: Measure, width: number): Push {
  * The question as printed on the paper: tag, number and stem, then each part with its marks and answer lines.
  * `number` is the question's place in the paper; `marks` the effective marks (a teacher's re-mark included).
  */
-export function buildAiQuestionLines(item: RenderItem, opts: { number: number; width: number }, measure: Measure): AnswerLine[] {
+export function buildAiQuestionLines(item: RenderItem, opts: { number: number; width: number }, measure: Measure): QLine[] {
   const a = readAiItem(item);
-  const out: AnswerLine[] = [];
+  const out: QLine[] = [];
   const push = pusher(out, measure, opts.width);
 
   if (!a) {
@@ -123,7 +125,7 @@ export function buildAiQuestionLines(item: RenderItem, opts: { number: number; w
   const mcq = isMultipleChoice(a);
   const base = { block: "question" as const };
 
-  push(AI_TAG, { font: "bold", size: 7, leading: 13, indent: AI_INDENT, tag: true, keepNext: true, ...base });
+  push(AI_TAG, { font: "bold", size: 6.5, leading: 12, indent: 0, tag: true, right: true, keepNext: true, ...base });
   if (a.stem) {
     const lines = a.stem.split("\n");
     lines.forEach((para, i) => {
@@ -133,7 +135,7 @@ export function buildAiQuestionLines(item: RenderItem, opts: { number: number; w
         size: BODY.size,
         leading: BODY.leading,
         indent: AI_INDENT + (mcq && /^\s*[A-D][\s.)]/.test(para) ? 14 : 0),
-        keepNext: i === 0 || (lastPara && a.parts.length > 0),
+        keepNext: i === 0 || mcq || (lastPara && a.parts.length > 0),
         ...(i === 0 ? { num: String(opts.number) } : {}),
         ...(lastPara && a.parts.length === 0 ? { marks: item.marks } : {}),
         ...base,
@@ -149,6 +151,7 @@ export function buildAiQuestionLines(item: RenderItem, opts: { number: number; w
       indent: AI_INDENT,
       marks: p.marks,
       keepNext: true,
+      lab: true,
       ...(i === 0 && !a.stem ? { num: String(opts.number) } : {}),
       ...base,
     });

@@ -78,8 +78,8 @@ describe("buildPaperPdf", () => {
     const d = data([item(1), mcq, item(3, { mark_scheme: [] })]);
 
     const student = await PDFDocument.load(await buildPaperPdf(d, { watermark: true, institution: null, teacher: false, crops }));
-    // cover + (300 + 520 can't share a page) + 640 + placeholder
-    expect(student.getPageCount()).toBe(1 + 3);
+    // cover + (300 + 520 can't share a page) + 640 with the placeholder + the closing line on its own page, then a blank page for double-sided printing
+    expect(student.getPageCount()).toBe(6);
     expect(student.getTitle()).toBe("0580 algebra practice");
     for (const p of student.getPages()) {
       expect(p.getWidth()).toBeCloseTo(595.28);
@@ -87,7 +87,7 @@ describe("buildPaperPdf", () => {
     }
 
     const teacher = await PDFDocument.load(await buildPaperPdf(d, { watermark: false, institution: "Dhaka Grammar", teacher: true, crops }));
-    expect(teacher.getPageCount()).toBeGreaterThan(student.getPageCount());
+    expect(teacher.getPageCount()).toBeGreaterThanOrEqual(student.getPageCount());
     expect(teacher.getAuthor()).toBe("Dhaka Grammar");
   });
 
@@ -105,7 +105,7 @@ describe("buildPaperPdf", () => {
     const crop = await fixtureCrop([[485, 260]]);
     const items = Array.from({ length: 12 }, (_, i) => item(i + 1));
     const doc = await PDFDocument.load(await buildPaperPdf(data(items), { watermark: true, institution: null, teacher: false, crops: items.map(() => crop) }));
-    // 12 × 260pt crops, two per page (two plus a gap fit in the ~754pt content height)
-    expect(doc.getPageCount()).toBe(1 + 6);
+    // 12 × 260pt crops, two per page: cover + 6 pages = 7, odd, so a blank page makes it 8
+    expect(doc.getPageCount()).toBe(8);
   });
 });
