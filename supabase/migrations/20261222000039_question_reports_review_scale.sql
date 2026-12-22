@@ -4,7 +4,7 @@
 --  2. report_question(): the insert function with the limits (one open report per person per question, 40 a day).
 --     The same limits sit in a BEFORE INSERT trigger, so a direct table insert cannot get around them.
 --  3. Automatic rule: a past-paper question with open reports from 2 different people goes approved -> needs_review.
---     It never deletes anything and never touches AI-made questions. Approving it again closes its reports.
+--     It never deletes anything and never touches AI-made questions. Approving or rejecting it closes its reports.
 --  4. Staff actions: reports_resolve (send to review / dismiss / resolved), question_fix_marks (part marks, audited by the
 --     existing audit triggers on question_parts and questions).
 --  5. Review queue at scale: review_facets / review_list (filters by board, subject, paper, reason; counts; paging),
@@ -125,7 +125,7 @@ $function$;
 create trigger question_reports_auto_review after insert on public.question_reports
   for each row execute function public.question_reports_auto_review();
 
--- A reviewer approving the question again means somebody looked at it: close its open reports.
+-- A reviewer deciding on a flagged question (approve again, or reject) means somebody looked at it: close its open reports.
 create or replace function public.questions_close_reports()
 returns trigger language plpgsql security definer set search_path to 'public', 'pg_temp'
 as $function$
@@ -136,7 +136,7 @@ begin
 end
 $function$;
 create trigger questions_close_reports after update of status on public.questions
-  for each row when (old.status = 'needs_review' and new.status = 'approved')
+  for each row when (old.status = 'needs_review' and new.status in ('approved', 'rejected'))
   execute function public.questions_close_reports();
 
 -- ---------------------------------------------------------------- sending a report
@@ -445,6 +445,7 @@ create table public.review_batches (
   action       text not null check (action in ('approve', 'reject')),
   label        text not null default '' check (length(label) <= 300),
   question_ids uuid[] not null,
+  question_count int generated always as (cardinality(question_ids)) stored,
   item_ids     uuid[] not null default '{}',
   undone_at    timestamptz,
   undone_by    uuid references auth.users (id) on delete set null,

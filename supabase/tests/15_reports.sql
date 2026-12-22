@@ -186,6 +186,15 @@ begin
   assert exists (select 1 from public.question_reports where question_id = q and resolution = 'reviewed'), 'closed as reviewed';
 end $$;
 
+-- rejecting closes them too
+select tests.login('00000000-0000-4000-8000-00000000000b');
+select public.report_question((select v from ids where k = 'q2'), null, array['other'], null, false);
+select tests.logout();
+do $$ declare q uuid := (select v from ids where k = 'q2'); begin
+  update public.questions set status = 'rejected' where id = q;
+  assert (select count(*) from public.question_reports where question_id = q and status = 'open') = 0, 'rejecting closes the open reports';
+end $$;
+
 -- ---- 40 reports a day, through the function and through a direct insert
 do $$
 declare i int; q uuid;

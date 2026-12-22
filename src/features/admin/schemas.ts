@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { typedNumberMatches } from "@/features/reports/review";
 
 const id = z.guid("that id doesn't look right. refresh the page.");
 const note = z.string().trim().max(500, "notes can be up to 500 characters.");
@@ -64,14 +65,35 @@ export const messageStatusSchema = z.object({
   status: z.enum(["new", "read", "closed"], { error: "unknown status." }),
 });
 
-export const reviewQuestionSchema = z.object({
+export const restoreQuestionSchema = z.object({ question_id: id });
+
+/**
+ * Approve or reject every question in the current review filter. `expected` is the number the person saw; past 100 they
+ * must also type it. The database checks `expected` again, so a list that moved changes nothing.
+ */
+export const bulkReviewSchema = z
+  .object({
+    action: z.enum(["approve", "reject"], { error: "choose approve or reject." }),
+    board: z.guid().optional(),
+    subject: z.guid().optional(),
+    paper: z.guid().optional(),
+    reason: z.string().regex(/^[a-z0-9_]{1,60}$/, "that reason doesn't look right.").optional(),
+    expected: z.coerce.number({ error: "something's off with the count. reload the page." }).int().min(1, "there's nothing to change in this filter.").max(5000, "5,000 at a time at most: narrow the filter first."),
+    typed: z.string().trim().max(12).optional(),
+    label: z.string().trim().max(300).default(""),
+  })
+  .superRefine((d, ctx) => {
+    if (d.expected > 100 && !typedNumberMatches(d.typed ?? "", d.expected)) {
+      ctx.addIssue({ code: "custom", path: ["typed"], message: `type ${d.expected} to confirm. that many questions change at once.` });
+    }
+  });
+
+export const reviewOneSchema = z.object({
   question_id: id,
   decision: z.enum(["approve", "reject"], { error: "choose approve or reject." }),
 });
 
-export const restoreQuestionSchema = z.object({ question_id: id });
-
-export const approveAllSchema = z.object({ confirm: z.literal("yes", { error: "confirm first." }) });
+export const undoBatchSchema = z.object({ batch_id: id });
 
 export const reviewItemSchema = z.object({
   item_id: id,

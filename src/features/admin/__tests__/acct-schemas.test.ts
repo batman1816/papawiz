@@ -110,13 +110,16 @@ describe("helpers", () => {
   });
 });
 
-import { approveAllSchema, restoreQuestionSchema } from "../schemas";
+import { bulkReviewSchema, restoreQuestionSchema } from "../schemas";
 
 describe("review undo and accept all", () => {
-  it("accept all needs an explicit yes", () => {
-    expect(approveAllSchema.safeParse({ confirm: "yes" }).success).toBe(true);
-    expect(approveAllSchema.safeParse({ confirm: "" }).success).toBe(false);
-    expect(approveAllSchema.safeParse({}).success).toBe(false);
+  it("accept all needs the number it was shown, and over 100 the typed number", () => {
+    expect(bulkReviewSchema.safeParse({ action: "approve", expected: "40" }).success).toBe(true);
+    expect(bulkReviewSchema.safeParse({ action: "approve", expected: "0" }).success).toBe(false);
+    expect(bulkReviewSchema.safeParse({ action: "approve" }).success).toBe(false);
+    expect(bulkReviewSchema.safeParse({ action: "approve", expected: "2240" }).success).toBe(false);
+    expect(bulkReviewSchema.safeParse({ action: "approve", expected: "2240", typed: "2,239" }).success).toBe(false);
+    expect(bulkReviewSchema.safeParse({ action: "approve", expected: "2240", typed: "2,240" }).success).toBe(true);
   });
   it("restore takes one question id", () => {
     expect(restoreQuestionSchema.safeParse({ question_id: "010ef8de-c4ce-4cd4-bbc9-49a0c7a3e162" }).success).toBe(true);
