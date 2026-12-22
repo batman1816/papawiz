@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { AiAdminState } from "./admin-actions";
-import { loadModelsAction, saveModelAction, testConnectionAction } from "./admin-actions";
+import { loadModelsAction, saveDailyCapAction, saveModelAction, testConnectionAction } from "./admin-actions";
 import { AI_TASKS, type AiTask } from "./tasks";
 
 function Status({ state }: { state: AiAdminState }) {
@@ -149,6 +149,24 @@ export function TestForm({ ready, purpose = "generate" }: { ready: boolean; purp
       </SubmitButton>
       {!ready ? <p className="text-sm text-white/55">needs AI_API_KEY and a model first.</p> : null}
       <Status state={state} />
+    </form>
+  );
+}
+
+/** One number: how many AI calls the whole site may make per day (0 switches the AI off for everyone). */
+export function DailyCapForm({ cap }: { cap: number | null }) {
+  const [state, action] = useActionState(saveDailyCapAction, {} as AiAdminState);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-3">
+      <div className="w-44">
+        <Field label="calls per day" htmlFor="ai-daily-cap" hint="0 to 5000">
+          <Input id="ai-daily-cap" name="cap" type="number" inputMode="numeric" min={0} max={5000} step={1} defaultValue={cap ?? ""} required />
+        </Field>
+      </div>
+      <SubmitButton pendingLabel="saving…">save the cap</SubmitButton>
+      <div className="basis-full">
+        <Status state={state} />
+      </div>
     </form>
   );
 }

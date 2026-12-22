@@ -1,6 +1,7 @@
 import { Badge, Notice } from "@/components/ui/misc";
 import { AdminHeader, AdminOnly } from "@/features/admin/AdminHeader";
-import { ModelForms } from "@/features/ai/AdminAiForms";
+import { DailyCapForm, ModelForms } from "@/features/ai/AdminAiForms";
+import { callsUsed, DAILY_CAP_KEY, readDailyCap } from "@/features/ai/daily-cap";
 import type { AiTask } from "@/features/ai/tasks";
 import { friendlyDbError } from "@/lib/action-state";
 import { isStaff, requireStaff } from "@/lib/auth";
@@ -42,7 +43,9 @@ export default async function AdminAiPage() {
   const env = aiEnvStatus();
   const supabase = await createClient();
   const month = new Date().toISOString().slice(0, 7) + "-01";
-  const [config, requests, usage, failedCount] = await Promise.all([
+  const dayStart = new Date();
+  dayStart.setUTCHours(0, 0, 0, 0);
+  const [config, requests, usage, failedCount, capRow, todayRows] = await Promise.all([
     supabase.from("ai_provider_configs").select("model, purpose").eq("is_active", true),
     supabase
       .from("ai_generation_requests")
@@ -51,6 +54,14 @@ export default async function AdminAiPage() {
       .limit(50),
     supabase.from("ai_usage_monthly").select("user_id, requests, credits_used, input_tokens, output_tokens").eq("month", month),
     supabase.from("ai_generation_requests").select("id", { count: "exact", head: true }).eq("status", "failed").gte("created_at", month),
+    supabase.from("app_settings").select("value").eq("key", DAILY_CAP_KEY).maybeSingle(),
+    // same count as the database's ai_calls_today(): every request that wasn't rejected since 00:00 UTC (6am in Bangladesh)
+    supabase
+      .from("ai_generation_requests")
+      .select("kind:options->>kind")
+      .neq("status", "rejected")
+      .gte("created_at", dayStart.toISOString())
+      .limit(6000),
   ]);
 
   const active: Partial<Record<AiTask, string>> = {};
@@ -67,7 +78,9 @@ export default async function AdminAiPage() {
     }),
     { requests: 0, credits: 0, input: 0, output: 0 },
   );
-  const loadError = config.error ?? requests.error ?? usage.error;
+  const loadError = config.error ?? requests.error ?? usage.error ?? capRow.error ?? todayRows.error;
+  const dailyCap = readDailyCap(capRow.data?.value);
+  const usedToday = callsUsed(((todayRows.data ?? []) as unknown as Array<{ kind: string | null }>).map((r) => r.kind));
   const effectiveModel = activeModel ?? env.envModel;
 
   return (
@@ -110,12 +123,48 @@ export default async function AdminAiPage() {
             </dd>
           </div>
         </dl>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div className="min-w-0">
+            <dt className="label text-white/45">backup provider</dt>
+            <dd className="mt-1.5">
+              {env.backupModel ? <Badge tone="success">set</Badge> : <Badge tone="neutral">not set</Badge>}
+              <span className="sr-only">{env.backupModel ? " a backup provider is set" : " no backup provider"}</span>
+            </dd>
+            <dd className="mt-1.5 break-all text-[13px] text-white/50">
+              {env.backupModel ? (
+                <>
+                  used when the main one is rate limited or down: <span className="font-mono">{env.backupModel}</span>
+                </>
+              ) : (
+                "add AI_BACKUP_API_KEY and AI_BACKUP_MODEL (and optionally AI_BACKUP_BASE_URL) to the server's environment variables and redeploy."
+              )}
+            </dd>
+          </div>
+        </dl>
         {!env.keySet ? (
           <Notice tone="warn" title="the ai is off 💤" className="mt-5">
             add AI_API_KEY (a free key from google ai studio works) to the server&apos;s environment variables and redeploy. until then
             premium people see &ldquo;not switched on yet&rdquo; and nothing breaks.
           </Notice>
         ) : null}
+      </section>
+
+      <section aria-labelledby="daily" className="mt-5 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-7">
+        <p className="label text-white/45">the whole site, every day</p>
+        <h2 id="daily" className="mt-1 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
+          daily cap
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm text-white/60">
+          the free ai key is shared by everyone, so the site stops making ai calls once today&apos;s number is used up. it starts again at
+          6am Bangladesh time. a worked solution counts as 1 call, new ai questions and photo marking as 2.
+        </p>
+        <p className="mt-4 font-display text-2xl font-extrabold">
+          {num(usedToday)} <span className="text-white/50">calls used today{dailyCap === null ? " · no cap set" : ` of ${num(dailyCap)}`}</span>
+          {dailyCap !== null && usedToday >= dailyCap ? <span className="ml-3 align-middle"><Badge tone="danger">used up</Badge></span> : null}
+        </p>
+        <div className="mt-5">
+          <DailyCapForm cap={dailyCap} />
+        </div>
       </section>
 
       <section aria-labelledby="model" className="mt-5 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-7">

@@ -6,6 +6,7 @@ import { ADMIN_ONLY, friendlyDbError, type ActionState } from "@/lib/action-stat
 import { getAccount, getUser, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { AiError, getProvider } from "@/services/ai";
+import { DAILY_CAP_KEY, parseDailyCap } from "./daily-cap";
 import { AI_TASK_KEYS, type AiTask } from "./tasks";
 
 /** What the /admin/ai forms get back. `models` is only set by "load models". */
@@ -100,4 +101,20 @@ export async function testConnectionAction(_prev: AiAdminState, form: FormData):
   } catch (e) {
     return { error: e instanceof AiError ? `${e.kind.replace("_", " ")}: ${e.message}` : "the test call failed. try again in a minute." };
   }
+}
+
+/** The whole site's daily AI allowance (shared free key). Admins write app_settings; anyone else is refused by RLS. */
+export async function saveDailyCapAction(prev: AiAdminState, form: FormData): Promise<AiAdminState> {
+  const g = await adminGuard();
+  if (!g.ok) return { ...prev, ...g.state };
+  const parsed = parseDailyCap(form.get("cap"));
+  if (!parsed.ok) return { ...prev, message: undefined, error: parsed.error };
+  const supabase = await createClient();
+  // Not public: only the database functions and admins read it.
+  const { error } = await supabase
+    .from("app_settings")
+    .upsert({ key: DAILY_CAP_KEY, value: parsed.value, is_public: false }, { onConflict: "key" });
+  if (error) return { ...prev, message: undefined, error: friendlyDbError(error, "couldn't save the daily cap. nothing changed, try again.") };
+  revalidatePath("/admin/ai");
+  return { ...prev, error: undefined, message: `saved ✅ the site can make ${parsed.value} AI calls a day now.` };
 }
