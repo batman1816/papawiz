@@ -94,3 +94,7 @@ begin
                         where w.in_board and w.in_subject and w.in_paper group by t.reason) z)));
 end
 $function$;
+
+-- the first load of the day reads these instead of thousands of wide question rows
+create index if not exists questions_waiting_idx on public.questions (id) include (syllabus_version_id, exam_paper_id, licence_status) where status = 'needs_review';
+create index if not exists question_assets_page_crop_idx on public.question_assets (question_id) where kind = 'page_crop';

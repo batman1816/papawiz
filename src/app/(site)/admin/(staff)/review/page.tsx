@@ -64,7 +64,7 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
   const supabase = await createClient();
 
   const args = { p_board: filter.board ?? null, p_subject: filter.subject ?? null, p_paper: filter.paper ?? null, p_reason: filter.reason ?? null };
-  const [facetRes, listRes, rejRes, itemRes, batchRes] = await Promise.all([
+  const [facetTry, listTry, rejRes, itemRes, batchRes] = await Promise.all([
     supabase.rpc("review_facets", args),
     supabase.rpc("review_list", { ...args, p_limit: PAGE_SIZE, p_offset: (query.page - 1) * PAGE_SIZE }),
     supabase
@@ -81,6 +81,12 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
       .order("created_at", { ascending: true })
       .limit(100),
     supabase.from("review_batches").select("id,actor_id,action,label,question_count,created_at,undone_at").order("created_at", { ascending: false }).limit(10),
+  ]);
+
+  // the first load after a quiet spell reads from disk and can hit the time limit; the second is quick
+  const [facetRes, listRes] = await Promise.all([
+    facetTry.error ? supabase.rpc("review_facets", args) : facetTry,
+    listTry.error ? supabase.rpc("review_list", { ...args, p_limit: PAGE_SIZE, p_offset: (query.page - 1) * PAGE_SIZE }) : listTry,
   ]);
 
   const facets = parseFacets(facetRes.data);
