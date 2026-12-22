@@ -248,7 +248,8 @@ function drawCambridge(c: Ctx) {
   }
   teacherTag(c, 50);
 
-  const qual = s?.qualification ?? "Practice paper";
+  // always says practice, so nobody mistakes it for an official paper
+  const qual = s?.qualification ? `${s.qualification} practice paper` : "Practice paper";
   put(page, qual, L, 124, 19, c.brand.titleFont);
 
   const lab = (a: string, b: string, x: number, t: number) => {
@@ -340,7 +341,7 @@ function drawEdexcel(c: Ctx) {
     t += 36;
   }
   // qualification at the left, centre / candidate number boxes at the right
-  wrapText(toWinAnsi(s?.qualification ?? "Practice paper"), 168, (x) => c.brand.titleFont.widthOfTextAtSize(x, 12))
+  wrapText(toWinAnsi(s?.qualification ? `${s.qualification} practice paper` : "Practice paper"), 168, (x) => c.brand.titleFont.widthOfTextAtSize(x, 12))
     .slice(0, 3)
     .forEach((l, i, all) => put(page, l, L + 2, t + 26 - (all.length - 1) * 8 + i * 14, 12, c.brand.titleFont));
   if (cf.candidateNumber || !custom) {
