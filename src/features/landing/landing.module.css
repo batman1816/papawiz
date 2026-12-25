@@ -1,0 +1,28 @@
+/* Light motion for the home page. Nothing here hides content while it waits: only stickers and freshly
+   shuffled questions move, and globals.css switches all of it off for people who ask for less motion. */
+.pop {
+  animation: pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.float {
+  animation: float 5.5s ease-in-out infinite alternate;
+}
+.question {
+  animation: slide 0.35s ease-out both;
+}
+@keyframes pop {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+@keyframes float {
+  to {
+    transform: translateY(-9px) rotate(4deg);
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateY(8px);
+    opacity: 0.2;
+  }
+}

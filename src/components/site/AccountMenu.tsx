@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { AccountMenuBody } from "./AccountMenuBody";
 import { DisclosureMenu } from "./DisclosureMenu";
 
-/** "my account": everything that belongs to the person, in one menu. The same on the home page and everywhere else. */
+/** "my account": everything that belongs to the person, in one menu. */
 export async function AccountMenu({ email, className, compact = false }: { email: string | null; className?: string; compact?: boolean }) {
   const account = await getAccount();
   const name = displayName(account, email);
@@ -14,10 +14,10 @@ export async function AccountMenu({ email, className, compact = false }: { email
     <DisclosureMenu
       className={className}
       label={`my account (${name})`}
-      summaryClassName="flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] py-1 pl-1 pr-3 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10"
+      summaryClassName="flex h-11 items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] py-1 pl-1.5 pr-3.5 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10"
       summary={
         <>
-          <span className="grid size-7 place-items-center rounded-full bg-c6 text-[13px] font-extrabold text-black" aria-hidden="true">
+          <span className="grid size-8 place-items-center rounded-full bg-c6 text-[13px] font-extrabold text-black" aria-hidden="true">
             {initialOf(name)}
           </span>
           <span className={cn("whitespace-nowrap", compact && "hidden sm:inline")}>my account</span>
@@ -26,7 +26,7 @@ export async function AccountMenu({ email, className, compact = false }: { email
           </svg>
         </>
       }
-      panelClassName="w-64"
+      panelClassName="w-[min(18rem,calc(100vw-2rem))]"
     >
       <AccountMenuBody name={name} email={account?.email ?? email} premium={premium} entitled={entitled} items={accountMenuItems({ premium, staff: isStaff(account) })} />
     </DisclosureMenu>
