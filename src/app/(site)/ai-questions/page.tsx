@@ -42,7 +42,7 @@ export default async function AiQuestionsPage({ searchParams }: { searchParams: 
         color="var(--color-c4)"
         title="your ai questions"
         sticker="wand"
-        actions={canMake ? <ButtonLink href="/ai-questions/new">make new questions</ButtonLink> : null}
+        actions={canMake ? <ButtonLink href="/ai-questions/new">make new questions <span aria-hidden="true">✨</span></ButtonLink> : null}
       >
         add them to a paper, or tick a few to make a worksheet. the AI can be wrong, so read each question and its answer first.
         {canMake ? null : (
@@ -69,7 +69,7 @@ function Locked({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
       <Head label="AI help" color="var(--color-c4)" title="ai questions" sticker="wand">
-        pick a past-paper question and the AI writes new ones like it.
+        ran out of questions? pick a past-paper one and the AI writes new ones like it.
       </Head>
       <PremiumLock signedIn={signedIn} next="/ai-questions" points={AIQ_POINTS} />
     </div>

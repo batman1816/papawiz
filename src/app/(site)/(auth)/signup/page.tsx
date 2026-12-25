@@ -18,8 +18,8 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
 
   return (
     <>
-      <AuthHeading eyebrow="free account" title="start free" sticker="rocket">
-        {next === HOME_AFTER_LOGIN ? "make, save and download exam papers. no card needed." : "make a free account and you go straight back to where you were."}
+      <AuthHeading eyebrow="free forever" title="start free" sticker="rocket">
+        {next === HOME_AFTER_LOGIN ? "make, save and download exam papers. no card, no cap." : "make a free account and you go straight back to where you were. no card, no cap."}
       </AuthHeading>
       {!providers.signupOpen ? (
         <Notice tone="warn" className="mb-4">

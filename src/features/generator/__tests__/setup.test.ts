@@ -12,8 +12,12 @@ describe("builder form rules", () => {
     expect(methodOf("marks", "custom")).toBe("mix");
     expect(methodOf("questions", "custom")).toBe("quick");
   });
-  it("keeps the preset ids saved papers use, with plain labels", () => {
-    expect(MIX_PRESETS.map((p) => [p.id, p.label])).toEqual([["chill", "easy"], ["balanced", "mixed"], ["sweaty", "hard"]]);
+  it("keeps the preset ids saved papers use, and always says what each one does", () => {
+    expect(MIX_PRESETS.map((p) => [p.id, `${p.label} ${p.emoji}`, p.sub])).toEqual([
+      ["chill", "chill 😌", "half the marks are easy"],
+      ["balanced", "balanced ⚖️", "some of everything"],
+      ["sweaty", "sweaty 🥵", "half the marks are hard"],
+    ]);
     expect(LENGTHS.map((l) => l.marks)).toEqual([20, 40, 60, 80]);
     expect(mixOf("marks", "sweaty", ok.custom)).toEqual({ easy: 15, medium: 35, hard: 50 });
     expect(mixOf("questions", "sweaty", ok.custom)).toBe("any");

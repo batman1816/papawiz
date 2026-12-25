@@ -33,8 +33,8 @@ export default async function PapersPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-16 md:px-6">
-      <Head tight small label="saved for you" color="var(--color-c1)" title="my papers" sticker="memo" actions={papers.length > 0 ? <ButtonLink href="/generate" size="lg">make a paper</ButtonLink> : null}>
-        every paper you&apos;ve made, newest first. open one to change it, or download the PDF.
+      <Head tight small label="my papers" color="var(--color-c1)" title="your stash" sticker="memo" actions={papers.length > 0 ? <ButtonLink href="/generate" size="lg">make a paper <span aria-hidden="true">✨</span></ButtonLink> : null}>
+        every paper you&apos;ve made, newest first. open one to change it, or grab the PDF.
       </Head>
       {error ? (
         <p role="alert" className="rounded-2xl border border-[var(--color-c3)]/40 bg-[var(--color-c3)]/10 px-4 py-3 text-sm text-[#ffb3b3]">
@@ -42,10 +42,10 @@ export default async function PapersPage() {
         </p>
       ) : papers.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-white/20 px-6 py-16 text-center">
-          <p className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">no papers yet</p>
-          <p className="mx-auto mt-2 max-w-md text-white/60">pick a subject, press make my paper, and it is saved here.</p>
+          <p className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">your stash is empty</p>
+          <p className="mx-auto mt-2 max-w-md text-white/60">pick a subject, press make my paper, and it lands here by itself. free, no cap.</p>
           <div className="mt-6 flex justify-center">
-            <ButtonLink href="/generate" size="lg">make a paper</ButtonLink>
+            <ButtonLink href="/generate" size="lg">make a paper <span aria-hidden="true">✨</span></ButtonLink>
           </div>
         </div>
       ) : (

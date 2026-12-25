@@ -34,7 +34,7 @@ export default async function NewAiQuestionsPage({ searchParams }: { searchParam
     return (
       <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
         <Head label="AI help" color="var(--color-c4)" title="ai questions" sticker="wand">
-          pick a past-paper question and the AI writes new ones like it.
+          ran out of questions? pick a past-paper one and the AI writes new ones like it.
         </Head>
         <PremiumLock signedIn={Boolean(user)} next="/ai-questions/new" points={AIQ_POINTS} />
       </div>

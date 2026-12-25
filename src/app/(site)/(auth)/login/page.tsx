@@ -25,13 +25,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
 
   return (
     <>
-      <AuthHeading eyebrow="welcome back" title="sign in" sticker="wave">
-        {next === HOME_AFTER_LOGIN ? "your saved papers are waiting." : "sign in and you go straight back to where you were."}
+      <AuthHeading eyebrow="welcome back 👋" title="sign in" sticker="wave">
+        {next === HOME_AFTER_LOGIN ? "your papers are right where you left them." : "sign in and you go straight back to where you were."}
       </AuthHeading>
       <div className="space-y-4">
         {first(sp.confirmed) ? (
           <Notice tone="success" role="status">
-            your email is confirmed. sign in to continue.
+            email confirmed ✅ sign in to continue.
           </Notice>
         ) : null}
         {error && errors[error] ? (

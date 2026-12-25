@@ -5,7 +5,7 @@ import { ChipGroup } from "./ui";
 import type { BuilderState } from "./useBuilder";
 
 export function Topics({ b }: { b: BuilderState }) {
-  if (!b.topicsUsable) return <p className="text-[15px] text-white/65">topics for this subject aren&apos;t sorted yet, so your paper can use every question.</p>;
+  if (!b.topicsUsable) return <p className="text-[15px] text-white/65">topics for this subject aren&apos;t sorted yet, so your paper can use every question. no stress.</p>;
   return (
     <TopicTree
       index={b.index}

@@ -10,8 +10,8 @@ import styles from "./landing.module.css";
 const SUBJECTS = Object.keys(DEMO_TOPICS) as DemoQ["subject"][];
 const LEVEL_NAMES = Object.keys(LEVELS) as Level[];
 
-/** A row of equal buttons where exactly one is on. */
-function Choice<T extends string>({ legend, options, value, onChange }: { legend: string; options: T[]; value: T; onChange: (v: T) => void }) {
+/** A row of equal buttons where exactly one is on. `note` says what the chosen one does. */
+function Choice<T extends string>({ legend, options, value, onChange, emoji, note }: { legend: string; options: T[]; value: T; onChange: (v: T) => void; emoji?: (o: T) => string; note?: string }) {
   return (
     <fieldset>
       <legend className="mb-2 text-[15px] font-semibold text-white/75">{legend}</legend>
@@ -22,12 +22,23 @@ function Choice<T extends string>({ legend, options, value, onChange }: { legend
             type="button"
             aria-pressed={value === o}
             onClick={() => onChange(o)}
-            className={cn("h-11 flex-1 rounded-full text-[15px] font-bold transition-colors", value === o ? "bg-white text-black" : "text-white/80 hover:text-white")}
+            className={cn("h-11 flex-1 whitespace-nowrap rounded-full text-[15px] font-bold transition-colors", value === o ? "bg-white text-black" : "text-white/80 hover:text-white")}
           >
             {o}
+            {emoji ? (
+              <span aria-hidden="true" className="max-[359px]:hidden">
+                {" "}
+                {emoji(o)}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
+      {note ? (
+        <p aria-live="polite" className="mt-2 text-[15px] text-white/65">
+          {note}
+        </p>
+      ) : null}
     </fieldset>
   );
 }
@@ -37,7 +48,7 @@ export function BuildDemo() {
   const [subject, setSubject] = useState<DemoQ["subject"]>("maths");
   const [topics, setTopics] = useState<string[]>(DEMO_TOPICS.maths);
   const [marks, setMarks] = useState(20);
-  const [level, setLevel] = useState<Level>("mixed");
+  const [level, setLevel] = useState<Level>("balanced");
   const [seed, setSeed] = useState(2026);
   const paper = useMemo(() => pickDemoPaper({ subject, topics, marks, level, seed }), [subject, topics, marks, level, seed]);
 
@@ -46,7 +57,7 @@ export function BuildDemo() {
   }
 
   return (
-    <Section id="try" title="try it here" intro="Change anything and the paper changes with it. This demo uses a few sample questions we wrote ourselves.">
+    <Section id="try" title="3 taps. 1 paper." intro="This is a demo, so poke it: change anything and the paper changes too. The questions here are samples we wrote ourselves.">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
         <div className="flex flex-col gap-5 rounded-3xl border border-white/12 bg-surface p-5 sm:p-6">
           <Choice
@@ -98,13 +109,13 @@ export function BuildDemo() {
               className="h-11 w-full cursor-pointer accent-c2"
             />
           </div>
-          <Choice legend="Difficulty" options={LEVEL_NAMES} value={level} onChange={setLevel} />
+          <Choice legend="Difficulty vibe" options={LEVEL_NAMES} value={level} onChange={setLevel} emoji={(l) => LEVELS[l].emoji} note={`${level}: ${LEVELS[level].sub}`} />
           <button
             type="button"
             onClick={() => setSeed((s) => s + 1)}
             className="mt-auto h-12 rounded-full border border-white/25 px-6 font-bold text-white transition-colors hover:bg-white/10"
           >
-            swap the questions
+            <span aria-hidden="true">🎲</span> reroll the questions
           </button>
         </div>
 
@@ -132,7 +143,7 @@ export function BuildDemo() {
           </ol>
           {paper.total < marks ? (
             <p className="mb-4 rounded-xl bg-black/[0.06] px-4 py-3 text-[15px]">
-              The demo only had {paper.total} marks that fit. The real one tells you what is missing, so you can add topics.
+              Heads up: this demo only had {paper.total} marks that fit. The real one tells you what is missing, and it never makes up questions to fill the gap.
             </p>
           ) : null}
           <div className="flex flex-col gap-3 border-t border-black/15 pt-4 sm:flex-row sm:items-center sm:justify-between">

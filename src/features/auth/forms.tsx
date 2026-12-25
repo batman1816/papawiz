@@ -158,7 +158,7 @@ function CheckEmail({ email, next }: { email: string; next: string }) {
     <div className="space-y-5" role="status">
       <div className="rounded-3xl border border-line bg-surface p-6">
         <p className="label text-c2">almost there</p>
-        <h2 className="mt-2 text-3xl lowercase">check your email</h2>
+        <h2 className="mt-2 text-3xl lowercase">check your email 📬</h2>
         <p className="mt-3 text-sm leading-relaxed text-ink-2">
           we sent a link to <strong className="font-medium text-ink">{email}</strong>. open it in this browser to finish
           making your account.
@@ -206,7 +206,7 @@ export function ForgotPasswordForm() {
     return (
       <div className="rounded-3xl border border-line bg-surface p-6" role="status">
         <p className="label text-c2">email sent</p>
-        <h2 className="mt-2 text-3xl lowercase">check your email</h2>
+        <h2 className="mt-2 text-3xl lowercase">check your email 📬</h2>
         <p className="mt-3 text-sm leading-relaxed text-ink-2">
           if there's an account for <strong className="font-medium text-ink">{state.email}</strong>, we sent it a
           link to pick a new password. it works once and expires in an hour.

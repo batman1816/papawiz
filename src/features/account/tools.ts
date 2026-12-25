@@ -30,7 +30,7 @@ export type Tool = {
 export const AI_TOOLS: readonly Tool[] = [
   { key: "check", title: "check my answers", blurb: "take photos of your finished paper and get a mark for each question, why you lost marks, and what to practise.", href: "/check", cta: "check my answers", tone: "c2", sticker: "check", feature: "ai.grading", cost: "3 credits a paper" },
   { key: "solve", title: "worked solutions", blurb: "pick one of your papers and get step-by-step solutions added to its teacher copy.", href: "/solve", cta: "get worked solutions", tone: "c4", sticker: "pencil", feature: "ai.answers", cost: "1 credit a question" },
-  { key: "similar", title: "similar questions", blurb: "pick a past-paper question and get new ones that test the same skill, with answers.", href: "/ai-questions", cta: "get similar questions", tone: "c6", sticker: "crystal", feature: "ai.generate", cost: "1 credit a new question" },
+  { key: "similar", title: "similar questions", blurb: "ran out of questions? pick a past-paper one and get new ones that test the same skill, with answers.", href: "/ai-questions", cta: "get similar questions", tone: "c6", sticker: "crystal", feature: "ai.generate", cost: "1 credit a new question" },
 ];
 
 export function isPremiumAccount(account: Account | null): boolean {

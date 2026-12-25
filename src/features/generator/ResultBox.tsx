@@ -13,7 +13,7 @@ export function ResultBox({ result, pending, onFix, onKeep, onAdjust }: { result
   return (
     <div className="rounded-3xl border border-[var(--color-c1)]/40 bg-[#14120a] p-5 md:p-6">
       <p className="font-display text-2xl font-extrabold lowercase tracking-[-0.04em]">
-        {empty ? "we can't make this one yet" : result.askedQuestions !== null ? `close: ${q(result.questionCount)} of ${result.askedQuestions}` : `close: ${result.totalMarks} of ${result.targetMarks} marks`}
+        {empty ? "we can't make this one yet 😅" : result.askedQuestions !== null ? `close: ${q(result.questionCount)} of ${result.askedQuestions}` : `close: ${result.totalMarks} of ${result.targetMarks} marks`}
       </p>
       <ul className="mt-3 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-white/80 marker:text-[var(--color-c1)]">
         {result.problems.map((p) => (

@@ -46,9 +46,9 @@ export function PlanCard({ account, credits }: { account: Account | null; credit
   const perks = (account?.entitlements ?? []).map((k) => ENTITLEMENT_WORDS[k]?.text ?? k);
   return (
     <section aria-labelledby="plan-title" className={cn("flex flex-col rounded-3xl p-5 sm:p-6", premium ? "bg-c4 text-black" : "border border-white/10 bg-[#0d0d0d]")}>
-      <h2 id="plan-title" className={heading}>{premium ? "premium plan" : "free plan"}</h2>
+      <h2 id="plan-title" className={heading}>{premium ? "premium plan ✨" : "free plan"}</h2>
       <p className={cn("mt-1 text-[15px]", premium ? "font-semibold" : "text-white/70")}>
-        {premium ? (end ? `until ${formatDate(end)}, ${daysUntil(end)} days left` : "it never ends") : "unlimited papers. PDFs carry a small papawiz watermark."}
+        {premium ? (end ? `until ${formatDate(end)}, ${daysUntil(end)} days left` : "lifetime: it never ends 🎉") : "unlimited papers. PDFs carry a small papawiz watermark."}
       </p>
       <div className="mt-4">
         {hasAi(account) ? <CreditsMeter credits={credits} onColor={premium} /> : <p className="text-[15px] text-white/70">premium removes the watermark and adds AI help and your own branding.</p>}
@@ -89,7 +89,7 @@ export function LatestPapers({ papers }: { papers: LatestPaper[] | null }) {
       {papers === null ? (
         <p role="alert" className="mt-3 text-[15px] text-[#ffb3b3]">we couldn&apos;t load your papers just now. refresh in a moment.</p>
       ) : papers.length === 0 ? (
-        <p className="mt-3 text-[15px] text-white/65">no papers yet. press make a paper and your first one shows up here.</p>
+        <p className="mt-3 text-[15px] text-white/65">no papers yet. it&apos;s a bit quiet in here 👻 press make a paper and your first one shows up.</p>
       ) : (
         <ul className="mt-2 divide-y divide-white/10">
           {papers.map((p) => (

@@ -64,5 +64,6 @@ export const AI_CAN_BE_WRONG = "ai can be wrong. read every question and its ans
 export const AIQ_POINTS = [
   "new numbers and words, same skill, with answers and a mark scheme",
   "you choose the marks and how hard it is",
+  "a second AI marks the first one's homework. if they disagree, we tell you",
   "put them in your papers and worksheets, always labelled AI-made",
 ];

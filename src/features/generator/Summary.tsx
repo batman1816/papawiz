@@ -20,7 +20,7 @@ export function MakeButton({ worksheet, pending, disabled, onClick, className }:
       disabled={pending || disabled}
       className={cn("items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-[var(--color-c6)] font-bold text-black transition-transform hover:-translate-y-0.5 active:translate-y-0 disabled:translate-y-0 disabled:opacity-60", className)}
     >
-      {pending ? (<><Spinner className="size-5" /> making it…</>) : worksheet ? "make my worksheet" : "make my paper"}
+      {pending ? (<><Spinner className="size-5" /> cooking…</>) : (<>{worksheet ? "make my worksheet" : "make my paper"} <span aria-hidden="true">✨</span></>)}
     </button>
   );
 }
@@ -58,7 +58,7 @@ export function PaperCard({ b }: { b: BuilderState }) {
           <dd className="font-semibold">{b.topicsLabel}</dd>
         </div>
         <div>
-          <dt className="text-black/60">difficulty</dt>
+          <dt className="text-black/60">difficulty vibe</dt>
           <dd className="font-semibold">
             {byQuestions ? (
               SPREADS.find((s) => s.id === b.spread)!.label
@@ -106,7 +106,7 @@ export function PickSummary({ b, p }: { b: BuilderState; p: PickedState }) {
 }
 
 function PickProblem({ p, className }: { p: PickedState; className: string }) {
-  const text = p.tooMany ? `${LIMITS.maxPicked} questions is the most for one paper.` : p.error;
+  const text = p.tooMany ? `that's a lot. ${LIMITS.maxPicked} questions is the most for one paper.` : p.error;
   return text ? <p role="alert" className={cn("text-sm font-semibold", className)}>{text}</p> : null;
 }
 

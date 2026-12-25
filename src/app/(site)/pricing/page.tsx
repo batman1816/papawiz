@@ -36,11 +36,11 @@ export default async function PricingPage() {
     },
     {
       q: "does it renew by itself?",
-      a: "no. nothing is ever charged by itself. when your time is up, pay again if you want more.",
+      a: "nope. nothing is ever charged by itself. when your time is up, pay again if you want more.",
     },
     {
       q: "what happens when premium ends?",
-      a: "every paper you made stays saved. PDFs get the papawiz watermark again, and the AI tools switch off until you renew.",
+      a: "nothing scary. every paper you made stays saved. PDFs get the papawiz watermark again, and the AI tools switch off until you renew.",
     },
     {
       q: "can i get a refund?",
@@ -62,7 +62,7 @@ export default async function PricingPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-12 md:px-6 md:py-16">
-      <MegaHeader label="pricing" title="free or premium." sticker="money" tone="c4" align="center">
+      <MegaHeader label="pricing 💸" title="free. or extra." sticker="money" tone="c4" align="center">
         past papers and making papers are free. premium takes the watermark off, adds your school&apos;s name, and turns on the AI tools.
       </MegaHeader>
 

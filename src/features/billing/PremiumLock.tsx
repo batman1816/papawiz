@@ -12,7 +12,7 @@ export async function PremiumLock({ points, signedIn, next }: { points: string[]
   return (
     <section aria-labelledby="lock-title" className="max-w-3xl rounded-3xl border border-c4/50 bg-c4/10 p-6 sm:p-8">
       <h2 id="lock-title" className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
-        this tool is part of premium
+        this one&apos;s premium 💎
       </h2>
       <ul className="mt-4 space-y-2.5 text-[17px] leading-snug text-white/85">
         {points.map((p) => (

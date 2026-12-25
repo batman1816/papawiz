@@ -26,6 +26,7 @@ export function SiteFooter() {
             ))}
           </ul>
           <ul className="flex flex-wrap gap-x-6 text-[15px] text-white/60">
+            <li className="inline-flex min-h-11 items-center text-white/45 max-xl:hidden">the boring stuff:</li>
             {SMALL.map((l) => (
               <li key={l.href}>
                 <Link href={l.href} className={link}>{l.label}</Link>

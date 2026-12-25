@@ -32,11 +32,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-16 md:px-6">
-      <Head tight small label={hasName ? "my account" : "welcome back"} color="var(--color-c2)" title={hasName ? `hey ${firstWord(displayName(account, user.email))}` : "my account"} sticker="wave" actions={<ButtonLink href="/generate" size="lg">make a paper</ButtonLink>} />
+      <Head tight small label={hasName ? "my account" : "welcome back"} color="var(--color-c2)" title={hasName ? `hey ${firstWord(displayName(account, user.email))}` : "my account"} sticker="wave" actions={<ButtonLink href="/generate" size="lg">make a paper <span aria-hidden="true">✨</span></ButtonLink>} />
 
       <div className="mb-4 space-y-3 empty:hidden">
         {first(sp.updated) === "password" ? (
-          <Notice tone="success" role="status">password changed. use the new one next time you sign in.</Notice>
+          <Notice tone="success" role="status">password changed ✅ use the new one next time you sign in.</Notice>
         ) : null}
         {first(sp.canceled) ? (
           <Notice tone="neutral" role="status">premium request canceled.</Notice>

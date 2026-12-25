@@ -10,6 +10,7 @@ import { Plans } from "@/features/landing/Plans";
 import { homeJsonLd } from "@/features/landing/structured-data";
 import { SubjectPicker } from "@/features/landing/SubjectPicker";
 import { catalogFacts, subjectLevels } from "@/features/landing/subjects";
+import { ThisYou } from "@/features/landing/ThisYou";
 import { ThreeThings } from "@/features/landing/ThreeThings";
 import { getSubjects } from "@/features/library/data";
 import { getUser } from "@/lib/auth";
@@ -44,6 +45,7 @@ export default async function Home() {
       <main id="main">
         <Hero facts={facts} />
         <ThreeThings years={have?.years ?? []} />
+        <ThisYou />
         <BuildDemo />
         {levels.length ? <SubjectPicker levels={levels} withPapers={(subjects ?? []).map((s) => s.id)} /> : null}
         <Plans prices={settings.prices} signedIn={Boolean(user)} />

@@ -251,7 +251,7 @@ export function NewCheck({ boards, mine }: { boards: PickBoard[]; mine: MyPaper[
               ) : failed ? (
                 "retry the failed pages"
               ) : (
-                "upload and mark it"
+                <>upload and mark it <span aria-hidden="true">✨</span></>
               )}
             </button>
             {shrinking ? <p className="text-sm text-white/55" role="status">shrinking photos…</p> : null}

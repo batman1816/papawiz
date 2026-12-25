@@ -125,8 +125,8 @@ export function ResultView({ id, label, paperTitle, date, initial, photosKept }:
           {corrected > 0 ? ` ${corrected} question${corrected === 1 ? "" : "s"} corrected by you, the total is worked out again.` : ""}
         </p>
         <div className="no-print mt-5 flex flex-wrap gap-2">
-          <button type="button" onClick={() => window.print()} className="inline-flex h-11 items-center rounded-full bg-white px-5 text-sm font-semibold text-black transition-colors hover:bg-white/85">
-            print or save as PDF
+          <button type="button" onClick={() => window.print()} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-black transition-colors hover:bg-white/85">
+            <span aria-hidden="true">🖨️</span> print or save as PDF
           </button>
           <Link href="/check/new" className="inline-flex h-11 items-center rounded-full border border-white/20 px-5 text-sm font-semibold text-white hover:bg-white/10">
             check another paper
@@ -160,7 +160,7 @@ export function ResultView({ id, label, paperTitle, date, initial, photosKept }:
           </ul>
         </section>
       ) : (
-        <p className="rounded-2xl border border-white/10 px-4 py-3 text-sm text-white/70">no marks lost anywhere. nothing to practise from this paper</p>
+        <p className="rounded-2xl border border-white/10 px-4 py-3 text-sm text-white/70">no marks lost anywhere. nothing to practise from this paper 🎉</p>
       )}
 
       <section aria-labelledby="qs-h">

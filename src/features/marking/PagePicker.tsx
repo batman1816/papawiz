@@ -113,10 +113,10 @@ export function PagePicker({ pages, setPages, locked }: { pages: PageItem[]; set
         <input ref={camera} id="check-camera" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} tabIndex={-1} aria-hidden="true" />
         <input ref={files} id="check-files" type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} tabIndex={-1} aria-hidden="true" />
         <button type="button" disabled={locked || full} onClick={() => camera.current?.click()} className={cn("inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-40", pages.length === 0 ? "bg-[var(--color-c6)] text-black hover:bg-[var(--color-accent-ink)]" : "border border-white/20 text-white hover:bg-white/10")}>
-          take a photo
+          <span aria-hidden="true">📷</span> take a photo
         </button>
         <button type="button" disabled={locked || full} onClick={() => files.current?.click()} className="inline-flex h-11 items-center gap-2 rounded-full border border-white/20 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10 disabled:pointer-events-none disabled:opacity-40">
-          choose photos
+          <span aria-hidden="true">🖼️</span> choose photos
         </button>
         <p className="self-center text-[13px] text-white/50" aria-live="polite">
           {pages.length} of {MAX_PAGES} pages{full ? " (that's the most)" : ""}

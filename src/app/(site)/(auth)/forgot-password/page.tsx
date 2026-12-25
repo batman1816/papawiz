@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Reset your password" };
 export default function ForgotPasswordPage() {
   return (
     <>
-      <AuthHeading eyebrow="forgot it?" title="reset password" sticker="lock">
+      <AuthHeading eyebrow="it happens" title="reset password" sticker="lock">
         type the email you signed up with and we'll send you a link to choose a new password.
       </AuthHeading>
       <ForgotPasswordForm />

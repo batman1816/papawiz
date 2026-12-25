@@ -43,7 +43,7 @@ export function AutoForm({ b }: { b: BuilderState }) {
         )}
       </Section>
 
-      <Section id="q-difficulty" title="difficulty">
+      <Section id="q-difficulty" title="difficulty vibe">
         {byQuestions ? (
           <p className="text-[15px] text-white/65">when you set the number of questions, the spread in more options decides this.</p>
         ) : (

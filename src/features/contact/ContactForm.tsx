@@ -24,9 +24,9 @@ export function ContactForm({ name, email, topic, message }: { name?: string; em
   if (state.sent) {
     return (
       <div role="status" className="rounded-3xl bg-c2 p-7 text-black sm:p-9">
-        <h2 className="font-display text-5xl font-extrabold lowercase tracking-[-0.05em]">message sent</h2>
+        <h2 className="font-display text-5xl font-extrabold lowercase tracking-[-0.05em]">got it ✅</h2>
         <p className="mt-3 text-lg leading-snug text-black/75">
-          thanks! a real person will read it and reply to{" "}
+          thanks! your message is sent. a real person will read it and reply to{" "}
           <strong className="break-all text-black">{state.sent.email || "your email"}</strong>.
         </p>
       </div>

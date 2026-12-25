@@ -23,7 +23,7 @@ export function Hero({ facts }: { facts: HeroFact[] }) {
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <p className="max-w-[42rem] text-[19px] leading-snug text-white/85 md:text-[22px]">
-          Find real Cambridge and Edexcel past papers by subject and year, or mix their questions into a paper of your own. Free.
+          Find real Cambridge and Edexcel past papers by subject and year, or mix their questions into a paper of your own. Free, no cap.
         </p>
         <div className="flex flex-col gap-3 sm:flex-row">
           <ButtonLink href="/past-papers" size="lg">
@@ -36,14 +36,18 @@ export function Hero({ facts }: { facts: HeroFact[] }) {
       </div>
 
       {facts.length ? (
-        <dl className="flex justify-between gap-x-8 border-t border-white/15 pt-4 text-[15px] sm:justify-start text-white/70">
-          {facts.map((f) => (
-            <div key={f.label} className="flex flex-col-reverse sm:flex-row-reverse sm:items-baseline sm:gap-1.5">
-              <dt>{f.label}</dt>
-              <dd className="text-lg font-bold tabular-nums leading-tight text-white sm:text-[15px]">{f.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="flex items-center justify-between gap-x-8 border-t border-white/15 pt-4">
+          <dl className="flex flex-1 justify-between gap-x-8 text-[15px] text-white/70 sm:justify-start">
+            {facts.map((f) => (
+              <div key={f.label} className="flex flex-col-reverse sm:flex-row-reverse sm:items-baseline sm:gap-1.5">
+                <dt>{f.label}</dt>
+                <dd className="text-lg font-bold tabular-nums leading-tight text-white sm:text-[15px]">{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {/* only a mouse can drag them, see Sticker */}
+          <p className="label hidden text-white/55 md:pointer-fine:block">drag the stickers. we won&apos;t judge</p>
+        </div>
       ) : null}
     </section>
   );

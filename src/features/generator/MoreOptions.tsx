@@ -22,7 +22,7 @@ export function MoreOptions({ b }: { b: BuilderState }) {
         <span>
           <span className="font-display text-2xl font-extrabold lowercase tracking-[-0.04em]">more options</span>
           <span className={cn("block text-sm", hidden ? "text-[#ff8a8a]" : "text-white/60")}>
-            {hidden ? "something in here needs fixing" : b.changedOptions > 0 ? `${b.changedOptions} changed` : "name, time, years, question types and more"}
+            {hidden ? "something in here needs fixing" : b.changedOptions > 0 ? `${b.changedOptions} changed` : "name, time, years, question types and the nerd settings"}
           </span>
         </span>
         <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full border border-white/15 text-xl text-white/75 transition-transform group-open:rotate-45">+</span>
@@ -75,9 +75,9 @@ export function MoreOptions({ b }: { b: BuilderState }) {
               value={split}
               onChange={(v) => { if (v !== split) b.setMixMode(v === "chosen" ? "balanced" : v); }}
               options={[
-                { id: "chosen", label: "easy, mixed or hard", sub: "uses the choice above" },
-                { id: "any", label: "any difficulty", sub: "no split at all" },
-                { id: "custom", label: "custom mix", sub: "you type the percentages" },
+                { id: "chosen", label: "chill, balanced or sweaty", sub: "uses the choice above" },
+                { id: "any", label: "any difficulty", emoji: "🤷", sub: "no split at all" },
+                { id: "custom", label: "custom mix", emoji: "🎛️", sub: "you type the percentages" },
               ]}
             />
             {b.mixMode === "custom" ? (
@@ -108,7 +108,7 @@ export function MoreOptions({ b }: { b: BuilderState }) {
               ))}
             </select>
           </FieldBox>
-          <FieldBox label="seed (optional)" htmlFor="seed" error={errors.seed} hint="the same number with the same settings gives the same paper.">
+          <FieldBox label="seed (optional)" htmlFor="seed" error={errors.seed} hint="same seed + same settings = same paper.">
             <input id="seed" inputMode="numeric" value={b.seed} onChange={(e) => b.setSeed(e.target.value.trim())} placeholder="random" className={inputCls} aria-invalid={Boolean(errors.seed)} aria-describedby="seed-note" />
           </FieldBox>
         </div>
