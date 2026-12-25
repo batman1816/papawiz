@@ -19,6 +19,7 @@ import datetime as dt
 import json
 import multiprocessing as mp
 import os
+import shutil
 import sys
 import threading
 import time
@@ -27,6 +28,7 @@ import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import booklets  # noqa: E402
 import manifest  # noqa: E402
 
 SCRATCH = os.environ.get("PAPAWIZ_SCRATCH", "/tmp/claude-0/s/711542353282/scratchpad")
@@ -153,6 +155,8 @@ def main(argv=None) -> int:
                     help="also retry jobs recorded as skipped whose reason contains TEXT (default: 'layout not "
                          "recognised', i.e. scrambled-font papers; use after the OCR fallback was added)")
     ap.add_argument("--dry-run", action="store_true", help="no upload/RPC; write payload + crops to --out")
+    ap.add_argument("--booklets", default=None, metavar="FOLDER",
+                    help="only import papers whose Source Booklet PDF is in this folder (and use it as the insert)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--recent-first", action="store_true",
@@ -181,6 +185,16 @@ def main(argv=None) -> int:
     if a.cmd == "status":
         return status(jobs, state)
 
+    matched = {}
+    if a.booklets:
+        if not os.path.isdir(a.booklets):
+            ap.error(f"--booklets: no such folder: {a.booklets}")
+        matched, unmatched, lacking = booklets.match(a.booklets, jobs, state)
+        booklets.report(matched, unmatched, lacking)
+        jobs = [j for j in jobs if j["key"] in matched]
+        for j in jobs:
+            j["ins"] = {"filename": os.path.basename(matched[j["key"]]), "url": None, "local": matched[j["key"]]}
+
     todo = []
     for j in jobs:
         st = state.get(j["key"], {}).get("status")
@@ -188,9 +202,9 @@ def main(argv=None) -> int:
         # records written since the OCR fallback existed carry ocr_v: those skips are final, not retried again
         retry_sk = (st == "skipped" and a.retry_skipped and not old.get("ocr_v")
                     and a.retry_skipped in (old.get("reason") or ""))
-        if st in ("ingested", "skipped") and not a.redo and not retry_sk:
+        if st in ("ingested", "skipped") and not a.redo and not retry_sk and j["key"] not in matched:
             continue
-        if st == "failed" and not (a.retry_failed or a.redo or a.only):
+        if st == "failed" and not (a.retry_failed or a.redo or a.only or j["key"] in matched):
             continue
         todo.append(j)
     if a.recent_first:
@@ -246,7 +260,12 @@ def main(argv=None) -> int:
             if not row:
                 continue
             try:
-                paths[key] = fetcher.get(row["url"])
+                if row.get("local"):
+                    # a copy, because cleanup() deletes what is in paths and the owner's file must stay
+                    name = f"booklet-{uuid.uuid4().hex}.pdf"
+                    paths[key] = shutil.copyfile(row["local"], os.path.join(a.pdf_dir, name))
+                else:
+                    paths[key] = fetcher.get(row["url"])
                 fetched[key] = now()
             except FetchError as e:
                 if key == "qp":
@@ -335,7 +354,8 @@ def main(argv=None) -> int:
 
     def on_done(job, t0, rec):
         rec["ocr_v"] = 1
-        append_state(a.state, rec, slock)
+        if not (a.dry_run and a.booklets):      # a booklet trial must not hide which papers are waiting
+            append_state(a.state, rec, slock)
         state[job["key"]] = rec
         counters[rec["status"]] += 1
         counters["crop_bytes"] += rec.get("crop_bytes", 0)
