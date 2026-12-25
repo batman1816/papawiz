@@ -30,6 +30,20 @@ INSERT_REF = re.compile(r"\binsert\b|\bsource\s+[A-H1-9]\b|\btext\s+[A-D]\b|\bpa
 
 # ---------------------------------------------------------------- small helpers
 
+# Edexcel Source Booklets. Business and Accounting questions all work from the booklet, often without
+# saying so; elsewhere it is attached to the questions that point at it.
+BOOKLET_ALL = {"YBS11", "YAC11"}
+BOOKLET_REF = re.compile(
+    r"\bbooklet\b|\binsert\b|\bpassage\b|\bcase study\b|\bextract\b|\bsource\s+[A-H1-9]\b|"
+    r"\btext\s+(?:[A-D]|one|two|three)\b|\blines?\s+\d|\bthe writers?\b|\bin the section\b", re.I)
+
+
+def booklet_users(syllabus: str, texts: list) -> list:
+    """Which questions (by position) get the booklet; all of them when we cannot tell."""
+    hit = [syllabus in BOOKLET_ALL or bool(BOOKLET_REF.search(t or "")) for t in texts]
+    return hit if any(hit) else [True] * len(texts)
+
+
 def content(text: str) -> dict:
     text = (text or "").replace("\x00", "").strip()
     blocks = [{"type": "paragraph", "inlines": [{"type": "text", "text": ln}]}
@@ -254,6 +268,9 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
             ins_segs, ins_pages = insert_segments(in_path)
         except Exception as e:  # noqa: BLE001
             L.warnings.append(f"insert unreadable: {type(e).__name__}")
+    booklet = bool((job.get("ins") or {}).get("local"))
+    if booklet and not ins_segs:
+        return {"status": "skip", "reason": "the source booklet given could not be read or has no content pages"}
 
     rend = crop.Renderer(qp_path)
     infos = []
@@ -285,6 +302,7 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
     qmarks = [(q.number, m) for q, _, _, m in infos]
     diffs = difficulties(qmarks, job, tier)
 
+    takes_booklet = booklet_users(job["syllabus"], [q.text for q, *_ in infos]) if booklet else []
     questions, crops = [], []
     n_appr = n_rev = 0
     for idx, (q, parts, problem, marks) in enumerate(infos):
@@ -316,6 +334,8 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
         uses_insert = bool(ins_segs) and (INSERT_REF.search(q.text or "") is not None)
         if ins_segs and not any(INSERT_REF.search(qq.text or "") for qq, *_ in infos):
             uses_insert = True        # paper needs the insert but no question names it: attach to all
+        if booklet:
+            uses_insert = takes_booklet[idx]
         all_segs = segs + (ins_segs if uses_insert else [])
         if not continue_crop:
             pdf, meta, enc = b"", [], "none"

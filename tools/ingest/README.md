@@ -39,6 +39,22 @@ Re-run for papers skipped as "layout not recognised" (`--retry-skipped` takes op
     $PY -I tools/ingest/ingest.py run --recent-first --retry-skipped \
         --log-file $S/ocr.log --status-file $S/status_ocr.txt > $S/ocr.stdout 2>&1 < /dev/null &
 
+## Source Booklets (owner's folder)
+Edexcel IAL Accounting, Business and Economics and IGCSE English papers wait for a booklet. Put the PDFs in a
+local folder (sub-folders fine), named like `WBS11 January 2024.pdf` or `4EA1 01R May 2024.pdf`, then:
+
+    $PY -I tools/ingest/ingest.py run --booklets <folder> --dry-run --out $S/dry_bk    # matched / unused / still lacking
+    $PY -I tools/ingest/ingest.py run --booklets <folder> --recent-first
+
+Only papers with a matched booklet are processed. The booklet is the paper's insert: Business and Accounting
+questions all get it, elsewhere the questions that point at it (all of them if none does).
+
+## Layouts read on a second pass
+Only when the first pass finds no questions, `segment.py` tries again: Cambridge English "Question N"
+headings, font subset tags no longer mistaken for barcode fonts, a power near the top no longer taken for a
+page number. Their old skips are final, so name them: `run --redo --only <job keys>` (only ever with keys of
+papers that are not ingested yet).
+
 ## Difficulty (v2) and recompute
 `difficulty.py` ranks questions inside each paper (0.6 position + 0.4 marks rank, percentiles ~30/40/30,
 cut-offs moved by tier/A2), so each paper with 3+ questions has easy, medium and hard.

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import statistics
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from pdfmodel import Line, Page, Word
 
@@ -60,6 +60,8 @@ EDX_MARK = re.compile(r"^\((\d{1,2})\)$")
 EDX_TOTAL = re.compile(r"\(?\s*total\s+for\s+question\s+(\d{1,2})\s*(?:=|is|:)?\s*(\d{1,3})\s*marks?\s*\)?", re.I)
 DOTS = re.compile(r"[.\u2026_]{4,}")
 ANSWER_LINE = re.compile(r"^[\s.\u2026_]+$")
+QHEADING = re.compile(r"^Question\s+(\d{1,2})$")          # Cambridge English: the number is a heading
+SUBSET_TAG = re.compile(r"^[A-Z]{6}\+")
 NUMWORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
 
 
@@ -80,6 +82,8 @@ class QStart:
     value: int
     word: Word
     line: Line
+    head: tuple = (0, 0.0)          # "Question N" papers: where the heading itself is (line may be above it)
+    lift: float = 0.0               # second pass only: height of content reaching above the number's line
 
 
 @dataclass
@@ -211,7 +215,7 @@ def _border_box(pg: Page):
     return best
 
 
-def page_body(pg: Page) -> tuple[list, list]:
+def page_body(pg: Page, relaxed: bool = False) -> tuple[list, list]:
     """Returns ([x0, top, x1, bottom] body box, noise boxes)."""
     dx, dy = pg.crop_offset
     cw, ch = pg.crop_size
@@ -233,7 +237,9 @@ def page_body(pg: Page) -> tuple[list, list]:
             noise.append((ln.x0 - 1, ln.top - 1, ln.x1 + 1, ln.bottom + 1))
         elif re.fullmatch(r"\d{1,3}", ln.text.strip()) and len(ln.words) == 1:
             cx = (ln.x0 + ln.x1) / 2 - dx
-            if rel_top < 0.08 * H and abs(cx - cw / 2) < 0.12 * cw:     # centred page number at the top
+            # relaxed: a digit beside other text on the same height is a power or index, not a page number
+            inline = relaxed and any(o is not ln and o.top < ln.bottom and o.bottom > ln.top for o in pg.lines)
+            if rel_top < 0.08 * H and abs(cx - cw / 2) < 0.12 * cw and not inline:     # centred page number at the top
                 top = max(top, ln.bottom + 2)
                 noise.append((ln.x0 - 1, ln.top - 1, ln.x1 + 1, ln.bottom + 1))
             elif rel_top > 0.93 * H:
@@ -353,10 +359,70 @@ def _extend_over_gaps(chain: list, rest: list, warnings: list, gaps: list) -> li
 # main analysis
 
 
+def _headings(layout: Layout) -> list:
+    """Question starts printed as "Question N" headings. A "Read ... answer Question N" instruction
+    above the heading (same page or the one before, with the texts to read after it) belongs to that
+    question, so the question starts at the instruction."""
+    lines = []
+    for pg in layout.pages:
+        if pg.index == 0 or pg.index in layout.excluded:
+            continue
+        b = layout.body[pg.index]
+        lines += [(pg.index, ln) for ln in sorted(pg.lines, key=lambda ln: ln.top)
+                  if b[1] - 1 <= ln.top and ln.bottom <= b[3] + 1 and not is_noise_line(ln)]
+    out = []
+    for i, (p, ln) in enumerate(lines):
+        m = QHEADING.match(ln.text.strip())
+        b = layout.body[p]
+        if not m or not ln.words[0].bold or ln.x0 > b[0] + 0.2 * (b[2] - b[0]):
+            continue
+        n = int(m.group(1))
+        first = (p, ln)
+        for j in range(i - 1, -1, -1):
+            pj, other = lines[j]
+            if pj < p - 1 or QHEADING.match(other.text.strip()):
+                break
+            two = other.text + " " + lines[j + 1][1].text      # the sentence may wrap onto a second line
+            if other.text.startswith("Read ") and re.search(rf"\bQuestions?\s+{n}(?!\d)", two):
+                first = (pj, other)
+                break
+        layout.noise.setdefault(p, []).append((ln.x0 - 1, ln.top - 1, ln.x1 + 1, ln.bottom + 1))
+        # a stand-in for the number: at the left margin, so nothing of the question is cut off
+        word = replace(ln.words[0], x0=ln.x0, x1=ln.x0 - 4.0)
+        out.append(QStart(first[0], n, word, first[1], (p, ln.top)))
+    return out
+
+
+def _lift(pg: Page, body: list, start: QStart) -> float:
+    """How far a fraction or power printed beside the number reaches above it (never past 16 pt),
+    so that it is cut with its own question, not with the one before."""
+    top = start.line.top
+    for ln in sorted(pg.lines, key=lambda ln: -ln.top):
+        if (ln.top < top and ln.bottom > top - 2.5 and top - ln.top <= 16 and start.line.top - ln.top <= 16
+                and ln.top >= body[1] - 1 and ln.x0 > start.word.x1 and not is_noise_line(ln)):
+            top = ln.top
+    return start.line.top - top
+
+
 def analyse(pages: list, board: str) -> Layout:
+    """The second, more forgiving pass only runs for papers where the first finds no questions,
+    so it cannot change how any other paper is read."""
+    layout = _analyse(pages, board, False)
+    if layout.questions:
+        return layout
+    # font subset tags are random letters: "EANIBY+Arial" must not count as an EAN barcode font
+    for pg in pages:
+        for ln in pg.lines:
+            for w in ln.words:
+                w.font = SUBSET_TAG.sub("", w.font or "")
+    second = _analyse(pages, board, True)
+    return second if len(second.questions) > 1 else layout
+
+
+def _analyse(pages: list, board: str, relaxed: bool) -> Layout:
     body, noise = {}, {}
     for pg in pages:
-        body[pg.index], noise[pg.index] = page_body(pg)
+        body[pg.index], noise[pg.index] = page_body(pg, relaxed)
     layout = Layout(board, pages, body, set(), noise, parse_cover(pages, board), [])
     for pg in pages:
         if pg.rotation % 360:
@@ -368,7 +434,25 @@ def analyse(pages: list, board: str) -> Layout:
 
     cands = _candidates(layout)
     chain, rest = _best_chain(cands)
+    if relaxed and not chain and board == "Cambridge":
+        heads = _headings(layout)
+        if any(h.value == 1 for h in heads):
+            # later questions may be plain numbers (composition choices): keep those after question 1
+            one = next(h for h in heads if h.value == 1)
+            key = lambda c: (c.page, c.line.top)  # noqa: E731
+            numbers = [c for c in cands if c.value > 1 and c.word.bold and key(c) > key(one)
+                       and abs(c.word.x0 - one.word.x0) < 4]
+            merged = sorted(heads + numbers, key=key)
+            chain = [one]
+            for c in merged:
+                if c.value == chain[-1].value + 1 and key(c) > key(chain[-1]):
+                    chain.append(c)
+            rest = []
     chain = _extend_over_gaps(chain, rest, layout.warnings, layout.gaps)
+    if relaxed:
+        for c in chain:
+            if c.head == (0, 0.0):
+                c.lift = _lift(pages[c.page], body[c.page], c)
     if not chain:
         layout.warnings.append("no question numbers found")
         return layout
@@ -406,10 +490,10 @@ def analyse(pages: list, board: str) -> Layout:
     questions = []
     for k, qs in enumerate(chain):
         if k + 1 < len(chain):
-            end = (chain[k + 1].page, chain[k + 1].line.top)
+            end = (chain[k + 1].page, chain[k + 1].line.top - chain[k + 1].lift)
         else:
             end = eoc
-        hs = [h for h in headers if (qs.page, qs.line.top) < h < end]
+        hs = [h for h in headers if max((qs.page, qs.line.top), qs.head) < h < end]
         if hs:
             end = min(hs)
         q = Question(qs.value, qs)
@@ -418,7 +502,7 @@ def analyse(pages: list, board: str) -> Layout:
             if p in layout.excluded and p != qs.page:
                 continue
             b = body[p]
-            top = qs.line.top - 1.5 if p == qs.page else b[1]
+            top = qs.line.top - qs.lift - 1.5 if p == qs.page else b[1]
             bottom = end[1] - 1.5 if p == end[0] else b[3]
             bottom = min(bottom, b[3])
             top = max(top, b[1] if p != qs.page else b[1] - 1)
