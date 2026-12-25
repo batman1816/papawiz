@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 /**
  * A native <details> menu that also closes on an outside click, Escape (focus goes back to the button),
  * choosing a link and any navigation. No JS needed to open it.
+ * On a phone the panel hangs from the header, so it stays on screen wherever its button sits.
  */
 export function DisclosureMenu({
   summary,
@@ -52,12 +53,12 @@ export function DisclosureMenu({
   }, []);
 
   return (
-    <details ref={ref} className={cn("group relative", className)}>
+    <details ref={ref} className={cn("group md:relative", className)}>
       <summary aria-label={label} className={cn("cursor-pointer list-none [&::-webkit-details-marker]:hidden", summaryClassName)}>
         {summary}
       </summary>
       <div
-        className={cn("absolute right-0 top-[calc(100%+8px)] z-50 max-h-[80vh] overflow-y-auto rounded-2xl border border-white/10 bg-surface-2 p-2 shadow-paper", panelClassName)}
+        className={cn("absolute right-4 top-[calc(100%+8px)] z-50 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain md:right-0 rounded-2xl border border-white/10 bg-surface-2 p-2 shadow-paper", panelClassName)}
         onClick={(e) => {
           if (e.target instanceof Element && e.target.closest("a")) ref.current?.removeAttribute("open");
         }}

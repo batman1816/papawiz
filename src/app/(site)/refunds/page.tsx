@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/features/legal/LegalPage";
 
-export const metadata: Metadata = { title: "Refund policy" };
+export const metadata: Metadata = { title: "Refund policy", description: "When PapaWiz Premium payments are refunded and how to ask." };
 
 export default function RefundsPage() {
   return (

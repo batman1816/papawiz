@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/features/legal/LegalPage";
 
-export const metadata: Metadata = { title: "Privacy policy" };
+export const metadata: Metadata = { title: "Privacy policy", description: "What PapaWiz stores about you, why, and how to have it deleted." };
 
 export default function PrivacyPage() {
   return (

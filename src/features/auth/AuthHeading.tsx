@@ -12,7 +12,7 @@ export function AuthHeading({
   children?: ReactNode;
 }) {
   return (
-    <div className="relative mb-8">
+    <div className="relative mb-6">
       {sticker ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -25,8 +25,8 @@ export function AuthHeading({
         />
       ) : null}
       <p className="label text-c6">{eyebrow}</p>
-      <h1 className="mega mt-4 text-[56px] leading-[0.85] sm:text-[68px]">{title}</h1>
-      {children ? <p className="mt-5 text-[16px] leading-relaxed text-white/70">{children}</p> : null}
+      <h1 className="mega mt-3 pr-16 text-[48px] leading-[0.85] sm:pr-0 sm:text-[68px]">{title}</h1>
+      {children ? <p className="mt-3 text-[16px] leading-relaxed sm:mt-5 text-white/70">{children}</p> : null}
     </div>
   );
 }

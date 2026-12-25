@@ -245,6 +245,20 @@ class Guards(unittest.TestCase):
         self.assertEqual(fdb.sb.deleted, fdb.sb.up)         # the new file is gone again
         self.assertEqual(fdb.gone, [])                      # the old row was not touched
 
+    def test_compensation_marks_count_only_when_asked(self):
+        words = [M.Word(105, 5, 115, 15, "C1")]
+        blk = M.Block(0, 0, 0, 120, 20, [0, 50, 100, 120], [],
+                      marks_col=(100, 120), geo=M.PageGeo(0, 600, 800, [], [], [], words))
+        row = M.Row(0, 20)
+        self.assertEqual(M.row_mark_tokens(blk, row), ([], []))
+        self.assertEqual(M.row_mark_tokens(blk, row, True), ([], [(1, False)]))
+
+    def test_a_table_inside_the_answer_cell_is_not_columns(self):
+        self.assertEqual(M._drop_nested_cols([50, 113, 120, 489, 496, 546]), [50, 113, 496, 546])
+        self.assertEqual(M._drop_nested_cols([62, 122, 428, 473, 479, 519, 731, 774, 780]), [62, 122, 428, 473, 780])
+        self.assertEqual(M._drop_nested_cols([50, 113, 496, 546]), [50, 113, 496, 546])
+        self.assertEqual(M._drop_nested_cols([50, 113, 120, 489, 546]), [50, 113, 120, 489, 546])     # one side only: kept
+
     def test_reason_classes_group_numbers(self):
         self.assertEqual(M.reason_class("marks differ (scheme 7, question 3)"), "marks differ")
         self.assertEqual(M.reason_class("crop too large (900 KB)"), "crop too large")

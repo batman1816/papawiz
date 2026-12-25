@@ -85,10 +85,14 @@ Needs PyMuPDF and fontTools (free) in the interpreter, plus pdfplumber/pypdfium2
     $PY -I tools/ingest/ms_crops.py run --dry-run --papers 0580/2023 4PH1/ --out $S/ms_dry
     $PY -I tools/ingest/ms_crops.py status                                 # coverage per subject (reads the state file)
     $PY -I tools/ingest/ms_crops.py run --budget-mb 200 --reserve-mb 300   # real run (needs migration 038)
+    # second pass over earlier papers: only questions that still have no crop, at most 60 MB, storage stays under 780 MB
+    $PY -I tools/ingest/ms_crops.py run --missing --max-kb 55 --budget-mb 60 --reserve-mb 70 --log-file $S/ms_crops_pass2.log
 
 - **Upload mode refuses to run** until `asset_kind` has the value `mark_scheme_crop` (it probes the database; exit code 3).
   A dry run works without the migration.
-- **Resume:** run the same command again; papers recorded as done are not repeated. `--redo` replaces existing crops
+- **Approved only:** questions in `needs_review` are never cut (their numbers cannot be trusted).
+- **Resume:** run the same command again; papers recorded as done are not repeated. `--missing` goes over done papers
+  again (once per `CUT_PASS`) and downloads only papers that still lack a crop. `--max-kb` leaves out very big crops. `--redo` replaces existing crops
   (old rows and files are deleted after the new ones are in). `--papers` takes job keys or key prefixes, `--syllabus` codes.
 - **Budget:** `--budget-mb N` stops once N MB of crops have been produced (all runs counted). In upload mode the script also
   stops when storage reaches 850 MB minus `--reserve-mb` (room for the papers still being imported); it reads

@@ -17,6 +17,10 @@ How to go back, newest first. Every version of the site stays on Vercel, so goin
 | ai-tools | 2026-12-22 14:03 | f89f646 | dpl_DPpXPBnKk1vonrNDAKRJ4gQEkrT7 | Account hub, AI tools and branding, old PDF look |
 | before-swarm | 2026-12-21 18:00 | 342eb10 | dpl_5X5D35c3N3dRY49dMVZL5XQUH8v9 | Worked solutions only, before the account hub |
 
+**The site before the December redesign** (what was live until 25 Dec 2026) is also kept as its own GitHub branch,
+`old-site-2026-12-25`. Never delete or change that branch. To go back, ask Claude "go back to the old site", or promote
+the `past-papers` deployment above.
+
 **Database:** the migrations only added things, so older versions of the site keep working with today's database.
 Changes to existing data are listed here with the way back:
 

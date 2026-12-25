@@ -70,15 +70,15 @@ export default async function PricingPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-16 md:px-6 md:py-24">
-      <MegaHeader label="pricing 💸" title="free. or extra." sticker="money" tone="c4" align="center">
-        building papers stays free forever. premium is for teachers and schools who want clean, branded PDFs plus AI help (monthly credits, shared free AI).
+      <MegaHeader label="pricing" title="free. or extra." sticker="money" tone="c4" align="center">
+        making papers stays free. premium is for teachers and schools who want clean, branded PDFs plus AI help (monthly credits, shared free AI).
       </MegaHeader>
 
       <div className="mt-14">
         <PricingPlans
           prices={settings.prices}
           freeHref={user ? "/generate" : "/signup"}
-          freeLabel={user ? "build a paper ↗" : "start free ↗"}
+          freeLabel={user ? "make a paper" : "start free"}
           currentPlan={currentPlan}
         />
       </div>

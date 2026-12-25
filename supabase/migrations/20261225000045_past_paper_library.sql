@@ -148,8 +148,10 @@ create or replace function public.library_bytes()
 returns bigint language sql stable security definer set search_path = public, pg_temp
 as $$ select coalesce(sum((o.metadata ->> 'size')::bigint), 0)::bigint from storage.objects o where o.bucket_id = 'past-papers' $$;
 
+-- No sub-select here: the photo-upload rule reads storage.objects, and a sub-select in a read rule makes Postgres
+-- refuse that as "infinite recursion".
 create policy "past-papers visible read" on storage.objects for select to anon, authenticated
-  using (bucket_id = 'past-papers' and (public.library_path_visible(name) or (select public.is_staff())));
+  using (bucket_id = 'past-papers' and (public.library_path_visible(name) or public.is_staff()));
 create policy "past-papers editors insert" on storage.objects for insert to authenticated
   with check (bucket_id = 'past-papers' and (select public.is_staff(array['content_editor']::public.staff_role[])) and (select public.library_bytes()) < 125829120);
 create policy "past-papers editors delete" on storage.objects for delete to authenticated
@@ -157,6 +159,6 @@ create policy "past-papers editors delete" on storage.objects for delete to auth
 
 revoke all on function public.library_is_open(), public.set_library_open(boolean), public.past_papers_index(), public.past_papers(uuid),
   public.library_file(uuid), public.library_path_visible(text), public.library_bytes() from public, anon, authenticated;
-grant execute on function public.library_is_open(), public.past_papers_index(), public.past_papers(uuid), public.library_file(uuid),
+grant execute on function public.past_papers_index(), public.past_papers(uuid), public.library_file(uuid),
   public.library_path_visible(text) to anon, authenticated;
 grant execute on function public.set_library_open(boolean), public.library_bytes() to authenticated;
