@@ -103,7 +103,7 @@ export default async function AdminPapersPage({ searchParams }: { searchParams: 
         {(folders.data ?? []).length > 0 ? (
           <Card className="p-5 sm:p-6">
             <h2 className="font-display text-2xl font-extrabold lowercase tracking-[-0.03em]">your Drive folders</h2>
-            <p className="mt-1 text-sm text-white/60">added new PDFs in Drive? press refresh.</p>
+            <p className="mt-1 text-sm text-white/60">new PDFs in Drive show up on their own, usually within 15 minutes (up to about an hour for very big folders). can&apos;t wait? press refresh.</p>
             <ul className="mt-3 divide-y divide-white/10">
               {(folders.data ?? []).map((f) => (
                 <li key={f.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">

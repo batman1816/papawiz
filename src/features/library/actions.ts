@@ -8,7 +8,8 @@ import { getCatalog } from "@/lib/public-data";
 import { createClient } from "@/lib/supabase/server";
 import { allSyllabuses } from "./data";
 import { DriveError, fileName, listFolder, parseDriveLink } from "./drive";
-import { missingDetails, parsePaperName, SERIES } from "./parse-name";
+import { missingDetails, SERIES } from "./parse-name";
+import { details, syncFolder } from "./sync";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 const NOT_YOU = "that's for papawiz editors only.";
@@ -29,55 +30,28 @@ async function codeMap(): Promise<Map<string, string>> {
   return new Map(allSyllabuses(await getCatalog()).map((s) => [s.code, s.id]));
 }
 
-function details(name: string, folders: readonly string[], codes: Map<string, string>) {
-  const p = parsePaperName(name, folders);
-  return { kind: p.kind, syllabus_id: (p.code && codes.get(p.code)) || null, year: p.year, series: p.series, paper_number: p.paper, variant: p.variant };
-}
-
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-/** Reads a folder again: new PDFs come in, ones deleted in Drive go, details a person set stay. */
-async function syncFolder(db: Db, driveId: string): Promise<string> {
+/** Adds or refreshes a folder now. The automatic check (supabase/functions/sync-drive) does the same on its own. */
+async function refreshFolder(db: Db, driveId: string): Promise<string> {
   const [listing, codes] = await Promise.all([listFolder(driveId), codeMap()]);
   if (codes.size === 0) throw new DriveError("couldn't load the subject list. try again in a minute.");
   const { data: folder, error } = await db
     .from("library_folders")
     .upsert({ drive_id: driveId, name: listing.name.slice(0, 300), last_synced_at: new Date().toISOString(), last_found: listing.files.length }, { onConflict: "drive_id" })
-    .select("id")
+    .select("id, drive_id")
     .single();
   if (error) throw new DriveError(friendlyDbError(error, "couldn't save that folder. try again."));
-
-  const known = new Map<string, { id: string; edited: boolean }>();
-  for (let from = 0; ; from += 1000) {
-    const { data, error: readError } = await db.from("library_files").select("id, drive_id, edited").eq("folder_id", folder.id).order("id").range(from, from + 999);
-    if (readError) throw new DriveError("couldn't read the saved papers. try again.");
-    for (const r of data) known.set(r.drive_id as string, { id: r.id, edited: r.edited });
-    if (data.length < 1000) break;
-  }
-
-  const rows = listing.files
-    .filter((f) => !known.get(f.id)?.edited)
-    .map((f) => ({ provider: "gdrive", drive_id: f.id, folder_id: folder.id, file_name: f.name.slice(0, 300), ...details(f.name, f.folders, codes) }));
-  for (let i = 0; i < rows.length; i += 500) {
-    const { error: saveError } = await db.from("library_files").upsert(rows.slice(i, i + 500), { onConflict: "drive_id" });
-    if (saveError) throw new DriveError(friendlyDbError(saveError, "some papers couldn't be saved. press refresh to try again."));
-  }
-
-  let gone = 0;
-  if (listing.complete) {
-    const now = new Set(listing.files.map((f) => f.id));
-    const ids = [...known].filter(([d]) => !now.has(d)).map(([, r]) => r.id);
-    for (let i = 0; i < ids.length; i += 200) await db.from("library_files").delete().in("id", ids.slice(i, i + 200));
-    gone = ids.length;
-  }
-  const unsure = rows.filter((r) => missingDetails(r).length > 0).length;
-  const fresh = rows.filter((r) => !known.has(r.drive_id)).length;
-  if (listing.files.length === 0) return `${listing.name}: no PDFs in there yet. add some in Drive, then press refresh.`;
+  const r = await syncFolder(db, folder, codes, { listing }).catch(() => {
+    throw new DriveError("some papers couldn't be saved. press refresh to try again.");
+  });
+  if (r.found === 0) return `${r.name}: no PDFs in there yet. add some in Drive and they show up here on their own.`;
+  const unsure = r.unsure.length;
   return [
-    `${listing.name}: found ${plural(listing.files.length, "PDF")}, ${fresh} new.`,
-    gone ? `${plural(gone, "paper")} no longer in Drive, removed here.` : "",
+    `${r.name}: found ${plural(r.found, "PDF")}, ${r.added} new.`,
+    r.removed ? `${plural(r.removed, "paper")} no longer in Drive, removed here.` : "",
     unsure ? `${plural(unsure, "paper")} ${unsure === 1 ? "needs" : "need"} details from you before students can see ${unsure === 1 ? "it" : "them"}.` : "",
-    listing.complete ? "" : "the folder is very big, so part of it wasn't read. add its sub-folders one by one to get the rest.",
+    r.complete ? "" : "the folder is very big, so part of it wasn't read. add its sub-folders one by one to get the rest.",
   ].filter(Boolean).join(" ");
 }
 
@@ -96,7 +70,7 @@ export async function addDriveAction(_prev: ActionState, form: FormData): Promis
   try {
     for (const link of links) {
       if (link!.type === "folder") {
-        done.push(await syncFolder(db, link!.id));
+        done.push(await refreshFolder(db, link!.id));
         continue;
       }
       const name = (await fileName(link!.id)).slice(0, 300);
@@ -122,7 +96,7 @@ export async function syncFolderAction(_prev: ActionState, form: FormData): Prom
   const { data } = await db.from("library_folders").select("drive_id").eq("id", id.data).maybeSingle();
   if (!data) return { error: "that folder is gone. refresh the page." };
   try {
-    const message = await syncFolder(db, data.drive_id);
+    const message = await refreshFolder(db, data.drive_id);
     refresh();
     return { message };
   } catch (e) {

@@ -114,7 +114,3 @@ export async function fileName(fileId: string, fetcher: typeof fetch = fetch): P
   if (!title || /sign[- ]in/i.test(title)) throw new DriveError(NOT_SHARED);
   return title;
 }
-
-export const drivePreview = (id: string) => `https://drive.google.com/file/d/${id}/preview`;
-export const driveDownload = (id: string) => `https://drive.google.com/uc?export=download&id=${id}`;
-export const driveView = (id: string) => `https://drive.google.com/file/d/${id}/view`;
