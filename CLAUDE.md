@@ -27,5 +27,5 @@
 - Bulk work (crawl, download, upload, extract) = background scripts with logs; never read PDFs into context, only sample outputs.
 - Routine subtasks go to Agent with the lightest model (haiku, else sonnet); keep Opus for architecture, generator, auth, billing, hard bugs.
 - Keep sessions focused (backend / corpus pipeline / app UI) and start from `HANDOFF.md`.
-- Owner, 2026-12-25: if a usage limit stops the work, start again where it left off without asking. An hourly scheduled task
-  in the main session does this; delete it once the current work is live and reported.
+- Owner, 2026-12-25: if a usage limit stops the work, start again where it left off without asking. For long work, set an hourly
+  scheduled task in the main session, and delete it once the work is live and reported.

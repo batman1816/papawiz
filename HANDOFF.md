@@ -86,7 +86,7 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
 - Slow public lists (subjects, topics, paper lists, counts) are answered from `read_cache` (migration 050). pg_cron job
   `refresh-read-cache` rebuilds it every 10 minutes when the question bank changed: new approvals show up after up to 15 minutes.
 - Written questions with real mark scheme rows: 6,806 of 9,060. `ms_crops.py run --missing` continues.
-- Running or just finished: `tools/ingest/fix_top_cuts.py --apply` (sliced first lines, about 1,100 pictures). Restartable, same command.
+- Sliced first lines: done, 818 question pictures cut again (undo list in `tools/ingest/undo/`). Files 765 MB of 1 GB.
 - Booklets: `tools/ingest/ingest.py run --booklets <folder> --recent-first` once the owner has shared them (dry run first).
   181 papers need about 220 MB; only about 60 MB is left before the 850 MB stop, so start with `--syllabus YEC11`.
 - Photo marking: the free image models are often down (Nvidia's image checker, Google's limits). One stand-in per company.
