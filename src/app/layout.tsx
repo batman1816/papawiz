@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import { SITE } from "@/lib/site";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { NavProgress } from "@/components/site/NavProgress";
 import "./globals.css";
 
@@ -24,17 +25,23 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 
+// Next fills each page's Open Graph and Twitter title and description from its own, and "./" makes each page its
+// own canonical address. The picture is src/app/opengraph-image.tsx.
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: "papawiz: exam papers from real past papers", template: "%s · papawiz" },
+  title: { default: "papawiz: past papers and exam paper maker", template: "%s · papawiz" },
   description: SITE.description,
-  openGraph: { title: "papawiz", description: SITE.description, type: "website", url: SITE.url, siteName: "papawiz" },
-  twitter: { card: "summary", title: "papawiz", description: SITE.description },
+  applicationName: "papawiz",
+  alternates: { canonical: "./" },
+  openGraph: { type: "website", url: "./", siteName: "papawiz", locale: "en_GB" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = { themeColor: "#000000" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Every page is made per request: the script nonce in src/proxy.ts only reaches pages rendered that way.
+  await connection();
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
       <body className="flex min-h-dvh flex-col text-ink">

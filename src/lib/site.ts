@@ -3,13 +3,17 @@ export const SITE = {
   url: "https://papawiz.vercel.app",
   tagline: "Exam papers from real past-paper questions",
   description:
-    "Build print-ready exam papers from real Cambridge and Pearson Edexcel past-paper questions. Choose the syllabus, topics, marks and difficulty. Free, with no daily limits.",
+    "Find Cambridge and Pearson Edexcel past papers, or make your own exam paper from real past-paper questions by topic, marks and difficulty. Free.",
 } as const;
 
-/** Only same-site relative paths are allowed as a post-login destination. */
+/** Only same-site relative paths are allowed as a post-login destination. Never the sign-in pages themselves. */
 export function safeNext(value: unknown, fallback = "/generate"): string {
   if (typeof value !== "string") return fallback;
   const v = value.trim();
-  if (!v.startsWith("/") || v.startsWith("//") || v.startsWith("/\\") || v.includes("\n")) return fallback;
+  // Browsers drop tabs and newlines and read "\\" as "/", so "/\t/evil.com" would leave the site.
+  if (!v.startsWith("/") || v.length > 2000 || /[\u0000-\u001f\u007f\\]/.test(v)) return fallback;
+  const url = new URL(v, "http://site.invalid");
+  if (url.host !== "site.invalid" || url.pathname.startsWith("//")) return fallback;
+  if (/^\/(login|signup)\/?$/.test(url.pathname)) return fallback;
   return v;
 }

@@ -22,5 +22,5 @@ export async function GET(request: NextRequest) {
     if (!error) return NextResponse.redirect(new URL(next, url.origin));
     return NextResponse.redirect(new URL(`/login?error=expired&next=${encodeURIComponent(next)}`, url.origin));
   }
-  return NextResponse.redirect(new URL("/login?error=callback", url.origin));
+  return NextResponse.redirect(new URL(`/login?error=callback&next=${encodeURIComponent(next)}`, url.origin));
 }

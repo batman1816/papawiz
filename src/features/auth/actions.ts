@@ -15,6 +15,9 @@ export type AuthState = {
   /** A confirmation or reset email was sent to this address. */
   sent?: boolean;
   email?: string;
+  /** What was typed in the sign-up form, so a refused form keeps it. */
+  name?: string;
+  terms?: boolean;
   /** Sign-in was refused because the email address is not confirmed yet. */
   unconfirmed?: boolean;
   notice?: string;
@@ -84,7 +87,8 @@ export async function signUpAction(_prev: AuthState, form: FormData): Promise<Au
       terms: form.get("terms") ?? undefined,
     });
   const typedEmail = String(form.get("email") ?? "");
-  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), email: typedEmail };
+  const typed = { email: typedEmail, name: String(form.get("name") ?? ""), terms: form.get("terms") === "on" };
+  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), ...typed };
 
   const next = safeNext(form.get("next"));
   const origin = await getOrigin();
@@ -99,14 +103,14 @@ export async function signUpAction(_prev: AuthState, form: FormData): Promise<Au
   });
   if (error) {
     if (error.code === "user_already_exists" || error.code === "email_exists") {
-      return { error: "There is already an account with this email. Sign in instead.", email: typedEmail };
+      return { error: "There is already an account with this email. Sign in instead.", ...typed };
     }
-    if (error.code === "weak_password") return { fieldErrors: { password: "Choose a stronger password." }, email: typedEmail };
-    if (error.code === "signup_disabled") return { error: "New sign-ups are paused right now. Please try again later." };
+    if (error.code === "weak_password") return { fieldErrors: { password: "Choose a stronger password." }, ...typed };
+    if (error.code === "signup_disabled") return { error: "New sign-ups are paused right now. Please try again later.", ...typed };
     if (rateLimited(error)) {
-      return { error: "We've sent a lot of emails in the last hour. Please try again a little later.", email: typedEmail };
+      return { error: "We've sent a lot of emails in the last hour. Please try again a little later.", ...typed };
     }
-    return { error: "We couldn't create your account just now. Please try again.", email: typedEmail };
+    return { error: "We couldn't create your account just now. Please try again.", ...typed };
   }
   if (data.session) {
     // Email confirmation is switched off in Supabase: the user is already signed in.

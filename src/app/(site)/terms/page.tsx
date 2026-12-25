@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AI_MONTHLY_CREDITS } from "@/features/billing/money";
 import { LegalPage } from "@/features/legal/LegalPage";
 
-export const metadata: Metadata = { title: "Terms of service" };
+export const metadata: Metadata = { title: "Terms of service", description: "The terms for using PapaWiz." };
 
 export default function TermsPage() {
   return (

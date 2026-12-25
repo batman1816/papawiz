@@ -11,8 +11,8 @@ export default async function ResetPasswordPage() {
   if (!user) {
     return (
       <>
-        <AuthHeading eyebrow="oops" title="link expired" sticker="hourglass">
-          reset links work once and only for an hour. grab a new one and open it in this browser.
+        <AuthHeading eyebrow="reset link" title="link expired" sticker="hourglass">
+          reset links work once and only for an hour. ask for a new one and open it in this browser.
         </AuthHeading>
         <ButtonLink href="/forgot-password" className="w-full">
           send a new link
