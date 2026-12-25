@@ -318,6 +318,21 @@ def _full_cols(vs: list, height: float, share: float = 0.9) -> list:
     return out
 
 
+NESTED_PAD = 10.0          # a real column is wider than this: two rules closer are a cell border and a table inside the cell
+
+
+def _drop_nested_cols(cols: list) -> list:
+    """A table drawn inside an answer cell can run the whole height of the page's table, so its rules look like columns.
+    It gives itself away by its two sides: each sits just inside a real rule (cell padding). The sides and everything
+    between them go; the real rules stay."""
+    cols = list(cols)
+    while True:
+        pairs = [i for i in range(1, len(cols) - 1) if cols[i + 1] - cols[i] < NESTED_PAD]
+        if len(pairs) < 2:
+            return cols
+        del cols[pairs[0] + 1:pairs[1] + 1]
+
+
 def find_blocks(geo: PageGeo) -> list:
     blocks = []
     for comp in _components(geo):
@@ -333,6 +348,7 @@ def find_blocks(geo: PageGeo) -> list:
         cols = _full_cols(vs, height)                                            # rules that run the whole table
         if len(cols) < 3:
             cols = _cluster([r.pos for r in vs if r.b - r.a >= 0.5 * height])
+        cols = _drop_nested_cols(cols)
         if len(cols) < 3 or abs(cols[0] - x0) > 3 or abs(cols[-1] - x1) > 3:
             # outer borders must be real rules and there must be a label column plus at least two more
             if len(cols) < 3:
@@ -432,9 +448,10 @@ class MSQ:
                     return v
         return None
 
-    def groups(self, rowwise: bool = False):
+    def groups(self, rowwise: bool = False, count_c: bool = False):
         """[(part, marks)] one group per labelled row plus the rows that continue it. rowwise: every row's own marks
-        are added up (Cambridge prints "2", "A1", "(2)" per row; the bracketed ones are alternatives)."""
+        are added up (Cambridge prints "2", "A1", "(2)" per row; the bracketed ones are alternatives). count_c: see
+        row_mark_tokens."""
         out: list = []
         for sg in self.segs:
             blk = sg.block
@@ -444,7 +461,7 @@ class MSQ:
                     continue
                 if r.alt:
                     continue                    # an alternative method: its marks are not on top of the part's
-                toks = row_mark_tokens(blk, r)
+                toks = row_mark_tokens(blk, r, count_c)
                 if r.part or r.qnum is not None or not out:
                     out.append([r.part, [], []])
                 if rowwise:
@@ -474,9 +491,10 @@ def row_total(blk: Block, r: Row):
     return None, []
 
 
-def row_mark_tokens(blk: Block, r: Row):
+def row_mark_tokens(blk: Block, r: Row, count_c: bool = False):
     """-> (plain, lettered): numbers like "3" / "(3)" and credit tokens like "M1" / "(A1)" in the marks column of the
-    row, each as (value, in_brackets). Words of a "Total 9" line are left out."""
+    row, each as (value, in_brackets). Words of a "Total 9" line are left out. count_c: Cambridge physics prints
+    compensation marks (C1) that are part of the total; elsewhere "C1" is not a mark of its own."""
     if blk.marks_col is None:
         return [], []
     plain, lettered = [], []
@@ -496,7 +514,7 @@ def row_mark_tokens(blk: Block, r: Row):
                 lettered.extend((int(v), False) for v in COMPOUND_ONE.findall(tok))
                 continue
             m = MARK_TOK.match(tok)
-            if m and tok.lstrip("(")[0] != "C" and not tok.lstrip("(").startswith("SC"):
+            if m and (count_c or tok.lstrip("(")[0] != "C") and not tok.lstrip("(").startswith("SC"):
                 lettered.append((int(m.group(1)), br))
     return plain, lettered
 
@@ -841,19 +859,20 @@ def verify(q: MSQ, db_q: dict) -> tuple:
     if ok:
         return ok, why
     if why.startswith("marks") or why.startswith("part labels"):
-        ok2, why2 = _verify(q, db_q, True)
-        if ok2:
-            return True, why2 + " (row marks)"
+        for rowwise, count_c, how in ((True, False, "row marks"), (False, True, "with C marks"), (True, True, "row marks with C marks")):
+            ok2, why2 = _verify(q, db_q, rowwise, count_c)
+            if ok2:
+                return True, f"{why2} ({how})"
     return ok, why
 
 
-def _verify(q: MSQ, db_q: dict, rowwise: bool) -> tuple:
+def _verify(q: MSQ, db_q: dict, rowwise: bool, count_c: bool = False) -> tuple:
     if q.flags:
         return False, "; ".join(sorted(q.flags))
     total = db_q.get("total_marks")
     if not total:
         return False, "question has no total marks in the database"
-    groups = q.groups(rowwise)
+    groups = q.groups(rowwise, count_c)
     ms: dict = {}
     for part, m in groups:
         ms[part] = ms.get(part, 0) + m
@@ -934,7 +953,8 @@ def check_geometry(q: MSQ, rects: list) -> str | None:
 
 # ================================================================= 6. one paper
 
-def process_paper(ms_path: str | None, db_questions: list, board: str, types: dict) -> dict:
+def process_paper(ms_path: str | None, db_questions: list, board: str, types: dict,
+                  max_bytes: int = MAX_CROP_BYTES) -> dict:
     """-> {"accepted": [{db, q, pdf, meta, rects, bbox}], "skipped": [(db_question, reason)], "info": {...}}."""
     accepted, skipped = [], []
     todo = [d for d in db_questions if types.get(d.get("primary_type_id")) != "multiple_choice"]
@@ -976,7 +996,7 @@ def process_paper(ms_path: str | None, db_questions: list, board: str, types: di
             except Exception as e:  # noqa: BLE001
                 skipped.append((d, f"could not cut the pages ({type(e).__name__})"))
                 continue
-            if len(pdf) > MAX_CROP_BYTES:
+            if len(pdf) > max_bytes:
                 skipped.append((d, f"crop too large ({len(pdf) // 1000} KB)"))
                 continue
             font = detect_font(src[q.segs[0].block.page], rects[0])
@@ -1046,6 +1066,19 @@ class Db:
         return self.get_json(
             f"questions?exam_paper_id=eq.{pid}&select=id,question_number,sort_order,total_marks,status,primary_type_id,"
             f"question_parts(display_label,marks,sort_order),question_assets(id,kind,storage_path)&order=sort_order&limit=500")
+
+    def papers_missing_crops(self, types: dict) -> set:
+        """exam_paper_id of every paper with an approved, non multiple choice question that has no crop yet."""
+        out: set = set()
+        offset = 0
+        while True:
+            rows = self.get_json("questions?status=eq.approved&select=exam_paper_id,primary_type_id,question_assets(id)"
+                                 f"&question_assets.kind=eq.{KIND}&order=id&limit=1000&offset={offset}")
+            out |= {r["exam_paper_id"] for r in rows
+                    if not r["question_assets"] and types.get(r["primary_type_id"]) != "multiple_choice"}
+            if len(rows) < 1000:
+                return out
+            offset += 1000
 
     def ms_document(self, pid: str):
         rows = self.get_json(f"source_documents?exam_paper_id=eq.{pid}&kind=eq.mark_scheme&select=id&limit=1")
@@ -1177,6 +1210,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=None, help="folder for dry-run files (default <scratch>/ingest/ms_crops/dry)")
     ap.add_argument("--budget-mb", type=float, default=0, help="stop once this much crop data has been produced (all runs counted)")
     ap.add_argument("--reserve-mb", type=float, default=0, help="upload mode: also stop when storage would pass 850 MB minus this reserve")
+    ap.add_argument("--max-kb", type=float, default=0, help="leave out crops bigger than this (long level tables), so the budget "
+                    "covers more questions")
     ap.add_argument("--redo", action="store_true", help="redo papers already done; existing mark-scheme crops are replaced")
     ap.add_argument("--missing", action="store_true", help="go over every paper again for questions that still have no crop "
                     "(after the cutting rules improve); --budget-mb then counts this pass only")
@@ -1232,6 +1267,9 @@ def main(argv=None) -> int:
             return 3
     types = db.types()
     todo = paper_todo(jobs, state, a.redo, a.missing)
+    if a.missing and not a.redo:
+        lacking = db.papers_missing_crops(types)        # no download for a paper that has nothing left to cut
+        todo = [j for j in todo if j["exam_paper_id"] in lacking]
     if a.limit:
         todo = todo[: a.limit]
     spent = sum(r.get("bytes", 0) for r in state.values() if not a.missing or r.get("pass") == CUT_PASS)
@@ -1290,7 +1328,8 @@ def main(argv=None) -> int:
                     os.makedirs(os.path.dirname(cache), exist_ok=True)
                     json.dump(dbq, open(cache, "w"))
             have = {d["id"] for d in dbq if any(x["kind"] == KIND for x in d.get("question_assets") or [])}
-            res = process_paper(path, wanted(dbq, have, a.redo), j["board"], types)
+            res = process_paper(path, wanted(dbq, have, a.redo), j["board"], types,
+                                int(a.max_kb * 1000) if a.max_kb else MAX_CROP_BYTES)
             if err:
                 res["skipped"] = [(d, err) for d, _ in res["skipped"]]
             acc, sk = res["accepted"], res["skipped"]
