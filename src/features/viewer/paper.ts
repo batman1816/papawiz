@@ -1,10 +1,27 @@
-import { paperName, sessionName, shortLevel, type LibraryFile } from "@/features/library/merge";
+import { paperName, sessionName, shortLevel } from "@/features/library/merge";
 import { KIND_LABEL, type FileKind } from "@/features/library/parse-name";
+import type { Boundary } from "./grades";
 
 /** What the viewer needs to know about one paper. Pure, so it can be tested. */
 export type FileRow = {
   id: string; file_name: string; kind: FileKind; syllabus_id: string | null; year: number | null; series: string | null; paper_number: string | null; variant: string | null;
 };
+/** What the database function `paper_view` answers (the parts used here). */
+export type PaperView = {
+  file: FileRow;
+  /** The two files of this paper that this reader may see. */
+  question_paper: FileRow | null;
+  mark_scheme: FileRow | null;
+  /** The paper itself, whatever file it is in: "0625|2023|May/Jun|4|2". Null without a paper number. */
+  paper_key: string | null;
+  code: string | null;
+  subject: string | null;
+  level: string | null;
+  boundaries: Boundary[];
+  /** Null for visitors. */
+  me: { done_at: string | null; bookmarked_at: string | null } | null;
+};
+export type Me = { done: boolean; saved: boolean };
 export type Crumb = { text: string; href: string };
 export type Doc = { id: string; kind: FileKind; label: string; src: string };
 export type ViewerPaper = {
@@ -20,6 +37,13 @@ export type ViewerPaper = {
   scheme: Doc | null;
   /** The link was to the mark scheme itself. */
   startOnScheme: boolean;
+  /** What done, saved and grades belong to. Booklets have none. */
+  key: string | null;
+  boundaries: Boundary[];
+  /** The board's own PDF of grade boundaries for this session. */
+  thresholds: string | null;
+  /** Null: not signed in. */
+  me: Me | null;
   /** Editors also see the tools that are still being built. */
   staff: boolean;
 };
@@ -43,31 +67,26 @@ export function crumbsFor(s: Subject, year: number | null, series: string | null
   return crumbs;
 }
 
-/** The same paper's file of another kind: same subject (the list is one subject's), year, session, paper and variant. */
-export function partner(files: ReadonlyArray<Omit<LibraryFile, "file_name">>, of: FileRow, kind: FileKind): string | null {
-  if (of.kind === kind) return of.id;
-  if (!of.paper_number) return null;
-  return (
-    files.find(
-      (f) => f.kind === kind && f.year === of.year && f.series === of.series && f.paper_number === of.paper_number && (f.variant ?? "") === (of.variant ?? ""),
-    )?.id ?? null
-  );
-}
+const docOf = (f: FileRow): Doc => ({ id: f.id, kind: f.kind, label: KIND_LABEL[f.kind], src: `/past-papers/file/${f.id}/pdf` });
 
-const docOf = (id: string, kind: FileKind): Doc => ({ id, kind, label: KIND_LABEL[kind], src: `/past-papers/file/${id}/pdf` });
-
-export function viewerPaper(file: FileRow, subject: Subject, files: ReadonlyArray<Omit<LibraryFile, "file_name">>, staff: boolean): ViewerPaper {
-  const questions = file.kind === "mark_scheme" ? partner(files, file, "question_paper") : null;
-  const scheme = file.kind === "mark_scheme" ? (questions ? file.id : null) : partner(files, file, "mark_scheme");
+export function viewerPaper(view: PaperView, { staff = false, thresholds = null }: { staff?: boolean; thresholds?: string | null } = {}): ViewerPaper {
+  const { file, me } = view;
+  const subject: Subject = view.code && view.subject ? { code: view.code, subject: view.subject, qual: view.level ?? "" } : null;
+  const questions = file.kind === "mark_scheme" ? view.question_paper : null;
+  const scheme = file.kind === "mark_scheme" && !questions ? null : view.mark_scheme;
   return {
     subject: subject?.subject ?? "past paper",
     name: file.paper_number ? paperName(subject?.code ?? "", file.paper_number, file.variant).replace(/^Paper/, "paper") : (subject?.subject.toLowerCase() ?? "past paper"),
     year: file.year,
     session: file.series ? sessionName(file.series) : "",
     crumbs: crumbsFor(subject, file.year, file.series),
-    doc: questions ? docOf(questions, "question_paper") : docOf(file.id, file.kind),
-    scheme: scheme ? docOf(scheme, "mark_scheme") : null,
+    doc: docOf(questions ?? file),
+    scheme: scheme ? docOf(scheme) : null,
     startOnScheme: questions !== null,
+    key: view.paper_key,
+    boundaries: view.boundaries,
+    thresholds,
+    me: me && { done: me.done_at !== null, saved: me.bookmarked_at !== null },
     staff,
   };
 }

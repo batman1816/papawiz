@@ -36,7 +36,7 @@ export function ToolButton({ icon, label, tip, on, word, off, className, onClick
     <button type="button" aria-label={label} aria-pressed={on} aria-disabled={off || undefined} onClick={off ? undefined : onClick} className={toolClass(on, cn(word && "@[1120px]:px-4", className))} {...rest}>
       <Icon name={icon} />
       {word ? <span className={word}>{label}</span> : null}
-      <Tip>{tip ?? label}</Tip>
+      {rest["aria-expanded"] ? null : <Tip>{tip ?? label}</Tip>}
     </button>
   );
 }

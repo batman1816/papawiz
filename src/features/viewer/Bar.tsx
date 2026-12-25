@@ -1,9 +1,12 @@
 import { DisclosureMenu } from "@/components/site/DisclosureMenu";
 import { cn } from "@/lib/cn";
 import { Crumbs } from "./Crumbs";
+import { Grades } from "./Grades";
 import { Icon, type IconName } from "./icons";
-import type { Doc, ViewerPaper } from "./paper";
+import type { Doc, Me, ViewerPaper } from "./paper";
+import { ReportForm, type Spot } from "./ReportForm";
 import { Tip, ToolButton, toolClass } from "./ToolButton";
+import { ToolPanel } from "./ToolPanel";
 
 /*
  * Widths are the bar's own, not the window's:
@@ -18,13 +21,6 @@ const MID = "@max-[640px]:hidden";
 const WIDE = "@max-[840px]:hidden";
 
 /** Tools that arrive with a later step. Editors see them switched off, students don't see them at all. */
-const LATER: Array<{ icon: IconName; label: string; step: number; at: string; word?: string }> = [
-  { icon: "report", label: "report", step: 3, at: WIDE, word: WORD },
-  { icon: "grades", label: "grades", step: 3, at: MID, word: WORD },
-  { icon: "mock", label: "mock", step: 4, at: MID, word: WORD },
-  { icon: "done", label: "done", step: 3, at: MID, word: WORD },
-  { icon: "annotate", label: "annotate", step: 5, at: MID },
-];
 
 type SchemeProps = { paper: ViewerPaper; schemeOpen: boolean; onScheme: (open: boolean) => void };
 type Props = SchemeProps & { fullscreen: boolean; onFullscreen: () => void; onPrint: (src: string) => void };
