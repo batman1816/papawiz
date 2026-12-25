@@ -22,3 +22,11 @@ export const CONSENT_LABELS: Record<ConsentBy, string> = {
   adult_student: "i'm 18 or older",
   guardian_or_teacher: "i'm the parent, guardian or teacher, or they said yes",
 };
+
+/** What the tool does, for people who don't have it yet. */
+export const CHECK_POINTS = [
+  "marks for each question, why you lost them, and what to practise",
+  "works with papers you made here and with past papers",
+  "your photos go to our AI provider to be marked, and are deleted within 7 days at most",
+  "under 18? a parent, guardian or teacher has to say yes first",
+];

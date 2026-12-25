@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
-import { getAccount, hasEntitlement, isStaff, requireUser } from "@/lib/auth";
+import { getUser, hasEntitlement, isStaff, loadAccount } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { PremiumLock } from "@/features/billing/PremiumLock";
+import { CHECK_POINTS } from "@/features/marking/types";
 import { Head } from "@/features/generator/Head";
 import { formatDate } from "@/features/papers/format";
 
@@ -29,13 +31,13 @@ const STATUS: Record<Row["status"], string> = {
 };
 
 export default async function CheckPage() {
-  const user = await requireUser("/check");
-  const account = await getAccount();
+  const user = await getUser();
+  const account = user ? await loadAccount() : null;
   const allowed = hasEntitlement(account, "ai.grading") || isStaff(account);
 
   let rows: Row[] = [];
   let failed = false;
-  if (allowed) {
+  if (user && allowed) {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("marking_submissions")
@@ -49,20 +51,12 @@ export default async function CheckPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
-      <Head label="check my solved paper · premium" color="var(--color-c2)" title="did i pass it?" sticker="check" actions={allowed ? <ButtonLink href="/check/new" size="lg">check a paper ✨</ButtonLink> : null}>
-        solve a papawiz paper or any past paper on real paper, snap photos of it, and the ai marks it against the board&apos;s mark scheme.
-        <br />
-        you get marks per question, why you lost them, and what to practise. it&apos;s an estimate, not an official mark.
+      <Head label="AI help" color="var(--color-c2)" title="check my paper" sticker="check" actions={allowed ? <ButtonLink href="/check/new" size="lg">check a paper</ButtonLink> : null}>
+        take photos of a paper you solved. the AI marks it against the mark scheme. it&apos;s an estimate, not an official mark.
       </Head>
 
       {!allowed ? (
-        <div className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-6 md:p-8">
-          <p className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">this one&apos;s premium 💎</p>
-          <p className="mt-2 max-w-xl text-white/65">marking solved papers uses the ai, so it comes with premium. one paper costs 3 ai credits.</p>
-          <div className="mt-5">
-            <ButtonLink href="/pricing">see premium →</ButtonLink>
-          </div>
-        </div>
+        <PremiumLock signedIn={Boolean(user)} next="/check" points={CHECK_POINTS} />
       ) : (
         <>
           <section aria-labelledby="recent-h">
@@ -76,9 +70,9 @@ export default async function CheckPage() {
             ) : rows.length === 0 ? (
               <div className="mt-4 rounded-3xl border border-dashed border-white/20 px-6 py-14 text-center">
                 <p className="font-display text-2xl font-extrabold lowercase tracking-[-0.04em]">nothing checked yet</p>
-                <p className="mx-auto mt-2 max-w-md text-sm text-white/60">pick the paper, say it&apos;s ok to send the photos, add the pages. that&apos;s it.</p>
+                <p className="mx-auto mt-2 max-w-md text-sm text-white/60">you need clear photos of every page you wrote on. it takes a few minutes.</p>
                 <div className="mt-6 flex justify-center">
-                  <ButtonLink href="/check/new">check my first paper ✨</ButtonLink>
+                  <ButtonLink href="/check/new">check my first paper</ButtonLink>
                 </div>
               </div>
             ) : (

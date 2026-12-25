@@ -58,6 +58,16 @@ export const getAccount = cache(async (): Promise<Account | null> => {
   return data as Account;
 });
 
+/**
+ * The signed-in person's account, or an error page. A failed read must not look like "you don't have premium".
+ * Only call it when somebody is signed in.
+ */
+export async function loadAccount(): Promise<Account> {
+  const account = await getAccount();
+  if (!account) throw new Error("couldn't load the account");
+  return account;
+}
+
 export function isStaff(account: Account | null, roles?: StaffRole[]): boolean {
   if (!account) return false;
   if (!roles) return account.roles.length > 0;

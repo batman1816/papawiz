@@ -41,7 +41,7 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
           questions <span className="label rounded-full bg-c3 px-2.5 py-1 text-black">{queue.total_questions}</span>
         </h2>
         {queue.questions.length === 0 ? (
-          <p className="mt-4 rounded-3xl border border-dashed border-white/15 px-6 py-10 text-center text-white/60">no open reports on past-paper questions 🎉</p>
+          <p className="mt-4 rounded-3xl border border-dashed border-white/15 px-6 py-10 text-center text-white/60">no open reports on past-paper questions </p>
         ) : (
           <ul className="mt-4 space-y-4">
             {queue.questions.map((q) => {

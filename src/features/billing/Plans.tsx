@@ -1,23 +1,22 @@
 import Link from "next/link";
 import type { Prices } from "@/lib/public-data";
-import { AI_FAIR_USE, AI_MONTHLY_CREDITS, PERIOD_WORDS, priceFor, taka, yearlyPerMonth, yearlySavingPercent, type BillingPeriod } from "./money";
+import { AI_MONTHLY_CREDITS, PERIOD_WORDS, priceFor, taka, yearlyPerMonth, yearlySavingPercent, type BillingPeriod } from "./money";
 
 export const FREE_FEATURES = [
-  "unlimited papers, no daily limit",
-  "every syllabus, topic + year we hold",
-  "pick marks, time, question types + difficulty",
-  "swap, reorder + lock questions",
-  "A4 PDF with answer space, plus a teacher copy",
-  "your saved paper history",
+  "real past-paper questions for every subject we have",
+  "make as many papers as you like",
+  "choose the topics, length and difficulty",
+  "swap or remove any question",
+  "PDFs with answer space, plus a teacher copy",
 ];
 
 export const PREMIUM_FEATURES: { text: string }[] = [
   { text: "everything in free" },
   { text: "no papawiz watermark on your PDFs" },
-  { text: "your school or coaching centre's name, logo + cover page on every paper" },
-  { text: "AI questions: fresh ones that test the same skill, with answers and mark schemes" },
-  { text: "AI worked solutions on your teacher copy" },
-  { text: "AI checks your solved paper from photos" },
+  { text: "your school or coaching centre's name and logo on every paper" },
+  { text: "new questions written by AI, with answers and mark schemes" },
+  { text: "AI worked solutions on the teacher copy" },
+  { text: "AI marks your solved paper from photos" },
   { text: `${AI_MONTHLY_CREDITS} AI credits a month` },
 ];
 
@@ -29,8 +28,8 @@ export function PlanCards({
   prices,
   period = "monthly",
   freeHref = "/signup",
-  freeLabel = "start free ↗",
-  premiumHref = "/upgrade",
+  freeLabel = "start free",
+  payText = "bKash, Nagad or bank",
   currentPlan,
   headingLevel = "h2",
 }: {
@@ -38,7 +37,8 @@ export function PlanCards({
   period?: BillingPeriod;
   freeHref?: string;
   freeLabel?: string;
-  premiumHref?: string;
+  /** How people can pay right now, or null while payments are being set up. */
+  payText?: string | null;
   currentPlan?: "free" | "premium" | null;
   headingLevel?: "h2" | "h3";
 }) {
@@ -50,26 +50,21 @@ export function PlanCards({
       <article className="flex flex-col rounded-3xl bg-white p-7 text-black sm:p-9">
         <div className="flex items-center justify-between gap-3">
           <H className="font-display text-4xl font-extrabold tracking-[-0.05em]">free</H>
-          <span className="label rounded-full bg-black px-3 py-1 text-white">
-            {currentPlan === "free" ? "your plan" : "forever"}
-          </span>
+          {currentPlan === "free" ? <span className="label rounded-full bg-black px-3 py-1 text-white">your plan</span> : null}
         </div>
         <p className="mt-6 flex items-baseline gap-2">
           <span className="font-display text-[64px] font-extrabold leading-none tracking-[-0.06em] sm:text-[80px]">{taka(0)}</span>
           <span className="text-base font-semibold text-black/60">forever</span>
         </p>
-        <p className="mt-2 text-[15px] text-black/65">no card. no trial. no catch, except one 👇</p>
+        <p className="mt-2 text-[15px] text-black/65">no card needed. PDFs have a small papawiz watermark.</p>
         <ul className="mt-7 space-y-3">
           {FREE_FEATURES.map((f) => (
             <li key={f} className="flex gap-3 text-[17px] leading-snug">
-              <span aria-hidden="true">✅</span>
+              <span aria-hidden="true">✓</span>
               {f}
             </li>
           ))}
         </ul>
-        <p className="mt-6 rounded-2xl bg-black/[0.06] px-4 py-3 text-sm text-black/75">
-          the catch: free PDFs carry a small papawiz watermark. that&apos;s it.
-        </p>
         <div className="mt-auto pt-8">
           <Link href={freeHref} className={darkButton}>
             {freeLabel}
@@ -80,9 +75,7 @@ export function PlanCards({
       <article className="relative flex flex-col overflow-hidden rounded-3xl bg-c4 p-7 text-black sm:p-9">
         <div className="flex items-center justify-between gap-3">
           <H className="font-display text-4xl font-extrabold tracking-[-0.05em]">premium</H>
-          <span className="label rounded-full bg-black px-3 py-1 text-white">
-            {currentPlan === "premium" ? "your plan ✨" : "for teachers + schools"}
-          </span>
+          {currentPlan === "premium" ? <span className="label rounded-full bg-black px-3 py-1 text-white">your plan</span> : null}
         </div>
         <p className="mt-6 flex flex-wrap items-baseline gap-x-2">
           <span className="font-display text-[64px] font-extrabold leading-none tracking-[-0.06em] sm:text-[80px]">{taka(price)}</span>
@@ -91,22 +84,22 @@ export function PlanCards({
         <p className="mt-2 text-[15px] text-black/80" aria-live="polite">
           {period === "yearly"
             ? `that's about ${taka(yearlyPerMonth(prices))}/month, paid once a year${saving > 0 ? `. you save ${saving}%` : ""}.`
-            : `or ${taka(prices.premium.yearly)}/year. pay with bKash, Nagad or bank.`}
+            : payText
+              ? `pay with ${payText}. it never renews by itself.`
+              : "it never renews by itself."}
         </p>
         <ul className="mt-7 space-y-3">
           {PREMIUM_FEATURES.map((f) => (
             <li key={f.text} className="flex gap-3 text-[17px] leading-snug">
-              <span aria-hidden="true">✨</span>
+              <span aria-hidden="true">✓</span>
               {f.text}
             </li>
           ))}
         </ul>
-        <p className="mt-5 rounded-2xl bg-black/[0.08] px-4 py-3 text-sm text-black">
-          AI can be wrong, so check it. {AI_FAIR_USE}
-        </p>
+        <p className="mt-5 text-sm text-black/80">the AI can be wrong, and there is a daily limit for the whole site. see the questions below.</p>
         <div className="relative z-10 mt-auto pb-6 pt-8 sm:pb-0 sm:pr-16">
-          <Link href={premiumHref} className={darkButton}>
-            {currentPlan === "premium" ? "add more time ↗" : "get premium ↗"}
+          <Link href={`/upgrade?period=${period}`} className={darkButton}>
+            {currentPlan === "premium" ? "add more time" : "get premium"}
           </Link>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}

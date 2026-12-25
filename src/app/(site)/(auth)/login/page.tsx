@@ -6,7 +6,7 @@ import { AuthHeading } from "@/features/auth/AuthHeading";
 import { GoogleButton, LoginForm } from "@/features/auth/forms";
 import { getAuthProviders, getUser } from "@/lib/auth";
 import { first, type SearchParams } from "@/lib/search-params";
-import { safeNext } from "@/lib/site";
+import { HOME_AFTER_LOGIN, safeNext } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Sign in", description: "Sign in to PapaWiz to get back to your saved papers." };
 
@@ -26,7 +26,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   return (
     <>
       <AuthHeading eyebrow="welcome back" title="sign in" sticker="wave">
-        your saved papers are waiting.
+        {next === HOME_AFTER_LOGIN ? "your saved papers are waiting." : "sign in and you go straight back to where you were."}
       </AuthHeading>
       <div className="space-y-4">
         {first(sp.confirmed) ? (
@@ -44,7 +44,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
       <LoginForm next={next} />
       <p className="mt-5 border-t border-line pt-4 text-sm text-muted">
         new here?{" "}
-        <Link href={`/signup?next=${encodeURIComponent(next)}`} className="inline-block py-2 font-medium text-accent underline underline-offset-2">
+        <Link href={`/signup?next=${encodeURIComponent(next)}`} className="inline-block py-2.5 font-medium text-accent underline underline-offset-2">
           make a free account
         </Link>
       </p>

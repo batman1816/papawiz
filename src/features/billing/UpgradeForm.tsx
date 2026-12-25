@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useRef, useState, type ReactNode } from "react";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/misc";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { ActionState } from "@/lib/action-state";
 import { cn } from "@/lib/cn";
 import type { PaymentMethod, Prices } from "@/lib/public-data";
+import { useKeepFields } from "@/lib/use-keep-fields";
 import { requestPremiumAction } from "./actions";
 import { PERIOD_WORDS, priceFor, taka, yearlyPerMonth, yearlySavingPercent, type BillingPeriod } from "./money";
 
@@ -30,6 +31,8 @@ export function UpgradeForm({
   extending?: boolean;
 }) {
   const [state, action] = useActionState(requestPremiumAction, initial);
+  const form = useRef<HTMLFormElement>(null);
+  useKeepFields(form);
   const v = state.values ?? {};
   const fe = state.fieldErrors ?? {};
   const [period, setPeriod] = useState<BillingPeriod>(v.period === "yearly" || v.period === "monthly" ? v.period : defaultPeriod);
@@ -39,7 +42,7 @@ export function UpgradeForm({
   const saving = yearlySavingPercent(prices);
 
   return (
-    <form action={action} className="space-y-5" noValidate>
+    <form ref={form} action={action} className="space-y-5" noValidate>
       {state.error ? (
         <Notice tone="danger" role="alert" title="that didn't go through">
           {state.error}
@@ -187,7 +190,7 @@ export function UpgradeForm({
           {method ? ` via ${method.name}` : ""}.
         </p>
         <SubmitButton size="lg" className="mt-5 w-full sm:w-auto" pendingLabel="sending…">
-          send for review →
+          send for checking
         </SubmitButton>
         <p className="mt-4 text-sm text-white/55">
           we check every payment by hand and switch premium on, usually within a day. nothing renews automatically.
@@ -214,6 +217,7 @@ function Step({ n, title, color, children }: { n: string; title: string; color: 
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
     <button
       type="button"
@@ -223,12 +227,13 @@ function CopyButton({ text }: { text: string }) {
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
         } catch {
-          setCopied(false);
+          // no clipboard permission: say so, or the button looks dead
+          setFailed(true);
         }
       }}
-      className="label rounded-full border border-white/20 px-3 py-1.5 text-white/80 transition-colors hover:bg-white/10"
+      className="label min-h-10 rounded-full border border-white/20 px-4 text-white/80 transition-colors hover:bg-white/10"
     >
-      <span aria-live="polite">{copied ? "copied ✓" : "copy"}</span>
+      <span aria-live="polite">{copied ? "copied ✓" : failed ? "press and hold the number to copy" : "copy"}</span>
     </button>
   );
 }

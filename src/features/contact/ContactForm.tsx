@@ -1,27 +1,30 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/misc";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { useKeepFields } from "@/lib/use-keep-fields";
 import { sendContactAction, type ContactState } from "./actions";
-import { CONTACT_TOPICS, TOPIC_LABELS, type ContactTopic } from "./schemas";
+import { CONTACT_TOPICS, TOPIC_HINTS, TOPIC_LABELS, isTopic, type ContactTopic } from "./schemas";
 
 function invalid(error: string | undefined, id: string) {
   return error ? { "aria-invalid": true as const, "aria-describedby": `${id}-error` } : {};
 }
 
-export function ContactForm({ name, email, topic }: { name?: string; email?: string; topic?: ContactTopic }) {
+export function ContactForm({ name, email, topic, message }: { name?: string; email?: string; topic?: ContactTopic; message?: string }) {
   const [state, action] = useActionState(sendContactAction, {} as ContactState);
-  const [length, setLength] = useState((state.values?.message ?? "").trim().length);
+  const [length, setLength] = useState((state.values?.message ?? message ?? "").trim().length);
+  const [chosen, setChosen] = useState<ContactTopic>(topic ?? "general");
+  const form = useRef<HTMLFormElement>(null);
+  useKeepFields(form);
   const fe = state.fieldErrors ?? {};
   const v = state.values;
 
   if (state.sent) {
     return (
       <div role="status" className="rounded-3xl bg-c2 p-7 text-black sm:p-9">
-        <p className="label">sent</p>
-        <h2 className="mt-2 font-display text-5xl font-extrabold lowercase tracking-[-0.05em]">got it ✅</h2>
+        <h2 className="font-display text-5xl font-extrabold lowercase tracking-[-0.05em]">message sent</h2>
         <p className="mt-3 text-lg leading-snug text-black/75">
           thanks! a real person will read it and reply to{" "}
           <strong className="break-all text-black">{state.sent.email || "your email"}</strong>.
@@ -31,7 +34,7 @@ export function ContactForm({ name, email, topic }: { name?: string; email?: str
   }
 
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form ref={form} action={action} className="space-y-4" noValidate>
       {state.error ? (
         <Notice tone="danger" role="alert">
           {state.error}
@@ -63,7 +66,7 @@ export function ContactForm({ name, email, topic }: { name?: string; email?: str
         </Field>
       </div>
       <Field label="what's it about?" htmlFor="topic" error={fe.topic}>
-        <Select id="topic" name="topic" defaultValue={v?.topic ?? topic ?? "general"} {...invalid(fe.topic, "topic")}>
+        <Select id="topic" name="topic" value={chosen} onChange={(e) => isTopic(e.target.value) && setChosen(e.target.value)} {...invalid(fe.topic, "topic")}>
           {CONTACT_TOPICS.map((t) => (
             <option key={t} value={t}>
               {TOPIC_LABELS[t]}
@@ -75,11 +78,13 @@ export function ContactForm({ name, email, topic }: { name?: string; email?: str
         label="message"
         htmlFor="message"
         error={fe.message}
-        hint="10 to 5,000 characters. paying? add your transaction ID."
+        hint={TOPIC_HINTS[chosen] || undefined}
         aside={
-          <span className={length > 5000 ? "text-[12px] text-danger tabular" : "text-[12px] text-white/45 tabular"} aria-hidden="true">
-            {length.toLocaleString("en-IN")}/5,000
-          </span>
+          length > 4500 ? (
+            <span className={length > 5000 ? "text-[12px] text-danger tabular" : "text-[12px] text-white/45 tabular"} aria-hidden="true">
+              {length.toLocaleString("en-IN")}/5,000
+            </span>
+          ) : null
         }
       >
         <Textarea
@@ -89,7 +94,7 @@ export function ContactForm({ name, email, topic }: { name?: string; email?: str
           minLength={10}
           maxLength={5000}
           rows={7}
-          defaultValue={v?.message ?? ""}
+          defaultValue={v?.message ?? message ?? ""}
           onChange={(e) => setLength(e.currentTarget.value.trim().length)}
           {...invalid(fe.message, "message")}
         />
@@ -100,7 +105,7 @@ export function ContactForm({ name, email, topic }: { name?: string; email?: str
         <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
       </div>
       <SubmitButton size="lg" className="w-full sm:w-auto" pendingLabel="sending…">
-        send it →
+        send message
       </SubmitButton>
     </form>
   );

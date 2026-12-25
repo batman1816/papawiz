@@ -59,14 +59,13 @@ export function ReviewDeck({ initial, canReview, total }: { initial: ReviewItem[
   );
 
   const decide = useCallback(
-    (decision: "approve" | "reject") => {
-      if (!canReview || !current || busy) return;
-      if (decision === "approve" && !current.approvable) {
+    (decision: "approve" | "reject", target: ReviewItem | undefined = current) => {
+      if (!canReview || !target || busy) return;
+      if (decision === "approve" && !target.approvable) {
         setNotice({ tone: "bad", text: "can't approve this one yet: its licence isn't cleared or it has no picture." });
         return;
       }
-      const target = current;
-      const index = active;
+      const index = items.findIndex((x) => x.id === target.id);
       setBusy(target.id);
       setNotice(null);
       startTransition(async () => {
@@ -83,7 +82,7 @@ export function ReviewDeck({ initial, canReview, total }: { initial: ReviewItem[
         requestAnimationFrame(() => refs.current.get(rest[nextIndex]!.id)?.scrollIntoView({ block: "start" }));
       });
     },
-    [active, busy, canReview, current, items, router],
+    [busy, canReview, current, items, router],
   );
 
   useEffect(() => {
@@ -126,7 +125,7 @@ export function ReviewDeck({ initial, canReview, total }: { initial: ReviewItem[
   if (items.length === 0) {
     return (
       <div className="mt-4 rounded-3xl border border-dashed border-white/15 px-6 py-10 text-center text-white/60">
-        <p>{total === 0 ? "nothing waiting with this filter 🎉" : "that was the whole page 🎉"}</p>
+        <p>{total === 0 ? "nothing is waiting here." : "that was the whole page."}</p>
         {total > 0 ? (
           <button type="button" onClick={() => router.refresh()} className="mt-4 h-10 rounded-full border border-white/20 px-5 text-sm font-semibold hover:bg-white/10">
             load the next ones
@@ -138,7 +137,7 @@ export function ReviewDeck({ initial, canReview, total }: { initial: ReviewItem[
 
   return (
     <div className="mt-4">
-      <div className="sticky top-16 z-10 -mx-1 mb-3 rounded-2xl border border-white/10 bg-black/85 px-4 py-2.5 text-[13px] text-white/65 backdrop-blur" aria-label="keyboard shortcuts">
+      <div className="sticky top-16 z-10 -mx-1 mb-3 hidden rounded-2xl border border-white/10 bg-black/85 px-4 py-2.5 text-[13px] text-white/65 backdrop-blur md:block" aria-label="keyboard shortcuts">
         <span className="font-semibold text-white/85">keys:</span>{" "}
         {[
           ["j", "next"],
@@ -151,7 +150,7 @@ export function ReviewDeck({ initial, canReview, total }: { initial: ReviewItem[
         ))}
         <span className="text-white/45">· {done} decided here</span>
       </div>
-      <p role="status" aria-live="polite" className={cn("mb-3 min-h-5 text-sm", notice?.tone === "bad" ? "text-danger" : "font-semibold text-success")}>
+      <p role="status" aria-live="polite" className={cn("sticky top-28 z-10 mb-3 w-fit rounded-full bg-black/85 px-3 py-1 text-sm empty:hidden", notice?.tone === "bad" ? "text-danger" : "font-semibold text-success")}>
         {notice?.text}
       </p>
 
@@ -213,16 +212,16 @@ export function ReviewDeck({ initial, canReview, total }: { initial: ReviewItem[
 
               <div className="mt-4 space-y-3">
                 {pictures.length === 0 ? (
-                  <p className="text-sm text-warn">⚠️ no crop file. it can&apos;t be printed until one is added.</p>
+                  <p className="text-sm text-warn">no picture. it can&apos;t be printed until one is added.</p>
                 ) : near ? (
                   pictures.map((a) => <CropPicture key={a.path} asset={a} title={`question ${q.number}, ${q.paper}`} />)
                 ) : (
-                  <button type="button" onClick={() => setActive(i)} className="grid h-32 w-full place-items-center rounded-xl border border-dashed border-white/15 text-sm text-white/50 hover:bg-white/5">
-                    picture loads when you get here
+                  <button type="button" onClick={() => setActive(i)} className="grid h-32 w-full place-items-center rounded-xl border border-dashed border-white/15 text-sm font-semibold text-white/80 hover:bg-white/5">
+                    show the picture
                   </button>
                 )}
                 {markScheme ? (
-                  <a href={assetUrl(markScheme.path)} target="_blank" rel="noreferrer" className="inline-block rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-white/85 hover:bg-white/10">
+                  <a href={assetUrl(markScheme.path)} target="_blank" rel="noreferrer" className="inline-block rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/85 hover:bg-white/10">
                     mark scheme ↗<span className="sr-only"> (opens in a new tab)</span>
                   </a>
                 ) : null}
@@ -239,28 +238,22 @@ export function ReviewDeck({ initial, canReview, total }: { initial: ReviewItem[
                 />
               ) : null}
 
-              {canReview ? (
+              {canReview && !near && pictures.length > 0 ? (
+                <p className="mt-5 border-t border-white/10 pt-5 text-sm text-white/55">open the picture first, then you can decide.</p>
+              ) : canReview ? (
                 <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-white/10 pt-5">
                   <button
                     type="button"
                     disabled={!q.approvable || busy !== null}
-                    onClick={() => {
-                      setActive(i);
-                      if (isActive) decide("approve");
-                      else setNotice({ tone: "ok", text: "selected. press approve again." });
-                    }}
+                    onClick={() => decide("approve", q)}
                     className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-black transition-colors hover:bg-accent-ink disabled:opacity-45"
                   >
-                    {busy === q.id ? <Spinner /> : null} approve ✅ <kbd className="hidden rounded border border-black/30 px-1 font-mono text-[11px] sm:inline">a</kbd>
+                    {busy === q.id ? <Spinner /> : null} approve <kbd className="hidden rounded border border-black/30 px-1 font-mono text-[11px] sm:inline">a</kbd>
                   </button>
                   <button
                     type="button"
                     disabled={busy !== null}
-                    onClick={() => {
-                      setActive(i);
-                      if (isActive) decide("reject");
-                      else setNotice({ tone: "ok", text: "selected. press reject again." });
-                    }}
+                    onClick={() => decide("reject", q)}
                     className="inline-flex h-11 items-center gap-2 rounded-full border border-white/25 px-5 text-sm font-semibold hover:bg-white/10 disabled:opacity-45"
                   >
                     reject <kbd className="hidden rounded border border-white/30 px-1 font-mono text-[11px] sm:inline">r</kbd>

@@ -6,7 +6,7 @@ import { Notice } from "@/components/ui/misc";
 import { PREMIUM_FEATURES } from "@/features/billing/Plans";
 import { PendingRequestCard } from "@/features/billing/PendingRequestCard";
 import { UpgradeForm } from "@/features/billing/UpgradeForm";
-import { payableMethods } from "@/features/billing/money";
+import { PREMIUM_BY_HAND, payableMethods, taka } from "@/features/billing/money";
 import { getAccount, requireUser } from "@/lib/auth";
 import { daysUntil, formatDate } from "@/lib/format-date";
 import { getPublicSettings } from "@/lib/public-data";
@@ -39,16 +39,18 @@ export default async function UpgradePage({ searchParams }: { searchParams: Sear
   const rejected = (lastRows?.[0] ?? null) as { review_note: string | null; reviewed_at: string; transaction_ref: string } | null;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-16 md:px-6 md:py-20">
-      <MegaHeader label="go premium ✨" title={isPremium ? "add time." : "upgrade."} sticker="gem" tone="c4">
+    <div className="mx-auto w-full max-w-6xl px-4 py-12 md:px-6 md:py-16">
+      <MegaHeader label="premium" title={isPremium ? "add time." : "get premium."} sticker="gem" tone="c4">
         {isPremium
-          ? "pay again to stack more premium on the end of what you have."
-          : "no watermark + your school's name on every paper. pay by bKash, Nagad or bank, we switch it on by hand."}
+          ? "what you pay for now starts when your current premium ends."
+          : methods.length
+            ? "send the money, type the transaction ID, and we switch premium on. usually within a day."
+            : null}
       </MegaHeader>
 
       <div className="mt-10 space-y-4">
         {first(sp.sent) ? (
-          <Notice tone="success" role="status" title="request sent ✅">
+          <Notice tone="success" role="status" title="request sent">
             we&apos;ll check your payment and switch premium on, usually within a day.
           </Notice>
         ) : null}
@@ -74,10 +76,10 @@ export default async function UpgradePage({ searchParams }: { searchParams: Sear
           </Notice>
         ) : null}
         {isPremium ? (
-          <Notice tone="success" title="premium is on 💜">
+          <Notice tone="success" title="premium is on">
             {premiumUntil
               ? `it runs until ${formatDate(premiumUntil)} (${daysUntil(premiumUntil)} days left). anything you pay now starts when that ends.`
-              : "it's lifetime premium, so there's nothing to pay. enjoy 🎉"}
+              : "it's lifetime premium, so there's nothing to pay."}
           </Notice>
         ) : null}
       </div>
@@ -88,14 +90,13 @@ export default async function UpgradePage({ searchParams }: { searchParams: Sear
             <PendingRequestCard request={pending} methods={settings.payment.methods} />
           ) : methods.length === 0 ? (
             <section className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-7 sm:p-9">
-              <p className="label text-c1">almost ready</p>
-              <h2 className="mt-2 font-display text-4xl font-extrabold lowercase tracking-[-0.05em]">payments are being set up</h2>
+              <h2 className="font-display text-4xl font-extrabold lowercase tracking-[-0.05em]">message us to get premium</h2>
               <p className="mt-3 max-w-lg text-white/75">
-                we&apos;re setting up bKash, Nagad and bank payments right now. want premium today? message us and we&apos;ll
-                sort it out by hand.
+                paying on this page isn&apos;t ready yet. send us a message (it&apos;s already written for you) and we&apos;ll reply with how to
+                pay, then switch premium on by hand.
               </p>
-              <ButtonLink href="/contact?topic=billing" size="lg" className="mt-6">
-                message us →
+              <ButtonLink href={PREMIUM_BY_HAND} size="lg" className="mt-6">
+                message us
               </ButtonLink>
             </section>
           ) : account ? (
@@ -115,41 +116,23 @@ export default async function UpgradePage({ searchParams }: { searchParams: Sear
             <ul className="mt-4 space-y-2.5">
               {PREMIUM_FEATURES.map((f) => (
                 <li key={f.text} className="flex gap-2.5">
-                  <span aria-hidden="true">✨</span>
+                  <span aria-hidden="true">✓</span>
                   <span>{f.text}</span>
                 </li>
               ))}
             </ul>
           </div>
-          <div className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-6">
-            <p className="label text-white/45">how it works</p>
-            <ol className="mt-4 space-y-3 text-white/80">
-              <li className="flex gap-3">
-                <span className="font-display font-extrabold text-c1">1</span> send the money from your phone or bank.
-              </li>
-              <li className="flex gap-3">
-                <span className="font-display font-extrabold text-c2">2</span> type the transaction ID here.
-              </li>
-              <li className="flex gap-3">
-                <span className="font-display font-extrabold text-c6">3</span> we check it and switch premium on. usually within a day.
-              </li>
-            </ol>
-            <p className="mt-5 text-sm text-white/55">
-              no auto-renew, ever. see{" "}
-              <Link href="/pricing" className="text-c6 underline underline-offset-4">
-                pricing
-              </Link>{" "}
-              and{" "}
-              <Link href="/refunds" className="text-c6 underline underline-offset-4">
-                refunds
-              </Link>
-              . stuck?{" "}
-              <Link href="/contact?topic=billing" className="text-c6 underline underline-offset-4">
-                message us
-              </Link>
-              .
-            </p>
-          </div>
+          <p className="px-1 text-[15px] leading-relaxed text-white/65">
+            {methods.length === 0 ? `${taka(settings.prices.premium.monthly)} a month or ${taka(settings.prices.premium.yearly)} a year. ` : ""}
+            it never renews by itself.{" "}
+            <Link href="/refunds" className="inline-block py-2 text-c6 underline underline-offset-4">
+              refunds
+            </Link>{" "}
+            ·{" "}
+            <Link href="/contact?topic=billing" className="inline-block py-2 text-c6 underline underline-offset-4">
+              need help?
+            </Link>
+          </p>
         </aside>
       </div>
     </div>

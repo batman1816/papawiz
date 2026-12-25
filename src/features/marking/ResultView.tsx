@@ -14,6 +14,7 @@ const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 function MarkBox({ id, item, partIndex, onSaved }: { id: string; item: ResultItem; partIndex: number; onSaved: (r: { awarded: number; total: number }, value: number) => void }) {
   const part = item.parts[partIndex]!;
   const [value, setValue] = useState(String(part.awarded));
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputId = `mark-${item.key}-${partIndex}`;
@@ -22,22 +23,33 @@ function MarkBox({ id, item, partIndex, onSaved }: { id: string; item: ResultIte
   const dirty = valid && n !== part.awarded;
 
   async function save() {
-    if (!dirty) return;
+    if (!valid) return;
+    if (!dirty) return setOpen(false);
     setBusy(true);
     setError(null);
     const res = await correctMarkAction(id, item.key, partIndex, n).catch(() => ({ ok: false as const, error: "couldn't save. check your connection and try again." }));
     setBusy(false);
-    if (res.ok) onSaved(res, n);
-    else setError(res.error);
+    if (res.ok) {
+      setOpen(false);
+      onSaved(res, n);
+    } else setError(res.error);
   }
 
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="no-print min-h-10 w-fit text-[13px] text-white/55 underline underline-offset-4 hover:text-white">
+        change this mark
+      </button>
+    );
+  }
   return (
     <div className="no-print flex flex-wrap items-center gap-2 text-sm">
       <label htmlFor={inputId} className="text-white/60">
-        your mark
+        the right mark
       </label>
       <input
         id={inputId}
+        autoFocus
         type="number"
         inputMode="numeric"
         min={0}
@@ -48,10 +60,10 @@ function MarkBox({ id, item, partIndex, onSaved }: { id: string; item: ResultIte
         onKeyDown={(e) => e.key === "Enter" && void save()}
         aria-invalid={!valid || undefined}
         aria-describedby={error ? `${inputId}-err` : undefined}
-        className="h-9 w-16 rounded-lg border border-white/20 bg-white/[0.04] px-2 text-center text-white focus:border-[var(--color-c6)] focus:outline-none focus:ring-2 focus:ring-[var(--color-c6)]/30 aria-invalid:border-[var(--color-c3)]"
+        className="h-10 w-16 rounded-lg border border-white/20 bg-white/[0.04] px-2 text-center text-white focus:border-[var(--color-c6)] focus:outline-none focus:ring-2 focus:ring-[var(--color-c6)]/30 aria-invalid:border-[var(--color-c3)]"
       />
       <span className="text-white/45">/ {part.max}</span>
-      <button type="button" onClick={save} disabled={!dirty || busy} className="h-9 rounded-full border border-white/20 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-white/10 disabled:opacity-35">
+      <button type="button" onClick={save} disabled={!valid || busy} className="h-10 rounded-full border border-white/20 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-white/10 disabled:opacity-35">
         {busy ? "saving…" : "save"}
       </button>
       {!valid ? <span className="text-[13px] text-[#ffb3b3]">0 to {part.max}, whole marks</span> : null}
@@ -109,12 +121,12 @@ export function ResultView({ id, label, paperTitle, date, initial, photosKept }:
           </span>
         </p>
         <p className="mt-3 max-w-xl text-sm text-white/60">
-          we don&apos;t guess a grade: boundaries change every exam series, so ask your teacher what this score would be.
+          this is not a grade. grade boundaries change for every exam.
           {corrected > 0 ? ` ${corrected} question${corrected === 1 ? "" : "s"} corrected by you, the total is worked out again.` : ""}
         </p>
         <div className="no-print mt-5 flex flex-wrap gap-2">
           <button type="button" onClick={() => window.print()} className="inline-flex h-11 items-center rounded-full bg-white px-5 text-sm font-semibold text-black transition-colors hover:bg-white/85">
-            🖨️ print or save as pdf
+            print or save as PDF
           </button>
           <Link href="/check/new" className="inline-flex h-11 items-center rounded-full border border-white/20 px-5 text-sm font-semibold text-white hover:bg-white/10">
             check another paper
@@ -125,7 +137,7 @@ export function ResultView({ id, label, paperTitle, date, initial, photosKept }:
       {flagged.length > 0 ? (
         <section aria-labelledby="look-h" className="rounded-3xl border border-[var(--color-c1)]/40 p-5">
           <h2 id="look-h" className="font-display text-2xl font-extrabold lowercase tracking-[-0.03em]">
-            needs a teacher look ({flagged.length})
+            needs a second look ({flagged.length})
           </h2>
           <p className="mt-1 text-sm text-white/65">the AI wasn&apos;t sure about these, or the writing was hard to read: {flagged.map((i) => `q${i.number}`).join(", ")}.</p>
         </section>
@@ -148,7 +160,7 @@ export function ResultView({ id, label, paperTitle, date, initial, photosKept }:
           </ul>
         </section>
       ) : (
-        <p className="rounded-2xl border border-white/10 px-4 py-3 text-sm text-white/70">no marks lost anywhere. nothing to practise from this paper 🎉</p>
+        <p className="rounded-2xl border border-white/10 px-4 py-3 text-sm text-white/70">no marks lost anywhere. nothing to practise from this paper</p>
       )}
 
       <section aria-labelledby="qs-h">
@@ -164,7 +176,7 @@ export function ResultView({ id, label, paperTitle, date, initial, photosKept }:
                   <h3 className="font-display text-2xl font-extrabold lowercase tracking-[-0.03em]">q{item.number}</h3>
                   {item.aiMade ? <span className="rounded-full bg-[var(--color-c4)] px-2 py-0.5 text-[11px] font-bold text-black">AI-made</span> : null}
                   {item.kind === "mcq" ? <span className="label text-white/45">multiple choice</span> : null}
-                  {item.needsLook ? <span className="rounded-full border border-[var(--color-c1)]/50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[var(--color-c1)]">needs a teacher look</span> : null}
+                  {item.needsLook ? <span className="rounded-full border border-[var(--color-c1)]/50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[var(--color-c1)]">needs a second look</span> : null}
                   {item.corrected ? <span className="rounded-full border border-[var(--color-c5)]/50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[var(--color-c5)]">corrected</span> : null}
                   <span className="ml-auto font-display text-2xl font-extrabold tracking-[-0.03em]" style={{ color: tone(item.awarded, item.max) }}>
                     {fmt(item.awarded)}/{item.max}
@@ -176,9 +188,11 @@ export function ResultView({ id, label, paperTitle, date, initial, photosKept }:
                     <li key={idx} className={cn("grid gap-1.5", item.parts.length > 1 && "border-t border-white/10 pt-3")}>
                       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
                         {p.label ? <span className="font-mono text-white/55">{p.label}</span> : null}
-                        <span className="font-semibold" style={{ color: tone(p.awarded, p.max) }}>
-                          {fmt(p.awarded)}/{p.max}
-                        </span>
+                        {item.parts.length > 1 || p.label ? (
+                          <span className="font-semibold" style={{ color: tone(p.awarded, p.max) }}>
+                            {fmt(p.awarded)}/{p.max}
+                          </span>
+                        ) : null}
                         {p.awarded !== p.aiAwarded ? <span className="text-white/50">(the AI gave {fmt(p.aiAwarded)})</span> : null}
                         {p.confidence === "low" ? <span className="text-[var(--color-c1)]">· not sure</span> : null}
                       </p>
@@ -194,7 +208,7 @@ export function ResultView({ id, label, paperTitle, date, initial, photosKept }:
                 </ul>
 
                 <details className="mt-3 text-sm">
-                  <summary className="cursor-pointer text-white/55 underline-offset-4 hover:text-white hover:underline">what we read{item.legibility === "poor" ? " (hard to read)" : item.legibility === "partly" ? " (partly readable)" : ""}</summary>
+                  <summary className="cursor-pointer py-2.5 text-white/55 underline-offset-4 hover:text-white hover:underline">what we read{item.legibility === "poor" ? " (hard to read)" : item.legibility === "partly" ? " (partly readable)" : ""}</summary>
                   <p className="mt-2 whitespace-pre-wrap rounded-xl bg-white/[0.04] px-3 py-2 text-white/75">{item.answer || "nothing found for this question"}</p>
                 </details>
               </article>

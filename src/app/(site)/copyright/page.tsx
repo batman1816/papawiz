@@ -35,8 +35,7 @@ export default function CopyrightPage() {
       <p>
         PapaWiz helps students revise and teachers set practice tests. Every question keeps a record of the exact paper
         it came from, and the teacher copy of each paper lists those sources. Papers must not be sold or presented as
-        official exam board papers (see our <Link href="/terms">terms</Link>). Questions written by AI, when that feature
-        launches, will always be labelled as AI-generated and never mixed up with real past-paper questions.
+        official exam board papers (see our <Link href="/terms">terms</Link>). Questions written by AI will always be labelled as AI-generated and never mixed up with real past-paper questions.
       </p>
 
       <h2>takedown requests</h2>

@@ -38,7 +38,10 @@ export const AI_MONTHLY_CREDITS = 200;
 
 /** One honest line about the AI: shared free service, monthly credits, daily limit. Used on every page that sells it. */
 export const AI_FAIR_USE =
-  "the AI runs on a shared free AI service, so it has monthly credits and a daily limit for the whole site. when today's allowance is used up it comes back at 6am Bangladesh time.";
+  "the AI can be wrong, so check it. it is a free service shared by the whole site: if today's limit is used up, it comes back at 6am Bangladesh time.";
+
+/** While there is no payment account to send money to, people ask for premium with a message that is already written. */
+export const PREMIUM_BY_HAND = "/contact?topic=billing&about=premium";
 
 /** Plain-words names for entitlement keys. */
 export const ENTITLEMENT_WORDS: Record<string, { text: string }> = {

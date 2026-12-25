@@ -4,6 +4,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { AdminHeader, AdminOnly } from "@/features/admin/AdminHeader";
 import { invitePremiumAction, revokeInviteAction, revokePremiumAction } from "@/features/admin/actions";
+import { ConfirmSubmit } from "@/features/admin/ConfirmSubmit";
 import { DurationFields } from "@/features/admin/DurationFields";
 import { friendlyDbError } from "@/lib/action-state";
 import { isStaff, requireStaff } from "@/lib/auth";
@@ -44,13 +45,13 @@ export default async function FreePremiumPage() {
   return (
     <>
       <AdminHeader section="free premium" title="free premium">
-        give premium for free: your students, a school, or a trial. paste emails, pick how long. people already on
-        papawiz get it right away; everyone else gets it when they sign up and confirm that email.
+        paste emails and pick how long. people with an account get it right away, everyone else when they sign up with
+        that email.
       </AdminHeader>
 
       <section aria-labelledby="give" className="mt-8 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 md:p-6">
         <h2 id="give" className="font-display text-2xl font-bold lowercase">
-          🎁 give premium
+          give premium
         </h2>
         <ActionForm action={invitePremiumAction} className="mt-4 flex flex-wrap items-end gap-3">
           <div className="basis-full">
@@ -68,7 +69,7 @@ export default async function FreePremiumPage() {
           </div>
           <SubmitButton pendingLabel="giving…">give premium</SubmitButton>
           <p className="basis-full text-[13px] text-white/45">
-            &ldquo;custom days&rdquo; is only used when you pick &ldquo;custom number of days&rdquo;. timed premium stacks after any premium they already have.
+            added after any premium they already have.
           </p>
         </ActionForm>
       </section>
@@ -100,9 +101,7 @@ export default async function FreePremiumPage() {
                   {g.label ? <Badge>{g.label}</Badge> : null}
                   <ActionForm action={revokePremiumAction}>
                     <input type="hidden" name="user_id" value={g.user_id} />
-                    <SubmitButton variant="ghost" size="sm" pendingLabel="removing…">
-                      remove premium
-                    </SubmitButton>
+                    <ConfirmSubmit label="remove premium" question="take it away now?" yes="yes, remove it" pendingLabel="removing…" />
                   </ActionForm>
                 </div>
               </li>

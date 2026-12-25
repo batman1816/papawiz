@@ -11,6 +11,7 @@ export function PricingPlans(props: {
   prices: Prices;
   freeHref: string;
   freeLabel: string;
+  payText: string | null;
   currentPlan?: "free" | "premium" | null;
 }) {
   const [period, setPeriod] = useState<BillingPeriod>("monthly");
@@ -18,7 +19,7 @@ export function PricingPlans(props: {
   return (
     <div>
       <div className="mb-6 flex justify-center">
-        <div role="group" aria-label="billing period" className="inline-flex rounded-full border border-white/15 bg-white/[0.04] p-1">
+        <div role="group" aria-label="pay by month or year" className="inline-flex rounded-full border border-white/15 bg-white/[0.04] p-1">
           {(["monthly", "yearly"] as const).map((p) => (
             <button
               key={p}
@@ -33,7 +34,7 @@ export function PricingPlans(props: {
               {p}
               {p === "yearly" && saving > 0 ? (
                 <span className={cn("label rounded-full px-2 py-0.5 text-[10px]", period === p ? "bg-c2 text-black" : "bg-c2/15 text-c2")}>
-                  -{saving}%
+                  save {saving}%
                 </span>
               ) : null}
             </button>

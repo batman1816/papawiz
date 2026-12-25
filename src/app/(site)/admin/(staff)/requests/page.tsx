@@ -37,7 +37,7 @@ export default async function AdminRequestsPage() {
     return (
       <>
         <AdminHeader section="requests" title="premium requests" />
-        <AdminOnly what="approving premium payments" />
+        <AdminOnly what="premium payments" />
       </>
     );
   }
@@ -78,7 +78,7 @@ export default async function AdminRequestsPage() {
         </h2>
         {pending.length === 0 ? (
           <p className="mt-4 rounded-3xl border border-dashed border-white/15 px-6 py-10 text-center text-white/60">
-            nothing waiting. inbox zero 🎉
+            nothing waiting.
           </p>
         ) : (
           <ul className="mt-4 space-y-4">
@@ -102,7 +102,7 @@ export default async function AdminRequestsPage() {
                   </dl>
                   {r.note ? <p className="mt-3 whitespace-pre-wrap rounded-2xl bg-white/[0.04] px-4 py-3 text-sm text-white/75">“{r.note}”</p> : null}
                   {mismatch ? (
-                    <p className="mt-3 text-sm text-warn">⚠️ price was {taka(Number(r.amount))} when they asked; it&apos;s {taka(expected(r))} now.</p>
+                    <p className="mt-3 text-sm text-warn">price was {taka(Number(r.amount))} when they asked; it&apos;s {taka(expected(r))} now.</p>
                   ) : null}
                   <ActionForm action={decideRequestAction} className="mt-5 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-end">
                     <input type="hidden" name="request_id" value={r.id} />
@@ -114,7 +114,7 @@ export default async function AdminRequestsPage() {
                     </div>
                     <div className="flex gap-2">
                       <SubmitButton name="decision" value="approve" pendingLabel="saving…">
-                        approve ✅
+                        approve
                       </SubmitButton>
                       <SubmitButton name="decision" value="reject" variant="secondary" pendingLabel="saving…">
                         reject

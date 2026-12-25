@@ -5,12 +5,25 @@ export type ContactTopic = (typeof CONTACT_TOPICS)[number];
 
 export const TOPIC_LABELS: Record<ContactTopic, string> = {
   general: "general question",
-  billing: "billing / premium",
+  billing: "premium or a payment",
   content: "a question looks wrong",
   copyright: "copyright",
   bug: "something's broken",
   other: "something else",
 };
+
+/** What to write, shown under the message box for the chosen topic. */
+export const TOPIC_HINTS: Record<ContactTopic, string> = {
+  general: "to delete your account, write from the email address on the account.",
+  billing: "already paid? add the transaction ID.",
+  content: "tell us the subject, paper and question number.",
+  copyright: "tell us who you are, what it is and where you saw it.",
+  bug: "tell us what you pressed and what happened.",
+  other: "",
+};
+
+/** Already typed for people who press "message us" to get premium while online payment isn't ready. */
+export const PREMIUM_MESSAGE = "I'd like to get premium. How do I pay?";
 
 /** Mirrors the checks on contact_messages. */
 export const contactSchema = z.object({

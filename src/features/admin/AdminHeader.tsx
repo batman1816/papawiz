@@ -18,12 +18,9 @@ export function AdminHeader({ section, title, children, actions }: { section: st
 export function AdminOnly({ what }: { what: string }) {
   return (
     <div className="mt-8 rounded-3xl border border-dashed border-white/20 px-6 py-12 text-center">
-      <p className="text-4xl" aria-hidden="true">
-        🔒
-      </p>
-      <p className="mt-3 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">admins only</p>
+      <p className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">admins only</p>
       <p className="mx-auto mt-2 max-w-md text-white/60">
-        {what} is for admins. your roles can see the rest of the admin area.
+        only an admin can use {what}. everything you can use is in the admin menu.
       </p>
     </div>
   );

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { ButtonLink } from "@/components/ui/button";
-import { getAccount, hasEntitlement, isStaff, requireUser } from "@/lib/auth";
+import { getUser, hasEntitlement, isStaff, loadAccount } from "@/lib/auth";
 import { requireCatalog } from "@/lib/public-data";
 import { createClient } from "@/lib/supabase/server";
+import { PremiumLock } from "@/features/billing/PremiumLock";
+import { CHECK_POINTS } from "@/features/marking/types";
 import { Head } from "@/features/generator/Head";
 import { formatDate } from "@/features/papers/format";
 import { NewCheck } from "@/features/marking/NewCheck";
@@ -14,14 +15,15 @@ export const maxDuration = 300;
 type PaperRow = { id: string; title: string; total_marks: number; created_at: string; generated_paper_items: Array<{ count: number }> };
 
 export default async function NewCheckPage() {
-  const user = await requireUser("/check/new");
-  const account = await getAccount();
-  if (!(hasEntitlement(account, "ai.grading") || isStaff(account))) {
+  const user = await getUser();
+  const account = user ? await loadAccount() : null;
+  if (!user || !(hasEntitlement(account, "ai.grading") || isStaff(account))) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
-        <Head label="check my solved paper · premium" color="var(--color-c2)" title="this one's premium 💎" sticker="gem" actions={<ButtonLink href="/pricing">see premium →</ButtonLink>}>
-          marking solved papers uses the ai, so it comes with premium.
+        <Head label="AI help" color="var(--color-c2)" title="check my paper" sticker="check">
+          take photos of a paper you solved. the AI marks it against the mark scheme. it&apos;s an estimate, not an official mark.
         </Head>
+        <PremiumLock signedIn={Boolean(user)} next="/check/new" points={CHECK_POINTS} />
       </div>
     );
   }
@@ -55,9 +57,7 @@ export default async function NewCheckPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
-      <Head label="check my solved paper" color="var(--color-c2)" title="new check" sticker="pencil" small>
-        pick the paper, say it&apos;s ok to send your photos, then add the pages.
-      </Head>
+      <Head label="check my paper" color="var(--color-c2)" title="new check" sticker="pencil" small />
       <NewCheck boards={boards} mine={mine} />
     </div>
   );

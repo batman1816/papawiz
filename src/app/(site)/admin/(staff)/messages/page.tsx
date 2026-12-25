@@ -59,8 +59,7 @@ export default async function AdminMessagesPage({ searchParams }: { searchParams
   return (
     <>
       <AdminHeader section="messages" title="messages">
-        from the contact form. reply by email, then close it.
-        {!isAdmin ? " only admins can change a message's status." : ""}
+        press the email address to reply{isAdmin ? ", then close the message" : ""}.
       </AdminHeader>
 
       <nav aria-label="filter messages" className="mt-8 flex flex-wrap gap-2">
@@ -70,7 +69,7 @@ export default async function AdminMessagesPage({ searchParams }: { searchParams
             href={f === "new" ? "/admin/messages" : `/admin/messages?status=${f}`}
             aria-current={filter === f ? "page" : undefined}
             className={cn(
-              "rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
+              "rounded-full border inline-flex min-h-10 items-center px-4 text-sm font-semibold transition-colors",
               filter === f ? "border-white bg-white text-black" : "border-white/15 text-white/70 hover:bg-white/5 hover:text-white",
             )}
           >
@@ -85,7 +84,7 @@ export default async function AdminMessagesPage({ searchParams }: { searchParams
         </Notice>
       ) : messages.length === 0 ? (
         <p className="mt-6 rounded-3xl border border-dashed border-white/15 px-6 py-10 text-center text-white/60">
-          {filter === "new" ? "no new messages. all caught up 🎉" : `no ${filter === "all" ? "" : `${filter} `}messages.`}
+          {filter === "new" ? "no new messages." : `no ${filter === "all" ? "" : `${filter} `}messages.`}
         </p>
       ) : (
         <ul className="mt-6 space-y-3">
@@ -94,7 +93,7 @@ export default async function AdminMessagesPage({ searchParams }: { searchParams
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-semibold">{m.name}</p>
-                  <a href={`mailto:${m.email}`} className="break-all text-sm text-c6 underline-offset-4 hover:underline">
+                  <a href={`mailto:${m.email}`} className="inline-block break-all py-2 text-sm text-c6 underline-offset-4 hover:underline">
                     {m.email}
                   </a>
                 </div>
@@ -109,14 +108,14 @@ export default async function AdminMessagesPage({ searchParams }: { searchParams
               <p className="mt-4 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-white/85">{m.message}</p>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
                 <p className="text-[13px] text-white/45">{formatDateTime(m.created_at)}</p>
-                <ActionForm action={setMessageStatusAction} className="flex flex-wrap items-center justify-end gap-2">
+                {isAdmin ? <ActionForm action={setMessageStatusAction} className="flex flex-wrap items-center justify-end gap-2">
                   <input type="hidden" name="message_id" value={m.id} />
                   {NEXT_STEPS[m.status].map((s) => (
                     <SubmitButton key={s.status} name="status" value={s.status} variant="secondary" size="sm" pendingLabel="saving…">
                       {s.label}
                     </SubmitButton>
                   ))}
-                </ActionForm>
+                </ActionForm> : null}
               </div>
             </li>
           ))}

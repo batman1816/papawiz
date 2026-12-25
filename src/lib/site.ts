@@ -6,8 +6,11 @@ export const SITE = {
     "Find Cambridge and Pearson Edexcel past papers, or make your own exam paper from real past-paper questions by topic, marks and difficulty. Free.",
 } as const;
 
+/** Where people land after signing in when they didn't come from a page. */
+export const HOME_AFTER_LOGIN = "/generate";
+
 /** Only same-site relative paths are allowed as a post-login destination. Never the sign-in pages themselves. */
-export function safeNext(value: unknown, fallback = "/generate"): string {
+export function safeNext(value: unknown, fallback = HOME_AFTER_LOGIN): string {
   if (typeof value !== "string") return fallback;
   const v = value.trim();
   // Browsers drop tabs and newlines and read "\\" as "/", so "/\t/evil.com" would leave the site.

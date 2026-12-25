@@ -1,7 +1,8 @@
 import { AdminHeader } from "@/features/admin/AdminHeader";
 import { StatTile, UsageMeter } from "@/features/admin/Meter";
+import { buttonClass } from "@/components/ui/button";
 import { Notice } from "@/components/ui/misc";
-import { requireStaff } from "@/lib/auth";
+import { isStaff, requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Overview" };
@@ -36,21 +37,27 @@ const STORAGE_LIMIT = 1024 ** 3; // 1 GB
 const DATABASE_LIMIT = 500 * 1024 ** 2; // 500 MB
 
 export default async function AdminOverviewPage() {
-  await requireStaff("/admin");
+  const account = await requireStaff("/admin");
+  const isAdmin = isStaff(account, ["admin"]);
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_overview");
+  let { data, error } = await supabase.rpc("admin_overview");
+  // the first read after a quiet spell can hit the database's time limit; the second is quick
+  if (error) ({ data, error } = await supabase.rpc("admin_overview"));
   const o = (data ?? null) as Overview | null;
 
   return (
     <>
-      <AdminHeader section="overview" title="the numbers">
-        what&apos;s going on across papawiz right now.
-      </AdminHeader>
+      <AdminHeader section="overview" title="overview" />
 
       {error || !o ? (
-        <Notice tone="danger" role="alert" className="mt-8">
-          couldn&apos;t load the overview just now. refresh in a minute.
-        </Notice>
+        <div className="mt-8 space-y-4">
+          <Notice tone="danger" role="alert">
+            the numbers didn&apos;t load. the database was slow to answer.
+          </Notice>
+          <a href="/admin" className={buttonClass("white")}>
+            try again
+          </a>
+        </div>
       ) : (
         <div className="mt-8 space-y-10">
           <section aria-labelledby="todo-title">
@@ -58,9 +65,9 @@ export default async function AdminOverviewPage() {
               needs you
             </h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <StatTile label="premium requests waiting" value={o.pending_requests} dot="bg-c6" href="/admin/requests" />
+              {isAdmin ? <StatTile label="premium requests waiting" value={o.pending_requests} dot="bg-c6" href="/admin/requests" /> : null}
               <StatTile label="new messages" value={o.new_messages} dot="bg-c2" href="/admin/messages" />
-              <StatTile label="open review items" value={o.open_reviews} dot="bg-c3" href="/admin/review" />
+              <StatTile label="questions to review" value={o.open_reviews} dot="bg-c3" href="/admin/review" />
             </div>
           </section>
 
@@ -72,7 +79,7 @@ export default async function AdminOverviewPage() {
               <StatTile label="users" value={o.users} dot="bg-c5" />
               <StatTile label="active premium" value={o.active_subscriptions} dot="bg-c4" />
               <StatTile label="papers made" value={o.generated_papers} dot="bg-c1" />
-              <StatTile label="usable questions" value={o.usable_questions} dot="bg-c2" hint="approved + has a printable crop" />
+              <StatTile label="usable questions" value={o.usable_questions} dot="bg-c2" hint="approved, with a picture" />
             </div>
           </section>
 

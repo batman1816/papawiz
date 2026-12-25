@@ -48,7 +48,7 @@ export function LegalPage({
                 <Link
                   href={p.href}
                   aria-current={p.href === current ? "page" : undefined}
-                  className={`label inline-flex rounded-full border px-4 py-2 transition-colors ${
+                  className={`label inline-flex rounded-full border min-h-10 items-center px-4 transition-colors ${
                     p.href === current
                       ? "border-c6 bg-c6 text-black"
                       : "border-white/15 text-white/70 hover:bg-white/5 hover:text-white"

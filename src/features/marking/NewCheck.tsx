@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/ui/submit-button";
 import { cn } from "@/lib/cn";
 import { createClient } from "@/lib/supabase/client";
@@ -33,6 +33,23 @@ export function NewCheck({ boards, mine }: { boards: PickBoard[]; mine: MyPaper[
   const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
   const created = useRef<{ id: string; userId: string } | null>(null);
   const [locked, setLocked] = useState(false);
+
+  // a new step starts at its heading: long lists would otherwise leave the person looking at the footer
+  const top = useRef<HTMLDivElement>(null);
+  const shown = useRef<Step>("paper");
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    top.current?.scrollIntoView({ block: "start" });
+    top.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+  }, [step]);
+
+  /** Picking the paper is the whole first step, so it goes on by itself. The name can still be changed. */
+  function pick(p: PickedPaper) {
+    if (!label.trim() || label === paper?.title.slice(0, 120)) setLabel(p.title.slice(0, 120));
+    setPaper(p);
+    setStep("consent");
+  }
 
   const consentOk = agreed && by !== null;
   const detailsOk = label.trim().length > 0 && label.trim().length <= 120 && consentOk;
@@ -102,9 +119,9 @@ export function NewCheck({ boards, mine }: { boards: PickBoard[]; mine: MyPaper[
     <ol className="mb-8 flex flex-wrap gap-2 text-sm" aria-label="steps">
       {(
         [
-          ["paper", "1 · the paper"],
-          ["consent", "2 · ok to send?"],
-          ["photos", "3 · the photos"],
+          ["paper", "1 · paper"],
+          ["consent", "2 · permission"],
+          ["photos", "3 · photos"],
         ] as const
       ).map(([id, text]) => (
         <li key={id} aria-current={step === id ? "step" : undefined} className={cn("rounded-full border px-4 py-1.5 font-medium", step === id ? "border-white bg-white text-black" : "border-white/15 text-white/50")}>
@@ -115,29 +132,30 @@ export function NewCheck({ boards, mine }: { boards: PickBoard[]; mine: MyPaper[
   );
 
   return (
-    <div>
+    <div ref={top} className="scroll-mt-20">
       {stepper}
 
       {step === "paper" ? (
         <section aria-labelledby="s1" className="grid gap-6">
-          <h2 id="s1" className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">which paper did you solve?</h2>
-          <PaperPicker boards={boards} mine={mine} picked={paper} onPick={setPaper} />
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="button" className={primary} disabled={!paper} onClick={() => setStep("consent")}>
-              next →
-            </button>
-            {paper ? <p className="text-sm text-white/60">picked: <span className="font-semibold text-white">{paper.title}</span></p> : <p className="text-sm text-white/45">pick one to go on.</p>}
-          </div>
+          <h2 id="s1" tabIndex={-1} className="outline-none font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">which paper did you solve?</h2>
+          <PaperPicker boards={boards} mine={mine} picked={paper} onPick={pick} />
+          {paper ? (
+            <div>
+              <button type="button" className={primary} onClick={() => setStep("consent")}>
+                next →
+              </button>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
       {step === "consent" ? (
         <section aria-labelledby="s2" className="grid max-w-2xl gap-6">
-          <h2 id="s2" className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">before any photo leaves your phone</h2>
+          <h2 id="s2" tabIndex={-1} className="outline-none font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">before you send photos</h2>
 
           <div className="grid gap-1.5">
             <label htmlFor="check-label" className="text-[13px] font-semibold">
-              label this check
+              name this check
             </label>
             <input
               id="check-label"
@@ -154,7 +172,7 @@ export function NewCheck({ boards, mine }: { boards: PickBoard[]; mine: MyPaper[
               className={field}
             />
             <p id="check-label-hint" className="text-[13px] text-white/55">
-              something like &ldquo;mock 1&rdquo; or &ldquo;june revision&rdquo;. please don&apos;t write full names here.
+              so you can find it later. please don&apos;t write full names here.
             </p>
             {fieldError?.field === "label" ? <p className="text-[13px] text-[#ffb3b3]">{fieldError.message}</p> : null}
           </div>
@@ -195,7 +213,7 @@ export function NewCheck({ boards, mine }: { boards: PickBoard[]; mine: MyPaper[
             <button type="button" className={primary} disabled={!detailsOk} onClick={() => setStep("photos")}>
               next →
             </button>
-            {!detailsOk ? <p className="text-sm text-white/45">add a label, tick the box and say who you are.</p> : null}
+            {!detailsOk ? <p className="text-sm text-white/45">{label.trim() ? "tick the box and choose who is saying yes." : "give this check a name."}</p> : null}
           </div>
         </section>
       ) : null}
@@ -203,9 +221,9 @@ export function NewCheck({ boards, mine }: { boards: PickBoard[]; mine: MyPaper[
       {step === "photos" ? (
         <section aria-labelledby="s3" className="grid gap-6">
           <div>
-            <h2 id="s3" className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">add the pages</h2>
+            <h2 id="s3" tabIndex={-1} className="outline-none font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">add the pages</h2>
             <p className="mt-1 text-sm text-white/60">
-              {paper?.title} · {label}. photos shrink on your device first (this also removes location data from them). up to 12 pages.
+              {label}. photos shrink on your device first (this also removes location data from them). up to 12 pages.
             </p>
           </div>
           <PagePicker pages={pages} setPages={setPages} locked={locked} />
@@ -233,7 +251,7 @@ export function NewCheck({ boards, mine }: { boards: PickBoard[]; mine: MyPaper[
               ) : failed ? (
                 "retry the failed pages"
               ) : (
-                "upload and mark it ✨"
+                "upload and mark it"
               )}
             </button>
             {shrinking ? <p className="text-sm text-white/55" role="status">shrinking photos…</p> : null}

@@ -59,3 +59,10 @@ export const CHECK_EXPLAIN: Record<AiqValidation, string> = {
 };
 
 export const AI_CAN_BE_WRONG = "ai can be wrong. read every question and its answer before you give it to students.";
+
+/** What the tool does, for people who don't have it yet. */
+export const AIQ_POINTS = [
+  "new numbers and words, same skill, with answers and a mark scheme",
+  "you choose the marks and how hard it is",
+  "put them in your papers and worksheets, always labelled AI-made",
+];
