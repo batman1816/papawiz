@@ -19,8 +19,8 @@ export default async function ContactPage({ searchParams }: { searchParams: Sear
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-12 md:px-6 md:py-16">
-      <MegaHeader label="help" title="contact" sticker="memo" tone="c2">
-        write to us about anything. a real person reads it and replies by email.
+      <MegaHeader label="say hi 👋" title="contact" sticker="memo" tone="c2">
+        write to us about anything. a real person reads it (yes, really) and replies by email.
       </MegaHeader>
 
       <section className="relative mt-8 max-w-3xl rounded-3xl border border-white/10 bg-[#0d0d0d] p-6 sm:p-8" aria-label="contact form">

@@ -51,7 +51,7 @@ export default async function CheckPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
-      <Head label="AI help" color="var(--color-c2)" title="check my paper" sticker="check" actions={allowed ? <ButtonLink href="/check/new" size="lg">check a paper</ButtonLink> : null}>
+      <Head label="AI help" color="var(--color-c2)" title="check my paper" sticker="check" actions={allowed ? <ButtonLink href="/check/new" size="lg">check a paper <span aria-hidden="true">✨</span></ButtonLink> : null}>
         take photos of a paper you solved. the AI marks it against the mark scheme. it&apos;s an estimate, not an official mark.
       </Head>
 
@@ -72,7 +72,7 @@ export default async function CheckPage() {
                 <p className="font-display text-2xl font-extrabold lowercase tracking-[-0.04em]">nothing checked yet</p>
                 <p className="mx-auto mt-2 max-w-md text-sm text-white/60">you need clear photos of every page you wrote on. it takes a few minutes.</p>
                 <div className="mt-6 flex justify-center">
-                  <ButtonLink href="/check/new">check my first paper</ButtonLink>
+                  <ButtonLink href="/check/new">check my first paper <span aria-hidden="true">✨</span></ButtonLink>
                 </div>
               </div>
             ) : (

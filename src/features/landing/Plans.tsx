@@ -4,7 +4,7 @@ import type { Prices } from "@/lib/public-data";
 import { cn } from "@/lib/cn";
 import { Section } from "./Section";
 
-const FREE = ["every past paper and subject we have", "as many papers of your own as you like", "print-ready PDFs with mark schemes", "a small papawiz watermark on each PDF"];
+const FREE = ["every past paper and subject we have", "as many papers of your own as you like, no daily limit", "print-ready PDFs with mark schemes", "1 catch: a small papawiz watermark on each PDF. that's it"];
 const PREMIUM = [
   "everything in free, without the watermark",
   "AI checks your answers from photos",
@@ -40,7 +40,7 @@ function Plan({ tone, name, price, per, note, items, href, cta }: { tone: string
 
 export function Plans({ prices, signedIn }: { prices: Prices; signedIn: boolean }) {
   return (
-    <Section id="plans" title="free or premium">
+    <Section id="plans" title="free. like, actually." intro="Past papers and making papers stay free. We make money from extras, not from locking questions.">
       <div className="grid gap-4 md:grid-cols-2">
         <Plan
           tone="bg-white"
@@ -48,7 +48,7 @@ export function Plans({ prices, signedIn }: { prices: Prices; signedIn: boolean 
           price={taka(0)}
           per="forever"
           items={FREE}
-          note="No card needed."
+          note="No card, no cap."
           href={signedIn ? "/generate" : "/signup"}
           cta={signedIn ? "make a paper" : "start free"}
         />

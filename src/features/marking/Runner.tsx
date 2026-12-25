@@ -95,7 +95,7 @@ export function Runner({ id, status, error, autoStart }: { id: string; status: "
           <p className="mt-3 flex items-center gap-2 text-sm text-white/75" role="status">
             <Spinner /> {progress ? PHASE_TEXT[progress.phase] : "starting…"}
           </p>
-          <p className="mt-1 text-[13px] text-white/45">this takes a minute or two. keep this tab open.</p>
+          <p className="mt-1 text-[13px] text-white/45">this takes a minute or two. keep this tab open. good time to sharpen a pencil.</p>
         </div>
       ) : null}
 

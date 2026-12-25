@@ -68,11 +68,12 @@ export function rng(seed: number) {
   };
 }
 
-export type Level = "easy" | "mixed" | "hard";
-export const LEVELS: Record<Level, Record<Diff, number>> = {
-  easy: { easy: 0.5, medium: 0.35, hard: 0.15 },
-  mixed: { easy: 0.3, medium: 0.4, hard: 0.3 },
-  hard: { easy: 0.15, medium: 0.35, hard: 0.5 },
+/** The same three choices as the real paper maker (MIX_PRESETS in features/generator/request.ts). */
+export type Level = "chill" | "balanced" | "sweaty";
+export const LEVELS: Record<Level, { emoji: string; sub: string; mix: Record<Diff, number> }> = {
+  chill: { emoji: "😌", sub: "half the marks are easy", mix: { easy: 0.5, medium: 0.35, hard: 0.15 } },
+  balanced: { emoji: "⚖️", sub: "some of everything", mix: { easy: 0.3, medium: 0.4, hard: 0.3 } },
+  sweaty: { emoji: "🥵", sub: "half the marks are hard", mix: { easy: 0.15, medium: 0.35, hard: 0.5 } },
 };
 
 /**
@@ -85,7 +86,7 @@ export function pickDemoPaper(opts: { subject: DemoQ["subject"]; topics: string[
     .map((q) => ({ q, k: r() }))
     .sort((a, b) => a.k - b.k)
     .map((x) => x.q);
-  const mix = LEVELS[opts.level];
+  const { mix } = LEVELS[opts.level];
   const budget: Record<Diff, number> = {
     easy: Math.round(opts.marks * mix.easy),
     medium: Math.round(opts.marks * mix.medium),

@@ -93,7 +93,7 @@ export function AiQuestionsList({ items: initial, papers, editId }: { items: Aiq
               <input id={`${uid}-ws`} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. triangles practice" className={cn(field, "h-11")} />
             </div>
             <button type="submit" disabled={pending || tickedShown.length === 0 || !title.trim()} className={cn(btn, "h-11 bg-[var(--color-c6)] px-5 text-sm text-black hover:bg-[var(--color-accent-ink)]")}>
-              {busy === "worksheet" ? <Spinner /> : null} make worksheet
+              {busy === "worksheet" ? <Spinner /> : <span aria-hidden="true">📝</span>} make worksheet
             </button>
           </div>
         </form>

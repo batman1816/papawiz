@@ -55,8 +55,8 @@ export default async function GeneratePage({ searchParams }: { searchParams: Sea
             <Link href={again} className={inline}>make a new one</Link>
           </Head>
         ) : (
-          <Head tight small label={`${subject} · ${pick.board.short_name ?? pick.board.name} ${qualLabel(pick.qualification.name)}`} color="var(--color-c2)" title="make a paper" sticker="wand">
-            made from real past-paper questions.{" "}
+          <Head tight small label={`${subject} · ${pick.board.short_name ?? pick.board.name} ${qualLabel(pick.qualification.name)}`} color="var(--color-c2)" title="cook a paper" sticker="wand">
+            real past-paper questions. a few taps and it&apos;s yours.{" "}
             <Link href={generateHref({ kind: kind === "worksheet" ? kind : undefined })} className={inline}>change subject</Link>
           </Head>
         )}
@@ -100,7 +100,9 @@ export default async function GeneratePage({ searchParams }: { searchParams: Sea
 
   return (
     <div className={wrap}>
-      <Head tight small label={kind === "worksheet" ? "make a worksheet" : "make a paper"} color="var(--color-c2)" title="pick your subject" sticker="books" />
+      <Head tight small label={kind === "worksheet" ? "make a worksheet" : "make a paper"} color="var(--color-c2)" title="pick your subject" sticker="books">
+        board, level, subject. then topics, marks and the vibe. that&apos;s it.
+      </Head>
       {pick ? (
         <Notice tone="warn" role="status" className="mb-5">
           {pick.syllabus.code} {pick.syllabus.subject.name.toLowerCase()} isn&apos;t ready yet. pick another subject for now.

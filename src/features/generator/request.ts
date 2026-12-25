@@ -7,12 +7,12 @@ import type { GenerateRequestInput, Ordering } from "@/services/exam-engine";
 
 export type Mix = { easy: number; medium: number; hard: number };
 
-/** The ids stay as they are (saved papers use them); the labels are what students read. */
+/** The ids stay as they are (saved papers use them). The label is the joke, so `sub` always says what it does. */
 export const MIX_PRESETS = [
-  { id: "chill", label: "easy", sub: "half the marks are easy", mix: { easy: 50, medium: 35, hard: 15 } },
-  { id: "balanced", label: "mixed", sub: "some of everything", mix: { easy: 30, medium: 40, hard: 30 } },
-  { id: "sweaty", label: "hard", sub: "half the marks are hard", mix: { easy: 15, medium: 35, hard: 50 } },
-] as const satisfies ReadonlyArray<{ id: string; label: string; sub: string; mix: Mix }>;
+  { id: "chill", label: "chill", emoji: "😌", sub: "half the marks are easy", mix: { easy: 50, medium: 35, hard: 15 } },
+  { id: "balanced", label: "balanced", emoji: "⚖️", sub: "some of everything", mix: { easy: 30, medium: 40, hard: 30 } },
+  { id: "sweaty", label: "sweaty", emoji: "🥵", sub: "half the marks are hard", mix: { easy: 15, medium: 35, hard: 50 } },
+] as const satisfies ReadonlyArray<{ id: string; label: string; emoji: string; sub: string; mix: Mix }>;
 
 /** Lengths offered as one press each; any other number can be typed. */
 export const LENGTHS = [

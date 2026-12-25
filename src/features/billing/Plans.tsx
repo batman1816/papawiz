@@ -4,7 +4,7 @@ import { AI_MONTHLY_CREDITS, PERIOD_WORDS, priceFor, taka, yearlyPerMonth, yearl
 
 export const FREE_FEATURES = [
   "real past-paper questions for every subject we have",
-  "make as many papers as you like",
+  "as many papers as you like, no daily limit",
   "choose the topics, length and difficulty",
   "swap or remove any question",
   "PDFs with answer space, plus a teacher copy",
@@ -56,11 +56,11 @@ export function PlanCards({
           <span className="font-display text-[64px] font-extrabold leading-none tracking-[-0.06em] sm:text-[80px]">{taka(0)}</span>
           <span className="text-base font-semibold text-black/60">forever</span>
         </p>
-        <p className="mt-2 text-[15px] text-black/65">no card needed. PDFs have a small papawiz watermark.</p>
+        <p className="mt-2 text-[15px] text-black/65">no card, no cap. 1 catch: a small papawiz watermark on your PDFs. that&apos;s it.</p>
         <ul className="mt-7 space-y-3">
           {FREE_FEATURES.map((f) => (
             <li key={f} className="flex gap-3 text-[17px] leading-snug">
-              <span aria-hidden="true">✓</span>
+              <span aria-hidden="true">✅</span>
               {f}
             </li>
           ))}
@@ -75,7 +75,7 @@ export function PlanCards({
       <article className="relative flex flex-col overflow-hidden rounded-3xl bg-c4 p-7 text-black sm:p-9">
         <div className="flex items-center justify-between gap-3">
           <H className="font-display text-4xl font-extrabold tracking-[-0.05em]">premium</H>
-          {currentPlan === "premium" ? <span className="label rounded-full bg-black px-3 py-1 text-white">your plan</span> : null}
+          {currentPlan === "premium" ? <span className="label rounded-full bg-black px-3 py-1 text-white">your plan ✨</span> : null}
         </div>
         <p className="mt-6 flex flex-wrap items-baseline gap-x-2">
           <span className="font-display text-[64px] font-extrabold leading-none tracking-[-0.06em] sm:text-[80px]">{taka(price)}</span>
@@ -91,7 +91,7 @@ export function PlanCards({
         <ul className="mt-7 space-y-3">
           {PREMIUM_FEATURES.map((f) => (
             <li key={f.text} className="flex gap-3 text-[17px] leading-snug">
-              <span aria-hidden="true">✓</span>
+              <span aria-hidden="true">✨</span>
               {f.text}
             </li>
           ))}

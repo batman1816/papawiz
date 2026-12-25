@@ -7,14 +7,14 @@ export type FaqItem = { q: string; a: string };
 export function homeFaq({ prices, facts }: { prices: Prices; facts: { subjects: number; from: number; to: number } | null }): FaqItem[] {
   return [
     {
-      q: "Is it free?",
-      a: "Yes. Looking through past papers and making your own papers is free, with no card and no daily limit. Free PDFs carry a small papawiz watermark. Premium is optional.",
+      q: "Is free actually free?",
+      a: "Yes. Looking through past papers and making your own papers is free, with no card and no daily limit. The only catch is a small papawiz watermark on free PDFs. Premium is optional.",
     },
     {
       q: "Which boards and subjects do you have?",
       a: `Cambridge O Level, IGCSE and AS & A Level, and Pearson Edexcel International GCSE and International A Level.${
         facts ? ` That is ${facts.subjects} subjects with questions right now, from ${facts.from} to ${facts.to}.` : ""
-      } Some subjects have far more questions than others, and we keep adding to them.`,
+      } A paper only uses questions that fit the subject code you picked, so you don't revise stuff that isn't even on your syllabus. Some subjects have far more questions than others, and we keep adding to them.`,
     },
     {
       q: "Are these official papers?",

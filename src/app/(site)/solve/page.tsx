@@ -73,7 +73,7 @@ export default async function SolvePage({ searchParams }: { searchParams: Search
           <p className="mx-auto mt-2 max-w-md text-white/60">make a paper first, then come back and the AI will solve it.</p>
           <div className="mt-6 flex justify-center">
             <ButtonLink href="/generate" size="lg">
-              make a paper
+              make a paper <span aria-hidden="true">✨</span>
             </ButtonLink>
           </div>
         </div>

@@ -104,7 +104,7 @@ export function Choice<T extends string>({
   label: string;
   value: T | null;
   onChange: (v: T) => void;
-  options: ReadonlyArray<{ id: T; label: string; sub?: string }>;
+  options: ReadonlyArray<{ id: T; label: string; emoji?: string; sub?: string }>;
   cols?: string;
 }) {
   return (
@@ -117,7 +117,11 @@ export function Choice<T extends string>({
           onClick={() => onChange(o.id)}
           className={cn("flex min-h-12 flex-col justify-start rounded-2xl px-3.5 py-3 text-left font-semibold sm:px-4 transition-colors", value === o.id ? "bg-white text-black" : "bg-white/[0.06] text-white/85 hover:bg-white/[0.12]")}
         >
-          {o.label}
+          <span>
+            {o.label}
+            {/* three columns are too narrow on a phone for "balanced ⚖️", so there every emoji gets its own line */}
+            {o.emoji ? <span aria-hidden="true" className={cn(cols === "grid-cols-3" && "max-sm:block")}> {o.emoji}</span> : null}
+          </span>
           {o.sub ? <span className={cn("mt-0.5 block text-[13px] leading-snug font-normal", value === o.id ? "text-black/65" : "text-white/60")}>{o.sub}</span> : null}
         </button>
       ))}

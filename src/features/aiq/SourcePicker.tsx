@@ -33,7 +33,7 @@ export function SourcePicker({ items }: { items: PickSource[] }) {
                 onClick={() => setOpen(on ? null : s.id)}
                 className={cn(btn, "h-10 px-4 text-sm", on ? "bg-white/10 text-white" : "bg-[var(--color-c4)] text-black hover:brightness-110")}
               >
-                {on ? "close" : "make new ones like this"}
+                {on ? "close" : (<>make new ones like this <span aria-hidden="true">✨</span></>)}
               </button>
             </div>
             {on ? (

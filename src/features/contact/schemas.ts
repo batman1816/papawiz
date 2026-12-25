@@ -16,9 +16,9 @@ export const TOPIC_LABELS: Record<ContactTopic, string> = {
 export const TOPIC_HINTS: Record<ContactTopic, string> = {
   general: "to delete your account, write from the email address on the account.",
   billing: "already paid? add the transaction ID.",
-  content: "tell us the subject, paper and question number.",
+  content: "🧐 tell us the subject, paper and question number.",
   copyright: "tell us who you are, what it is and where you saw it.",
-  bug: "tell us what you pressed and what happened.",
+  bug: "🐛 tell us what you pressed and what happened.",
   other: "",
 };
 
