@@ -6,12 +6,13 @@
  *  - markscheme: a standalone mark scheme for handing out.
  * Layout maths live in ./layout.ts, the answer text in ./answer.ts.
  */
-import { LineCapStyle, PDFDocument, StandardFonts, rgb, type PDFEmbeddedPage, type PDFFont, type PDFPage } from "pdf-lib";
+import { LineCapStyle, PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { instructionLines, sourceLong, typeLabel } from "@/features/papers/format";
 import { A4, CONTENT, DEFAULT_NUMBER_X, MARGIN, SPACING, formatDuration, gridCells, gridRows, layoutQuestions, type QuestionBox } from "./layout";
 import { drawCover, isMcqPaper, layoutFor, usesSerif } from "./cover";
 import { END_ROW, drawBlankPage, drawEnd, drawFrame, needsBlankPage } from "./frame";
 import { type AnswerFont, type AnswerLine } from "./answer";
+import { drawCrop, embedCrop } from "./crop";
 import { aiMcqKey, aiSourceLine, buildAiQuestionLines, type QLine } from "./ai-item";
 import { buildSolutionLines } from "./solution";
 import { drawMarkschemeDocument, embedSchemeFonts, prepareTeacherScheme } from "./scheme-draw";
@@ -52,25 +53,6 @@ type Fonts = { regular: PDFFont; bold: PDFFont; italic: PDFFont; number: PDFFont
 type BodyFonts = { regular: PDFFont; bold: PDFFont; italic: PDFFont };
 /** Pages that draw their own header (cover, worksheet / mark scheme first page) skip the running one. */
 type PageInfo = { bare?: boolean; cover?: boolean; blank?: boolean };
-
-type Segment = { embedded: PDFEmbeddedPage | null; width: number; height: number; x: number | null };
-
-async function embedCrop(doc: PDFDocument, item: RenderItem, bytes: Uint8Array | null): Promise<Segment[] | null> {
-  if (!bytes) return null;
-  try {
-    const src = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
-    const indices = src.getPageIndices();
-    if (indices.length === 0) return null;
-    const pages = await doc.embedPdf(src, indices);
-    const meta = cropAsset(item)?.meta;
-    return pages.map((p, i) => {
-      const x0 = meta?.segments?.[i]?.bbox?.[0];
-      return { embedded: p, width: p.width, height: p.height, x: typeof x0 === "number" ? x0 : null };
-    });
-  } catch {
-    return null;
-  }
-}
 
 function text(page: PDFPage, s: string, x: number, y: number, size: number, font: PDFFont, color = INK) {
   const safe = toWinAnsi(s);
@@ -274,7 +256,7 @@ async function drawPaper(
   const body = await bodyFonts(doc, data);
 
   // Embed every crop first: the layout needs their sizes.
-  const segments = await Promise.all(data.items.map((item, i) => embedCrop(doc, item, opts.crops[i] ?? null)));
+  const segments = await Promise.all(data.items.map((item, i) => embedCrop(doc, item, opts.crops[i] ?? null, { compact: worksheet })));
 
   // A template can switch the cover off: the paper then opens with the compact name / date / score header.
   const compact = worksheet || (brand.custom && !brand.settings.cover.show);
@@ -341,8 +323,8 @@ async function drawPaper(
   for (const pl of layout.placements) {
     const page = questionPages[pl.page]!;
     const seg = segments[pl.question]?.[pl.segment];
-    if (seg?.embedded) {
-      page.drawPage(seg.embedded, { x: pl.x, y: pl.y, width: pl.width, height: pl.height });
+    if (seg) {
+      drawCrop(page, seg, pl);
     } else {
       page.drawRectangle({ x: pl.x, y: pl.y, width: pl.width, height: pl.height, borderColor: LIGHT, borderWidth: 1, borderDashArray: [4, 3] });
       text(page, "This question couldn't be loaded. Please download the paper again.", pl.x + 12, pl.y + pl.height / 2 - 4, 10, fonts.italic, GREY);
