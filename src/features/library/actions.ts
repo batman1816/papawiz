@@ -72,6 +72,7 @@ async function syncFolder(db: Db, driveId: string): Promise<string> {
   }
   const unsure = rows.filter((r) => missingDetails(r).length > 0).length;
   const fresh = rows.filter((r) => !known.has(r.drive_id)).length;
+  if (listing.files.length === 0) return `${listing.name}: no PDFs in there yet. add some in Drive, then press refresh.`;
   return [
     `${listing.name}: found ${plural(listing.files.length, "PDF")}, ${fresh} new.`,
     gone ? `${plural(gone, "paper")} no longer in Drive, removed here.` : "",

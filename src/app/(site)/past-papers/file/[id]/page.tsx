@@ -7,6 +7,7 @@ import { getSubjects } from "@/features/library/data";
 import { driveDownload, drivePreview, driveView } from "@/features/library/drive";
 import { paperName, sessionName } from "@/features/library/merge";
 import { KIND_LABEL, type FileKind } from "@/features/library/parse-name";
+import { cn } from "@/lib/cn";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Past paper", robots: { index: false } };
@@ -58,8 +59,11 @@ export default async function PaperFilePage({ params }: { params: Promise<{ id: 
         ) : null}
       </div>
       {view ? (
-        <iframe src={view} title={`${title}, ${f ? KIND_LABEL[f.kind] : ""}`} className="mt-5 h-[78dvh] w-full rounded-2xl border border-white/10 bg-white" allow="fullscreen" />
-      ) : (
+        <iframe src={view} title={`${title}, ${f ? KIND_LABEL[f.kind] : ""}`} className={cn("mt-5 h-[78dvh] w-full rounded-2xl border border-white/10 bg-white", f?.provider === "supabase" && "hidden md:block")} allow="fullscreen" />
+      ) : null}
+      {/* Phones can't show a plain PDF inside a page (Drive brings its own viewer, so those are fine). */}
+      {view && f?.provider === "supabase" ? <p className="mt-6 rounded-2xl bg-white/[0.04] px-5 py-6 text-center text-white/70 md:hidden">press &ldquo;open full screen&rdquo; to read it on your phone.</p> : null}
+      {view ? null : (
         <Notice tone="danger" role="alert" className="mt-6">this PDF couldn&apos;t be opened just now. try again in a minute.</Notice>
       )}
     </div>
