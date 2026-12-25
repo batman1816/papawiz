@@ -98,3 +98,11 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
   `screen.width`, not `innerWidth`: a phone browser stretches `innerWidth` to fit overflowing content).
 - Waiting on the owner: Google Drive folder link (add it on `/admin/papers`), booklets (`docs/booklets-to-upload.md`), payment
   details, email sender, leaked-password protection, exam board permission.
+- **Drive papers appear by themselves** (owner, 25 Dec: "no admin panel stuff"). `supabase/functions/sync-drive` (copies of
+  `src/features/library/{drive,parse-name,sync}.ts`, deploy all four together) runs from the pg_cron job `sync-drive` every 10 minutes and
+  checks each row of `library_folders` every 10, 30 or 60 minutes by size. Result per folder, with file names it couldn't read:
+  `app_settings` key `library.sync`. When the owner sends a link: `insert into library_folders (drive_id, name)`, then check that key.
+  A file without a readable subject, year and session stays hidden from students.
+- Paper viewer: brief `docs/viewer-brief.md` (wins), plan `docs/viewer-plan.md`. **Step 1 is live and waits for the owner's check. Stop after
+  every step.** Step 2 (split view) needs no database. Steps 3 to 5 need migration 051, a draft that must NOT be applied before the owner
+  says OK (`docs/viewer-database.md`).

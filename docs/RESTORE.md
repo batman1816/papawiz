@@ -7,7 +7,8 @@ How to go back, newest first. Every version of the site stays on Vercel, so goin
 
 | Name | When (UTC) | Commit | Vercel deployment | What it was |
 |---|---|---|---|---|
-| papers-as-they-are | 2026-12-25 | the commit "Past papers open as the original PDF only" | see Vercel | Past papers show only original PDFs, no practise or make-a-paper buttons. To get those buttons back, restore marking-backup |
+| viewer-step-1 | 2026-12-25 19:23 | c075af0 | dpl_JYqYKp25T6LB3pgopbEfaxJaQSNa | Paper viewer step 1 (full-screen paper with one slim bar), the old jokes back (chill, balanced, sweaty), Drive folders checked by themselves |
+| papers-as-they-are | 2026-12-25 | 6b0fab9 | dpl_Ds931F7rhKVYFM2aeRTqRLEiSXk7 | Past papers show only original PDFs, no practise or make-a-paper buttons. To get those buttons back, restore marking-backup |
 | marking-backup | 2026-12-25 10:54 | de89985 | dpl_5LWfKs3f6rs8fHxjdPKf9SxZWbYk | Easier site plus a third free image model for photo marking |
 | easy-site | 2026-12-25 10:28 | 39cc269 | dpl_Bw4PELU9brn5YywuTRaX8rmdjYgA | The easier site: new home page and menu, past papers library with Google Drive, one-page paper maker, simple account, AI help page, cleaner prints (migrations 045, 048, 049, 050) |
 | past-papers | 2026-12-22 18:02 | 8cabdcc | dpl_DjPGAYDRFFPpf7XY8H6jVjnMQjfg | Past papers section, fast subject list (migration 044) |
@@ -29,6 +30,7 @@ Changes to existing data are listed here with the way back:
 
 | When | Change | Undo |
 |---|---|---|
+| 2026-12-25 | Edge function `sync-drive` and the pg_cron job `sync-drive` (every 10 minutes): new PDFs in the shared Drive folders show up by themselves. No tables added or changed. | `select cron.unschedule('sync-drive');` |
 | 2026-12-25 | 8 approved "questions" that were really badly split papers (74 to 80 marks) moved back to the review queue. The list is saved in `app_settings` key `restore.bad_splits_dec25`. | Same query as below with that key. |
 | 2026-12-25 | Question pictures with a sliced first line cut again (`tools/ingest/fix_top_cuts.py --apply`). The old pictures stay in storage. | `gunzip -c tools/ingest/undo/topcuts-2026-12-25.jsonl.gz > <folder>/changes.jsonl`, then run the script with `--undo --out <folder>` (818 pictures). |
 | 2026-12-22 | Unsure questions (importer confidence under 80%, let in by "accept all", not used in any paper) moved back to the review queue. The list is saved in `app_settings` key `restore.unsure_questions_dec`. | `update public.questions set status = 'approved' where status = 'needs_review' and id in (select (jsonb_array_elements_text(value -> 'ids'))::uuid from public.app_settings where key = 'restore.unsure_questions_dec');` |
