@@ -103,6 +103,8 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
   checks each row of `library_folders` every 10, 30 or 60 minutes by size. Result per folder, with file names it couldn't read:
   `app_settings` key `library.sync`. When the owner sends a link: `insert into library_folders (drive_id, name)`, then check that key.
   A file without a readable subject, year and session stays hidden from students.
-- Paper viewer: brief `docs/viewer-brief.md` (wins), plan `docs/viewer-plan.md`. **Step 1 is live and waits for the owner's check. Stop after
-  every step.** Step 2 (split view) needs no database. Migration 051 (six tables and their functions, for steps 3 to 5) is live since
+- Paper viewer: brief `docs/viewer-brief.md` (wins), plan `docs/viewer-plan.md`. **Steps 1 and 2 are live and wait for the owner's
+  check. Stop after every step.** The viewer shows a pair: `doc` (the question paper) and `scheme`; a link to the mark scheme opens the
+  same pair with it open. Both panes stay mounted, a hidden pane loads nothing until it is first shown. `split.ts` and `Divider.tsx` are
+  the line, `remembered.ts` is what the device keeps. Migration 051 (six tables and their functions, for steps 3 to 5) is live since
   25 Dec with the owner's OK; nothing on the site uses it yet (`docs/viewer-database.md`).

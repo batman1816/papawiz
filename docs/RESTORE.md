@@ -7,6 +7,7 @@ How to go back, newest first. Every version of the site stays on Vercel, so goin
 
 | Name | When (UTC) | Commit | Vercel deployment | What it was |
 |---|---|---|---|---|
+| viewer-step-2 | 2026-12-25 19:44 | b8f5cf4 | dpl_9jUW322aMkMyPdKaGhAJv4UWcb1g | Paper viewer step 2: the mark scheme opens beside the paper, with a switch on phones |
 | viewer-step-1 | 2026-12-25 19:23 | c075af0 | dpl_JYqYKp25T6LB3pgopbEfaxJaQSNa | Paper viewer step 1 (full-screen paper with one slim bar), the old jokes back (chill, balanced, sweaty), Drive folders checked by themselves |
 | papers-as-they-are | 2026-12-25 | 6b0fab9 | dpl_Ds931F7rhKVYFM2aeRTqRLEiSXk7 | Past papers show only original PDFs, no practise or make-a-paper buttons. To get those buttons back, restore marking-backup |
 | marking-backup | 2026-12-25 10:54 | de89985 | dpl_5LWfKs3f6rs8fHxjdPKf9SxZWbYk | Easier site plus a third free image model for photo marking |
