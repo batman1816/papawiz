@@ -1,4 +1,4 @@
-import type { Chapter } from "./chapters";
+import { CHAPTERS, type Chapter } from "./chapters";
 
 /** "1 / tab chaos" + a big headline. Animated by the chapter's own useGSAP via .ch-* classes. */
 export function ChapterHead({ chapter, title, kicker }: { chapter: Chapter; title: React.ReactNode; kicker?: React.ReactNode }) {
@@ -10,6 +10,7 @@ export function ChapterHead({ chapter, title, kicker }: { chapter: Chapter; titl
           style={{ color: chapter.color }}
         >
           {chapter.n}
+          <span aria-hidden="true" className="ml-1 align-top text-[0.3em] tracking-normal text-white/30">/{CHAPTERS.length}</span>
         </span>
         <span className="label rounded-full border px-3 py-1" style={{ borderColor: chapter.color, color: chapter.color }}>
           chapter {chapter.n} · {chapter.label}
