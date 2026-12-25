@@ -59,6 +59,8 @@ export type RenderItem = {
   source: { year: number | null; series: string | null; paper: string | null; variant: string | null; component: string | null } | null;
   type: string | null;
   difficulty: string | null;
+  /** Asks for a drawing, graph or construction: its blank space is never trimmed. Absent on old data. */
+  drawing?: boolean | null;
   assets: RenderAsset[];
   parts: RenderPart[];
   mark_scheme: Array<{ part_id: string | null; content: unknown; marks: number | null; guidance: unknown }>;
