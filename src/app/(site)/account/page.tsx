@@ -49,8 +49,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <LatestPapers papers={latest.error ? null : ((latest.data ?? []) as LatestPaper[])} />
-        <PlanCard account={account} credits={credits} />
         <AiHelpCard account={account} />
+        <PlanCard account={account} credits={credits} />
         <MoreCard account={account} staff={isStaff(account)} />
       </div>
     </div>
