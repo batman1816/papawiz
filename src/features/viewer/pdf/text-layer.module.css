@@ -1,0 +1,62 @@
+/* The part of pdf.js's own viewer styles that its text layer needs. TextLayer sets the lengths and --font-height,
+   --scale-x, --rotate and --min-font-size; PdfPage sets --page-scale and --user-unit. */
+.layer {
+  --total-scale-factor: calc(var(--page-scale) * var(--user-unit, 1));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  transform-origin: 0 0;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+}
+.layer[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+.layer[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.layer[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
+.layer > span,
+.layer > br {
+  position: absolute;
+  z-index: 1;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+  user-select: text;
+}
+.layer > span {
+  font-size: calc(var(--total-scale-factor) * var(--min-font-size, 1) * var(--font-height, 0));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size, 1)));
+}
+.layer ::selection {
+  background: rgb(0 90 255 / 0.28);
+  color: transparent;
+}
+.layer > br::selection {
+  background: transparent;
+}
+
+/* An empty sheet below the page's text. While text is being selected it covers the page: see selection.ts. */
+.end {
+  position: absolute;
+  inset: 100% 0 0;
+  user-select: none;
+  cursor: default;
+}
+.layer[data-selecting] > .end {
+  top: 0;
+}
+.end[data-beside] {
+  user-select: text;
+}
