@@ -104,5 +104,5 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
   `app_settings` key `library.sync`. When the owner sends a link: `insert into library_folders (drive_id, name)`, then check that key.
   A file without a readable subject, year and session stays hidden from students.
 - Paper viewer: brief `docs/viewer-brief.md` (wins), plan `docs/viewer-plan.md`. **Step 1 is live and waits for the owner's check. Stop after
-  every step.** Step 2 (split view) needs no database. Steps 3 to 5 need migration 051, a draft that must NOT be applied before the owner
-  says OK (`docs/viewer-database.md`).
+  every step.** Step 2 (split view) needs no database. Migration 051 (six tables and their functions, for steps 3 to 5) is live since
+  25 Dec with the owner's OK; nothing on the site uses it yet (`docs/viewer-database.md`).

@@ -30,6 +30,7 @@ Changes to existing data are listed here with the way back:
 
 | When | Change | Undo |
 |---|---|---|
+| 2026-12-25 19:33 | Six new tables for the paper viewer (migration 051: paper times and marks, grade boundaries, done and bookmarks, mocks, drawings, paper reports). Nothing that existed was changed. | `supabase/undo/20261226000051_paper_viewer.sql`. It deletes what students saved in the viewer. |
 | 2026-12-25 | Edge function `sync-drive` and the pg_cron job `sync-drive` (every 10 minutes): new PDFs in the shared Drive folders show up by themselves. No tables added or changed. | `select cron.unschedule('sync-drive');` |
 | 2026-12-25 | 8 approved "questions" that were really badly split papers (74 to 80 marks) moved back to the review queue. The list is saved in `app_settings` key `restore.bad_splits_dec25`. | Same query as below with that key. |
 | 2026-12-25 | Question pictures with a sliced first line cut again (`tools/ingest/fix_top_cuts.py --apply`). The old pictures stay in storage. | `gunzip -c tools/ingest/undo/topcuts-2026-12-25.jsonl.gz > <folder>/changes.jsonl`, then run the script with `--undo --out <folder>` (818 pictures). |

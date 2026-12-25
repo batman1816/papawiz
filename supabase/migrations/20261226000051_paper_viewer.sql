@@ -1,4 +1,4 @@
--- DRAFT, waiting for the owner's OK. Not run on the live database. Plain words: docs/viewer-database.md.
+-- Plain words: docs/viewer-database.md.
 -- Undo: supabase/undo/20261226000051_paper_viewer.sql
 --
 -- What the paper viewer saves. Only new tables and functions; nothing that exists is altered.

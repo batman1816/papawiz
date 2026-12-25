@@ -1,6 +1,6 @@
 # Paper viewer: what the database would keep
 
-**Status: a draft. Nothing has been run on the live database. It needs your OK first.**
+**Status: live since 25 December 2026, with your OK. Nothing on the site uses it yet; viewer steps 3 to 5 will.**
 File: `supabase/migrations/20261226000051_paper_viewer.sql`. It has only been tested on a throwaway copy.
 
 It adds six new tables. **No existing table, function or paper changes.**

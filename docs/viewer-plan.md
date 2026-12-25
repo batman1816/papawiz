@@ -1,7 +1,7 @@
 # Paper viewer: plan
 
 The owner's brief is `docs/viewer-brief.md` and wins over this file. Build order: five steps, and the owner checks each one.
-**No migration runs on the live database, and no existing table changes, until the owner says OK.**
+**The six new tables went live on 25 December 2026 after the owner said OK. Any further change to the database needs a new OK.**
 
 - Route: `/past-papers/file/[id]` stays the address. It moves to `src/app/(viewer)/` with its own layout: slim header, no footer,
   no grid lines, exactly `100dvh`.
