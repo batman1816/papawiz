@@ -320,10 +320,10 @@ select tests.logout();
 select tests.flag('I1 anon can run an unexpected SECURITY DEFINER function',
   exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef
             and has_function_privilege('anon', p.oid, 'execute')
-            and p.proname not in ('is_staff', 'library_file', 'library_path_visible', 'past_papers', 'past_papers_index', 'catalog', 'syllabus_tree', 'syllabus_sources', 'public_stats', 'send_contact_message')),
+            and p.proname not in ('is_staff', 'library_file', 'library_path_visible', 'past_papers', 'past_papers_index', 'paper_view', 'catalog', 'syllabus_tree', 'syllabus_sources', 'public_stats', 'send_contact_message')),
   (select string_agg(p.proname, ', ') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef
      and has_function_privilege('anon', p.oid, 'execute')
-     and p.proname not in ('is_staff', 'library_file', 'library_path_visible', 'past_papers', 'past_papers_index', 'catalog', 'syllabus_tree', 'syllabus_sources', 'public_stats', 'send_contact_message')));
+     and p.proname not in ('is_staff', 'library_file', 'library_path_visible', 'past_papers', 'past_papers_index', 'paper_view', 'catalog', 'syllabus_tree', 'syllabus_sources', 'public_stats', 'send_contact_message')));
 -- internal helpers are for the database and the service role only
 select tests.flag('I2 a signed-in user can run an internal function',
   exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
