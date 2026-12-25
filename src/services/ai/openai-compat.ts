@@ -34,7 +34,8 @@ export type OpenAiCompatOptions = {
  * model gets free stand-ins. Only ":free" names are ever listed: a stand-in must never cost money.
  */
 const FREE_TEXT = ["nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free", "z-ai/glm-5.3:free"];
-const FREE_VISION = ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free"];
+// One per company, because a company's free models tend to be busy or down together.
+const FREE_VISION = ["particle-ai/particle-1:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free"];
 
 export function freeStandIns(model: string, withImages: boolean): string[] {
   if (!model.endsWith(":free")) return [];

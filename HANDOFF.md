@@ -79,17 +79,20 @@ Free tiers only · Gen Z look everywhere · sign in to build papers · one Premi
 - Migration 028: accounts are private (staff cannot read other people's papers; profiles/AI usage admin-only). Papers list filters by user_id.
 - Known risk: a premium user could call the AI RPCs directly and poison the shared solution cache for a question with no solution yet (needs a server-only key or edge function to close).
 
-## In progress, 25 Dec 2026 (the pause of 22 Dec is over)
+## State, 25 Dec 2026
 
-Plan: `docs/easy-plan.md`. The site before this work: branch `old-site-2026-12-25` (never delete), see `docs/RESTORE.md`.
+The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch `old-site-2026-12-25` (never delete), `docs/RESTORE.md`.
 
-- On `main`, NOT deployed: new home page and menu, past papers library (migrations 045 and 048 are live), security headers,
-  SEO, error pages, mark scheme code. Next: merge `claude/easy` (one-page maker, account, /ai) and `claude/edxcrops`
-  (Edexcel lines, shorter worksheets; migration 046 if it has one), test as two free students, deploy.
-- Running: `tools/ingest/ms_crops.py run --missing --max-kb 55 --budget-mb 60 --reserve-mb 70` (log in the session scratchpad;
-  safe to start again, it skips what is done). Afterwards `tools/ingest/run_all.sh` for 216 questions without a topic.
+- Slow public lists (subjects, topics, paper lists, counts) are answered from `read_cache` (migration 050). pg_cron job
+  `refresh-read-cache` rebuilds it every 10 minutes when the question bank changed: new approvals show up after up to 15 minutes.
+- Written questions with real mark scheme rows: 6,806 of 9,060. `ms_crops.py run --missing` continues.
+- Running or just finished: `tools/ingest/fix_top_cuts.py --apply` (sliced first lines, about 1,100 pictures). Restartable, same command.
+- Booklets: `tools/ingest/ingest.py run --booklets <folder> --recent-first` once the owner has shared them (dry run first).
+  181 papers need about 220 MB; only about 60 MB is left before the 850 MB stop, so start with `--syllabus YEC11`.
+- Photo marking: the free image models are often down (Nvidia's image checker, Google's limits). One stand-in per company.
+- 3204 Bengali paper 1 questions carry 60 marks each: check whether that is right. About 190 approved questions have no topic.
 - Test accounts: `student-bot-1` and `student-bot-2` `@papawiz.vercel.app` (free students).
-- Still open: photo marking retest, 49 papers the importer cannot read, 0478 Feb/Mar 2021 paper 22, about 1,967 older mark
-  scheme crops on unreviewed questions.
-- Waiting on the owner: Google Drive folder link (add it on `/admin/papers`), booklets (`docs/booklets-to-upload.md`), email
-  sender, leaked-password protection, exam board permission.
+- Test scripts to rebuild if the scratchpad is gone: full student journey on laptop and phone, phone overflow scan (compare with
+  `screen.width`, not `innerWidth`: a phone browser stretches `innerWidth` to fit overflowing content).
+- Waiting on the owner: Google Drive folder link (add it on `/admin/papers`), booklets (`docs/booklets-to-upload.md`), payment
+  details, email sender, leaked-password protection, exam board permission.
