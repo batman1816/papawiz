@@ -32,6 +32,8 @@ const nextConfig: NextConfig = {
       { source: "/papers/:id/pdf", headers: ownFrame },
       { source: "/account/branding/preview", headers: ownFrame },
       ...PRIVATE.map((p) => ({ source: `/${p}/:path*`, headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] })),
+      // the folder name carries the pdfjs-dist version (scripts/copy-pdfjs.mjs), so a new version is a new address
+      { source: "/pdfjs/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       { source: "/stickers/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
     ];
   },
