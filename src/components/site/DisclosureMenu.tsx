@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 
 /**
  * A native <details> menu that also closes on an outside click, Escape (focus goes back to the button),
- * choosing a link and any navigation. No JS needed to open it.
+ * choosing a link (or anything marked data-close) and any navigation. No JS needed to open it.
  * On a phone the panel hangs from the header, so it stays on screen wherever its button sits.
  */
 export function DisclosureMenu({
@@ -60,7 +60,7 @@ export function DisclosureMenu({
       <div
         className={cn("absolute right-4 top-[calc(100%+8px)] z-50 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain md:right-0 rounded-2xl border border-white/10 bg-surface-2 p-2 shadow-paper", panelClassName)}
         onClick={(e) => {
-          if (e.target instanceof Element && e.target.closest("a")) ref.current?.removeAttribute("open");
+          if (e.target instanceof Element && e.target.closest("a, [data-close]")) ref.current?.removeAttribute("open");
         }}
       >
         {children}

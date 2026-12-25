@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { getUser } from "@/lib/auth";
+import { cn } from "@/lib/cn";
 import { AccountMenu } from "./AccountMenu";
 import { DisclosureMenu } from "./DisclosureMenu";
 import { NavLinks } from "./NavLinks";
 import { Wordmark } from "./Wordmark";
 
-/** The one header, on every page including the home page. */
-export async function SiteHeader() {
+/** The one header, on every page including the home page. `slim` leaves more room for a paper. */
+export async function SiteHeader({ slim = false }: { slim?: boolean }) {
   const user = await getUser();
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-black/85 backdrop-blur-md">
@@ -17,7 +18,7 @@ export async function SiteHeader() {
       >
         skip to content
       </a>
-      <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-2 px-4 md:h-[72px] md:px-6">
+      <div className={cn("mx-auto flex items-center gap-2 px-4", slim ? "h-14" : "h-16 max-w-[1600px] md:h-[72px] md:px-6")}>
         <Wordmark className="mr-auto md:mr-4" />
         <nav aria-label="Main" className="mr-auto hidden items-center md:flex">
           <NavLinks variant="bar" />
