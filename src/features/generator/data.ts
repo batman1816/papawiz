@@ -75,11 +75,15 @@ export const loadSources = cache(async (versionId: string): Promise<SourceRow[]>
 /** Candidate pool rows (metadata only). Throws if the database can't be reached. */
 export async function loadPoolRows(versionId: string, years?: number[] | null, papers?: string[] | null): Promise<EnginePoolRow[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("engine_pool", {
-    p_version: versionId,
-    p_years: years && years.length > 0 ? years : null,
-    p_paper_numbers: papers && papers.length > 0 ? papers : null,
-  });
+  const call = () =>
+    supabase.rpc("engine_pool", {
+      p_version: versionId,
+      p_years: years && years.length > 0 ? years : null,
+      p_paper_numbers: papers && papers.length > 0 ? papers : null,
+    });
+  let { data, error } = await call();
+  // The free database can be slow on its first read after a quiet spell; the same read right after is fast.
+  if (error?.code === "57014") ({ data, error } = await call());
   if (error || !Array.isArray(data)) throw new Error(error?.message ?? "no questions came back");
   return data as EnginePoolRow[];
 }

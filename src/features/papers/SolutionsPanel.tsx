@@ -165,7 +165,7 @@ export function SolutionsPanel({ paperId, questionKey, onChange }: { paperId: st
         {running && s ? <span className="sr-only">{progressLabel(s)}</span> : null}
       </div>
 
-      {s && !blocked && todo > 0 ? (
+      {s && !blocked && todo > 0 && (running || left > 0) ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
             ref={generateRef}

@@ -113,7 +113,7 @@ export function PickPanel({
           <button type="button" onClick={status.retry} className="font-semibold underline underline-offset-2">try again</button>
         </div>
       ) : (
-        <div className="grid gap-6">
+        <div className="grid grid-cols-1 gap-6">
           {source ? null : (
             <details className="group rounded-2xl border border-white/10">
               <summary className="flex min-h-12 list-none items-center justify-between px-4 py-3 text-[15px] font-semibold">
@@ -123,8 +123,8 @@ export function PickPanel({
             </details>
           )}
 
-            <div className="grid gap-4">
-              <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+            <div className="grid grid-cols-1 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <div>
                   <label htmlFor={`${uid}-s`} className="sr-only">search questions</label>
                   <input id={`${uid}-s`} type="search" value={text} onChange={(e) => { setText(e.target.value); resetPaging(); }} placeholder={source ? "search, e.g. q4 or fractions" : "search, e.g. 2023 may/jun or fractions"} autoComplete="off" className={inputCls} />
