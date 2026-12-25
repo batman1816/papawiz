@@ -1,27 +1,18 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { getCatalog, type CatalogBoard } from "@/lib/public-data";
-import { createPublicClient } from "@/lib/supabase/server";
+import { getCatalog, readPublic, type CatalogBoard } from "@/lib/public-data";
 import type { BankPaper, LibraryFile, SubjectItem } from "./merge";
 
 type IndexRow = { syllabus_id: string; papers: number; files: number };
 
 const cachedIndex = unstable_cache(
-  async () => {
-    const { data, error } = await createPublicClient().rpc("past_papers_index");
-    if (error) throw new Error(error.message);
-    return (data ?? []) as IndexRow[];
-  },
+  async () => (await readPublic<IndexRow[] | null>("past_papers_index")) ?? [],
   ["past-papers-index-v1"],
   { revalidate: 300, tags: ["library", "catalog"] },
 );
 
 const cachedPapers = unstable_cache(
-  async (syllabusId: string) => {
-    const { data, error } = await createPublicClient().rpc("past_papers", { p_syllabus: syllabusId });
-    if (error) throw new Error(error.message);
-    return data as { papers: BankPaper[]; files: LibraryFile[] };
-  },
+  (syllabusId: string) => readPublic<{ papers: BankPaper[]; files: LibraryFile[] }>("past_papers", { p_syllabus: syllabusId }),
   ["past-papers-v1"],
   { revalidate: 300, tags: ["library", "catalog"] },
 );

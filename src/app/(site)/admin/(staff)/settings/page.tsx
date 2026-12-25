@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Settings" };
 
-const DEFAULT_PRICES: Prices = { currency: "BDT", premium: { monthly: 299, yearly: 2499 }, confirmed_by_owner: false };
+const DEFAULT_PRICES: Prices = { currency: "BDT", premium: { monthly: 599, yearly: 5990 }, confirmed_by_owner: false };
 
 export default async function AdminSettingsPage() {
   const account = await requireStaff("/admin/settings");

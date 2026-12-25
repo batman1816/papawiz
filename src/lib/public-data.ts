@@ -36,24 +36,28 @@ export type PublicSettings = {
   notice: string | null;
 };
 
-const DEFAULT_PRICES: Prices = { currency: "BDT", premium: { monthly: 299, yearly: 2499 } };
+const DEFAULT_PRICES: Prices = { currency: "BDT", premium: { monthly: 599, yearly: 5990 } };
+
+/**
+ * Calls a public read function. The free database is slow on its first request after a quiet spell and can hit its own
+ * 3 second limit; the same call right after is fast, so a timeout is tried once more.
+ */
+export async function readPublic<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const call = () => createPublicClient().rpc(fn, args);
+  let { data, error } = await call();
+  if (error?.code === "57014") ({ data, error } = await call());
+  if (error) throw new Error(error.message);
+  return data as T;
+}
 
 const cachedCatalog = unstable_cache(
-  async () => {
-    const { data, error } = await createPublicClient().rpc("catalog");
-    if (error) throw new Error(error.message);
-    return (data ?? []) as CatalogBoard[];
-  },
+  async () => (await readPublic<CatalogBoard[] | null>("catalog")) ?? [],
   ["catalog-v1"],
   { revalidate: 300, tags: ["catalog"] },
 );
 
 const cachedStats = unstable_cache(
-  async () => {
-    const { data, error } = await createPublicClient().rpc("public_stats");
-    if (error) throw new Error(error.message);
-    return data as PublicStats;
-  },
+  () => readPublic<PublicStats>("public_stats"),
   ["public-stats-v1"],
   { revalidate: 300, tags: ["catalog"] },
 );
