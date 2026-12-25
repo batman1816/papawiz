@@ -15,7 +15,8 @@ import {
   type PDFEmbeddedPage,
   type PDFPage,
 } from "pdf-lib";
-import { compactSlices, pieces, sliceHeight, without, type Slice } from "./compact";
+import { bandsOf, compactSlices, pieces, sliceHeight, without, type Slice } from "./compact";
+import { trimFurniture } from "./furniture";
 import { decodeG4, type Row } from "./g4";
 import { findTotalLine } from "./totals";
 import { cropAsset, type RenderItem } from "./types";
@@ -25,8 +26,10 @@ export type CropSegment = {
   /** What is printed: points. */
   width: number;
   height: number;
-  /** x of the crop's left edge on the original page. */
+  /** x of the printed part's left edge on the original page. */
   x: number | null;
+  /** How far into the embedded page that edge is (points). */
+  left: number;
   /** The printed bands of the embedded page, top down. */
   slices: Slice[];
 };
@@ -36,7 +39,12 @@ type Options = {
   compact: boolean;
   /** Leave out the board's "Total for Question" line (Edexcel). */
   totals: boolean;
+  /** Leave out barcodes, scanner marks, the copyright rule and "[Total: N]" (Cambridge). */
+  furniture?: boolean;
 };
+
+/** Nothing but a sliver this low (picture rows) can be left of a page that holds only the top of the next question. */
+const SLIVER = 72;
 
 /** Black runs of the one G4 picture on a crop page, or null (JPEG pages and anything unexpected). */
 export function pageRows(src: PDFDocument, index: number): { rows: Row[]; width: number } | null {
@@ -70,8 +78,9 @@ export async function embedCrop(doc: PDFDocument, item: RenderItem, bytes: Uint8
     if (indices.length === 0) return null;
     const pages = await doc.embedPdf(src, indices);
     const meta = cropAsset(item)?.meta;
-    const pictures = opts.compact || opts.totals ? pages.map((_, i) => pageRows(src, i)) : [];
+    const pictures = opts.compact || opts.totals || opts.furniture ? pages.map((_, i) => pageRows(src, i)) : [];
     const cuts = pictures.map((p) => (opts.totals && p ? findTotalLine(p.rows, p.width) : null));
+    const trims = pictures.map((p) => (opts.furniture && p ? trimFurniture(p.rows, p.width) : null));
     // The "leave blank" margin runs down every page of a question: found once, cut from all of them.
     const margin = Math.min(1, ...cuts.map((c, i) => (c ? c.right / pictures[i]!.width : 1)));
     const out: CropSegment[] = [];
@@ -79,14 +88,16 @@ export async function embedCrop(doc: PDFDocument, item: RenderItem, bytes: Uint8
     pages.forEach((embedded, i) => {
       const picture = pictures[i];
       const scale = picture ? picture.width / embedded.width : 1;
-      const cut = cuts[i];
-      const bottom = cut ? Math.min(embedded.height, cut.bottom / scale) : embedded.height;
+      const trim = trims[i];
+      const bottom = Math.min(embedded.height, (cuts[i]?.bottom ?? trim?.bottom ?? Infinity) / scale);
+      const top = (trim?.top ?? 0) / scale;
       const right = embedded.width * margin;
-      if (bottom < 4) return; // nothing but the total line
+      if (bottom - top < 4) return; // nothing but the total line, or a barcode
+      if (out.length > 0 && i === pages.length - 1 && picture && isSliver(picture)) return;
       let slices: Slice[] = without({ from: 0, to: bottom }, []);
       let breaks: number[] = [];
       if (opts.compact && picture) {
-        const rows = picture.rows.slice(0, Math.round(bottom * scale)).map((r) => clipRow(r, right * scale));
+        const rows = picture.rows.slice(0, Math.round(bottom * scale)).map((r, y) => (y < top * scale - 0.5 ? [] : clipRow(r, right * scale)));
         const a = compactSlices(rows, Math.round(right * scale), scale, bottom);
         // A further page of bare answer lines adds nothing once the question has room to answer.
         if (a.onlySpace && out.length > 0 && lines >= 6) return;
@@ -94,15 +105,27 @@ export async function embedCrop(doc: PDFDocument, item: RenderItem, bytes: Uint8
         breaks = a.breaks;
         lines += a.lines;
       }
+      if (top > 0) slices = slices.filter((s) => s.to > top + 0.5).map((s) => ({ from: Math.max(s.from, top), to: s.to }));
       const x0 = meta?.segments?.[i]?.bbox?.[0];
+      // A page that was only this wide because of a barcode or a mark beside the text: back to the width of the text.
+      const left = trim && trim.minX > 24 ? (trim.minX - 7) / scale : 0;
+      const width = (trim ? Math.min(right, (trim.maxX + 7) / scale) : right) - left;
       for (const piece of pieces(slices, breaks)) {
-        out.push({ embedded, width: right, height: sliceHeight(piece), x: typeof x0 === "number" ? x0 : null, slices: piece });
+        out.push({ embedded, width, height: sliceHeight(piece), x: typeof x0 === "number" ? x0 + left : null, left, slices: piece });
       }
     });
-    return out.length ? out : null;
+    // Everything taken off: that can't be a question, so print the picture as it is.
+    return out.length ? out : pages.map((embedded) => ({ embedded, width: embedded.width, height: embedded.height, x: null, left: 0, slices: [{ from: 0, to: embedded.height }] }));
   } catch {
     return null;
   }
+}
+
+/** A last page with a single line on it, sliced through by the foot of the picture: the top of the next question. */
+export function isSliver(p: { rows: Row[]; width: number }): boolean {
+  if (p.rows.length > SLIVER) return false;
+  const bands = bandsOf(p.rows, p.width);
+  return bands.length === 1 && bands[0]!.bottom >= p.rows.length - 1 && bands[0]!.minX < p.width * 0.8;
 }
 
 /** The runs between the runs. */
@@ -121,13 +144,13 @@ function clipRow(row: Row, width: number): Row {
 
 /** Draw the printed bands of a segment into the box the layout gave it (x, y is its bottom left). */
 export function drawCrop(page: PDFPage, seg: CropSegment, at: { x: number; y: number; scale: number }) {
-  const { embedded, width, slices } = seg;
+  const { embedded, width, left, slices } = seg;
   const k = at.scale;
   let top = at.y + seg.height * k;
   for (const s of slices) {
     const h = (s.to - s.from) * k;
     page.pushOperators(pushGraphicsState(), rectangle(at.x, top - h, width * k, h), clip(), endPath());
-    page.drawPage(embedded, { x: at.x, y: top + s.from * k - embedded.height * k, width: embedded.width * k, height: embedded.height * k });
+    page.drawPage(embedded, { x: at.x - left * k, y: top + s.from * k - embedded.height * k, width: embedded.width * k, height: embedded.height * k });
     page.pushOperators(popGraphicsState());
     top -= h;
   }

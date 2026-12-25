@@ -102,13 +102,16 @@ describe("layout: spread, gaps and closing line", () => {
     expect(p0[1]!.y).toBeGreaterThanOrEqual(CONTENT.bottom);
     expect(r.placements[2]!.y).toBe(plain.placements[2]!.y); // last page untouched
   });
-  it("places the closing line under the last question or on a new page", () => {
+  it("places the closing line under the last question, never on a page of its own", () => {
     const a = layoutQuestions([box(100)], { endRow: 34 });
     expect(a.end?.page).toBe(0);
     expect(a.end!.y).toBeLessThan(a.placements[0]!.y);
     const b = layoutQuestions([box(CONTENT.height - 10)], { endRow: 34 });
-    expect(b.end?.page).toBe(1);
-    expect(b.pages).toBe(2);
+    expect(b.end).toBeUndefined();
+    expect(b.pages).toBe(1);
+    // little room: closer to the question, still on its page
+    const c = layoutQuestions([box(CONTENT.height - 38)], { endRow: 34 });
+    expect(c.end!.y).toBeGreaterThanOrEqual(CONTENT.bottom);
   });
   it("tight gap packs more multiple choice questions on a page", () => {
     const qs = Array.from({ length: 40 }, () => box(60));

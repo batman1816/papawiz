@@ -304,6 +304,55 @@ describe("standalone mark scheme", () => {
     expect(sizes[0]).toEqual([595, 842]);
   });
 
+  /** A crop item whose one segment has the given labelled rows. */
+  const tallItem = (n: number, w: number, rows: Array<[string, number, number]>): RenderItem => {
+    const it = cropItem(n, w);
+    (it.assets[0]!.meta as Record<string, unknown>).segments = [{ w, h: rows[rows.length - 1]![2], rows: rows.map(([label, y0, y1]) => ({ label, y0, y1 })) }];
+    return it;
+  };
+  const cropOf = (w: number, rows: Array<[string, number, number]>) => fakeMsCrop(w, rows.map(([, a, b]) => [a, b]), [0, w * 0.45, w * 0.55, w]);
+
+  it("cuts a crop between two parts when the rest of the page has no room for all of it", async () => {
+    const rows: Array<[string, number, number]> = [["(a)", 0, 200], ["(b)", 200, 400], ["", 400, 480], ["(c)", 480, 640]];
+    const crop = await cropOf(430, rows);
+    const items = [1, 2, 3].map((n) => tallItem(n, 430, rows));
+    const strings = await drawn(() => buildPaperPdf(data(items), { ...base, copy: "markscheme", crops: [], msCrops: [crop, crop, crop] }));
+    // every label once, although the parts are spread over pages
+    for (const n of [1, 2, 3]) for (const l of ["(a)", "(b)", "(c)"]) expect(strings.filter((s) => s === `${n}${l}`)).toHaveLength(1);
+    const pdf = await PDFDocument.load(await buildPaperPdf(data(items), { ...base, copy: "markscheme", crops: [], msCrops: [crop, crop, crop] }));
+    expect(pdf.getPageCount()).toBe(2 + 3);
+  });
+
+  it("never leaves a header row alone on a page, and shrinks a row that is taller than the page", async () => {
+    for (const [w, h] of [[430, 760], [700, 520]] as const) {
+      const rows: Array<[string, number, number]> = [["(a)", 0, h]];
+      const crop = await cropOf(w, rows);
+      const pdf = await PDFDocument.load(await buildPaperPdf(data([tallItem(1, w, rows)]), { ...base, copy: "markscheme", crops: [], msCrops: [crop] }));
+      expect(pdf.getPageCount()).toBe(3);
+    }
+  });
+
+  it("rows set from text take the page shape of the table before them; portrait tables stay portrait", async () => {
+    const wide = await cropOf(700, [["(a)", 0, 90]]);
+    const tall = await cropOf(430, [["(a)", 0, 500]]);
+    const items = [tallItem(1, 700, [["(a)", 0, 90]]), item(2), tallItem(3, 430, [["(a)", 0, 500]])];
+    const pdf = await PDFDocument.load(await buildPaperPdf(data(items), { ...base, copy: "markscheme", crops: [], msCrops: [wide, null, tall] }));
+    expect(pdf.getPages().slice(2).map((p) => Math.round(p.getWidth()))).toEqual([842, 595]);
+  });
+
+  it("puts the page number at the right edge of a landscape page", async () => {
+    const crop = await cropOf(700, [["(a)", 0, 90]]);
+    const at: Array<[number, number]> = [];
+    const orig = PDFPage.prototype.drawText;
+    vi.spyOn(PDFPage.prototype, "drawText").mockImplementation(function (this: PDFPage, t: string, o?: Parameters<PDFPage["drawText"]>[1]) {
+      if (/^Page \d+ of/.test(t)) at.push([this.getWidth(), o?.x ?? 0]);
+      return orig.call(this, t, o);
+    });
+    await buildPaperPdf(data([tallItem(1, 700, [["(a)", 0, 90]])]), { ...base, copy: "markscheme", crops: [], msCrops: [crop] });
+    const land = at.find(([w]) => w > 800)!;
+    expect(land[1]).toBeGreaterThan(730);
+  });
+
   it("falls back to rows set from the stored text when the crop is missing or its meta is bad", async () => {
     const broken = cropItem(1, 430);
     (broken.assets[0] as { meta: unknown }).meta = { v: 9 };

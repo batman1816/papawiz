@@ -16,18 +16,18 @@ const TAIL = 300;
 /** White kept below the last thing printed above the line. */
 const ABOVE = 10;
 
-type Bitmap = Uint8Array[];
+export type Bitmap = Uint8Array[];
 
-let templates: Bitmap[] | null = null;
-function loadTemplates(): Bitmap[] {
-  return (templates ??= TOTAL_TEMPLATES.map(({ height, bits }) => {
-    const bytes = Uint8Array.from(atob(bits), (c) => c.charCodeAt(0));
-    return Array.from({ length: height }, (_, y) => Uint8Array.from({ length: TEMPLATE_WIDTH }, (_, x) => (bytes[y * (TEMPLATE_WIDTH >> 3) + (x >> 3)]! >> (7 - (x & 7))) & 1));
-  }));
+export function loadTemplate({ height, bits }: { height: number; bits: string }): Bitmap {
+  const bytes = Uint8Array.from(atob(bits), (c) => c.charCodeAt(0));
+  return Array.from({ length: height }, (_, y) => Uint8Array.from({ length: TEMPLATE_WIDTH }, (_, x) => (bytes[y * (TEMPLATE_WIDTH >> 3) + (x >> 3)]! >> (7 - (x & 7))) & 1));
 }
 
+let templates: Bitmap[] | null = null;
+const loadTemplates = (): Bitmap[] => (templates ??= TOTAL_TEMPLATES.map(loadTemplate));
+
 /** The pixels of `rows[top..bottom)` from column `x`, TEMPLATE_WIDTH wide. */
-function cut(rows: Row[], top: number, bottom: number, x: number): Bitmap {
+export function cut(rows: Row[], top: number, bottom: number, x: number): Bitmap {
   return rows.slice(top, bottom).map((r) => {
     const out = new Uint8Array(TEMPLATE_WIDTH);
     for (let i = 0; i < r.length; i += 2) {
@@ -39,7 +39,7 @@ function cut(rows: Row[], top: number, bottom: number, x: number): Bitmap {
 }
 
 /** Overlap of two bitmaps (shared ink over all ink) at the best small offset. */
-function likeness(a: Bitmap, b: Bitmap): number {
+export function likeness(a: Bitmap, b: Bitmap): number {
   let best = 0;
   for (let dy = -2; dy <= 2; dy++) {
     for (let dx = -2; dx <= 2; dx++) {

@@ -78,8 +78,8 @@ describe("buildPaperPdf", () => {
     const d = data([item(1), mcq, item(3, { mark_scheme: [] })]);
 
     const student = await PDFDocument.load(await buildPaperPdf(d, { watermark: true, institution: null, teacher: false, crops }));
-    // cover + (300 + 520 can't share a page) + 640 with the placeholder + the closing line on its own page, then a blank page for double-sided printing
-    expect(student.getPageCount()).toBe(6);
+    // cover + (300 + 520 can't share a page) + 640 with the placeholder: even, so no blank page (the closing line has no room and is left out)
+    expect(student.getPageCount()).toBe(4);
     expect(student.getTitle()).toBe("0580 algebra practice");
     for (const p of student.getPages()) {
       expect(p.getWidth()).toBeCloseTo(595.28);

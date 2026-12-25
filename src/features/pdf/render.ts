@@ -257,14 +257,15 @@ async function drawPaper(
 
   // Embed every crop first: the layout needs their sizes.
   const totals = /edexcel|pearson/i.test(`${data.syllabus?.board ?? ""} ${data.syllabus?.board_short ?? ""}`);
-  const segments = await Promise.all(data.items.map((item, i) => embedCrop(doc, item, opts.crops[i] ?? null, { compact: worksheet && !item.drawing, totals })));
+  const segments = await Promise.all(data.items.map((item, i) => embedCrop(doc, item, opts.crops[i] ?? null, { compact: worksheet && !item.drawing, totals, furniture: !totals })));
 
   // A template can switch the cover off: the paper then opens with the compact name / date / score header.
   const compact = worksheet || (brand.custom && !brand.settings.cover.show);
   let header: HeaderPlan | null = null;
   let coverPage: PDFPage | null = null;
   if (compact) {
-    header = planWorksheetHeader(data, fonts, runningRight, brand);
+    // frame.ts prints "Teacher copy" in that corner itself
+    header = planWorksheetHeader(data, fonts, teacher && !brand.custom ? "" : runningRight, brand);
   } else {
     coverPage = doc.addPage([A4.width, A4.height]); // drawn once the page count is known
     pageInfo.push({ bare: true, cover: true });
@@ -308,19 +309,6 @@ async function drawPaper(
 
   // Exam papers are printed double-sided: an odd page count gets a blank page at the end.
   const blank = needsBlankPage((coverPage ? 1 : 0) + layout.pages, { exam: !worksheet, student: copy === "student" });
-  const totalPages = (coverPage ? 1 : 0) + layout.pages + (blank ? 1 : 0);
-  if (coverPage) {
-    drawCover(coverPage, {
-      data,
-      fonts,
-      brand,
-      layout: layoutFor(data),
-      pages: totalPages,
-      institution: opts.institution ?? (brand.custom ? brand.settings.institution : null) ?? null,
-      teacher,
-      date: coverDate(data),
-    });
-  }
 
   for (const pl of layout.placements) {
     const page = questionPages[pl.page]!;
@@ -360,6 +348,19 @@ async function drawPaper(
     const before = doc.getPageCount();
     drawTeacherBackMatter(doc, data, fonts);
     addPages(before);
+  }
+  // Last, so that it can say how many pages the paper has.
+  if (coverPage) {
+    drawCover(coverPage, {
+      data,
+      fonts,
+      brand,
+      layout: layoutFor(data),
+      pages: doc.getPageCount(),
+      institution: opts.institution ?? (brand.custom ? brand.settings.institution : null) ?? null,
+      teacher,
+      date: coverDate(data),
+    });
   }
 }
 

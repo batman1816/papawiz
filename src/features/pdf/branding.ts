@@ -12,7 +12,7 @@ import { MAX_IMAGE_BYTES, imageInfo, isEmbeddable } from "@/features/branding/im
 import { fillPlaceholders, formatPrintDate, printableText } from "@/features/branding/placeholders";
 import { resolveBranding, type BrandingPlan } from "@/features/branding/resolve";
 import { defaultSettings, isOwnAssetPath, type BrandingSettings, type LogoSettings } from "@/features/branding/types";
-import { A4, CONTENT, MARGIN, centredRotatedText } from "./layout";
+import { CONTENT, MARGIN, centredRotatedText } from "./layout";
 import { toWinAnsi, truncateToWidth } from "./text";
 
 export const USER_ASSETS_BUCKET = "user-assets";
@@ -209,44 +209,48 @@ export async function createBrandPainter(input: PainterInput): Promise<BrandPain
   };
   const measure = (font: PDFFont, size: number) => (s: string) => font.widthOfTextAtSize(toWinAnsi(s), size);
 
-  const headerY = A4.height - MARGIN.top + 22;
-  const ruleY = A4.height - MARGIN.top + 14;
+  // Every page is measured by its own size: mark schemes have landscape pages.
+  const rightOf = (page: PDFPage) => page.getWidth() - MARGIN.right;
   const footerY = MARGIN.bottom - 24;
 
   function drawHeader(page: PDFPage, index: number, total: number) {
+    const headerY = page.getHeight() - MARGIN.top + 22;
+    const ruleY = page.getHeight() - MARGIN.top + 14;
+    const edge = rightOf(page);
     if (!custom) {
       const right = input.defaultRight;
       const rightW = right ? fonts.bold.widthOfTextAtSize(toWinAnsi(right), 8) : 0;
-      const t = truncateToWidth(toWinAnsi(input.title), CONTENT.width - rightW - 24, measure(fonts.regular, 8));
+      const t = truncateToWidth(toWinAnsi(input.title), (edge - CONTENT.left) - rightW - 24, measure(fonts.regular, 8));
       textAt(page, t, CONTENT.left, headerY, 8, fonts.regular);
-      if (right) textAt(page, right, CONTENT.right - rightW, headerY, 8, fonts.bold);
-      page.drawLine({ start: { x: CONTENT.left, y: ruleY }, end: { x: CONTENT.right, y: ruleY }, thickness: 0.5, color: LIGHT });
+      if (right) textAt(page, right, edge - rightW, headerY, 8, fonts.bold);
+      page.drawLine({ start: { x: CONTENT.left, y: ruleY }, end: { x: edge, y: ruleY }, thickness: 0.5, color: LIGHT });
       return;
     }
     const ctx = ctxFor(index + 1, total);
     const h = settings.header;
     let right = fillPlaceholders(h.right, ctx);
     if (input.copyLabel) right = right ? `${input.copyLabel} \u00b7 ${right}` : input.copyLabel;
-    let area: { left: number; right: number } = { left: CONTENT.left, right: CONTENT.right };
+    let area: { left: number; right: number } = { left: CONTENT.left, right: edge };
     if (logo) {
       const box = logoBox(logo.image, 16, 70);
       const onRight = logo.position === "right";
-      const x = onRight ? CONTENT.right - box.w : CONTENT.left;
+      const x = onRight ? edge - box.w : CONTENT.left;
       page.drawImage(logo.image, { x, y: ruleY + 3, width: box.w, height: box.h });
       area = onRight ? { left: area.left, right: area.right - box.w - 8 } : { left: area.left + box.w + 8, right: area.right };
     }
     for (const p of layoutSlots(measure(fonts.regular, 8), { left: fillPlaceholders(h.left, ctx), centre: fillPlaceholders(h.centre, ctx), right }, area)) {
       textAt(page, p.text, p.x, headerY, 8, fonts.regular);
     }
-    page.drawLine({ start: { x: CONTENT.left, y: ruleY }, end: { x: CONTENT.right, y: ruleY }, thickness: 0.8, color: accent });
+    page.drawLine({ start: { x: CONTENT.left, y: ruleY }, end: { x: edge, y: ruleY }, thickness: 0.8, color: accent });
   }
 
   function drawFooter(page: PDFPage, index: number, total: number) {
-    page.drawLine({ start: { x: CONTENT.left, y: MARGIN.bottom - 12 }, end: { x: CONTENT.right, y: MARGIN.bottom - 12 }, thickness: custom ? 0.8 : 0.5, color: custom ? accent : LIGHT });
+    const edge = rightOf(page);
+    page.drawLine({ start: { x: CONTENT.left, y: MARGIN.bottom - 12 }, end: { x: edge, y: MARGIN.bottom - 12 }, thickness: custom ? 0.8 : 0.5, color: custom ? accent : LIGHT });
     const platformText = platform ? `made free with ${input.siteHost}` : "";
     if (!custom) {
       const pageLabel = `Page ${index + 1} of ${total}`;
-      textAt(page, pageLabel, CONTENT.right - fonts.regular.widthOfTextAtSize(pageLabel, 8), footerY, 8, fonts.regular);
+      textAt(page, pageLabel, edge - fonts.regular.widthOfTextAtSize(pageLabel, 8), footerY, 8, fonts.regular);
       if (platformText) textAt(page, platformText, CONTENT.left, footerY, 8, fonts.bold);
       return;
     }
@@ -257,7 +261,7 @@ export async function createBrandPainter(input: PainterInput): Promise<BrandPain
     const placed = layoutSlots(
       measure(fonts.regular, 8),
       { left: fillPlaceholders(f.left, ctx), centre: fillPlaceholders(f.centre, ctx), right: fillPlaceholders(f.right, ctx) },
-      { left: CONTENT.left + reserved, right: CONTENT.right },
+      { left: CONTENT.left + reserved, right: edge },
     );
     for (const p of placed) textAt(page, p.text, p.x, footerY, 8, fonts.regular);
   }
@@ -275,12 +279,12 @@ export async function createBrandPainter(input: PainterInput): Promise<BrandPain
         const w = wmFont.widthOfTextAtSize(txt, base);
         const cap = wmFont.heightAtSize(base, { descender: false }) * 0.72;
         const c = hexToRgb(wm.colour);
-        for (const p of watermarkPlacements({ page: { w: A4.width, h: A4.height }, box: { w, h: cap }, rotation: wm.rotation, size: wm.size, position: wm.position, repeat: wm.repeat })) {
+        for (const p of watermarkPlacements({ page: { w: page.getWidth(), h: page.getHeight() }, box: { w, h: cap }, rotation: wm.rotation, size: wm.size, position: wm.position, repeat: wm.repeat })) {
           const o = originForCentre(p.cx, p.cy, w * p.scale, cap * p.scale, wm.rotation);
           page.drawText(txt, { x: o.x, y: o.y, size: base * p.scale, font: wmFont, color: rgb(c.r, c.g, c.b), ...common });
         }
       } else if (wmImage) {
-        for (const p of watermarkPlacements({ page: { w: A4.width, h: A4.height }, box: { w: wmImage.width, h: wmImage.height }, rotation: wm.rotation, size: wm.size, position: wm.position, repeat: wm.repeat })) {
+        for (const p of watermarkPlacements({ page: { w: page.getWidth(), h: page.getHeight() }, box: { w: wmImage.width, h: wmImage.height }, rotation: wm.rotation, size: wm.size, position: wm.position, repeat: wm.repeat })) {
           const w = wmImage.width * p.scale;
           const h = wmImage.height * p.scale;
           const o = originForCentre(p.cx, p.cy, w, h, wm.rotation);
@@ -296,7 +300,7 @@ export async function createBrandPainter(input: PainterInput): Promise<BrandPain
     const size = 120;
     const w = fonts.bold.widthOfTextAtSize("papawiz", size);
     const cap = fonts.bold.heightAtSize(size, { descender: false }) * 0.72;
-    const at = centredRotatedText(w, cap, 35);
+    const at = centredRotatedText(w, cap, 35, { width: page.getWidth(), height: page.getHeight() });
     page.drawText("papawiz", { x: at.x, y: at.y, size, font: fonts.bold, color: rgb(0.5, 0.5, 0.52), opacity: 0.085, rotate: degrees(35), blendMode: BlendMode.Multiply });
   }
 

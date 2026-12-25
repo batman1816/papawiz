@@ -112,7 +112,7 @@ export type LayoutOptions = {
   gap?: number;
   /** Spread the room left at the foot of a full page over its question gaps, at most this many points per gap. 0 / absent: off. */
   spread?: number;
-  /** Height of a closing line ("end of paper") placed after the last question; it moves to a new page when it doesn't fit. */
+  /** Height of a closing line ("end of paper") placed after the last question; left out when the last page has no room for it. */
   endRow?: number;
 };
 
@@ -208,11 +208,12 @@ export function layoutQuestions(questions: readonly QuestionBox[], options: Layo
 
   let end: QuestionLayout["end"];
   if (options.endRow && (used || hasHeader)) {
-    const need = options.endRow + (pageHasContent ? gapQ * 0.75 : 0);
-    if (cursor - need < CONTENT.bottom && pageHasContent) newPage();
-    else if (pageHasContent) cursor -= gapQ * 0.75;
-    cursor -= options.endRow;
-    end = { page, y: cursor };
+    // It never opens a page of its own: closer to the last question if need be, or else left out.
+    const gap = pageHasContent ? Math.min(gapQ * 0.75, cursor - options.endRow - CONTENT.bottom) : 0;
+    if (gap >= 0) {
+      cursor -= gap + options.endRow;
+      end = { page, y: cursor };
+    }
   }
 
   const pages = used || hasHeader ? page + 1 : 0;
@@ -231,6 +232,8 @@ function spreadPages(placements: Placement[], rows: RowPlacement[], lastPage: nu
   };
   placements.forEach((p) => note(p.page, p.question, p.y));
   rows.forEach((r) => note(r.page, r.question, r.y));
+  // Rows may belong to an earlier question than the pictures noted first (its table ran on to this page).
+  for (const e of byPage.values()) e.order.sort((a, b) => a - b);
   for (const [page, e] of byPage) {
     if (page >= lastPage || e.order.length < 2) continue;
     const extra = Math.min(max, Math.max(0, e.low - CONTENT.bottom - 4) / (e.order.length - 1));
@@ -274,7 +277,7 @@ export function gridRows(count: number, columns: number): number {
  * Start point for text rotated by `angleDeg` around its start so that the text's centre lands on
  * the page centre (pdf-lib rotates text about its (x, y) baseline origin).
  */
-export function centredRotatedText(textWidth: number, capHeight: number, angleDeg: number, page = A4) {
+export function centredRotatedText(textWidth: number, capHeight: number, angleDeg: number, page: { width: number; height: number } = A4) {
   const a = (angleDeg * Math.PI) / 180;
   const cx = page.width / 2;
   const cy = page.height / 2;
