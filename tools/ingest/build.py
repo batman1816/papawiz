@@ -241,7 +241,8 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
     payload questions carry asset placeholders: storage_path "__CROP_<i>__"."""
     t0 = time.time()
     pages = pdfmodel.load(qp_path, max_pages=120)
-    L = segment.analyse(pages, job["board"])
+    rend = crop.Renderer(qp_path)
+    L = segment.analyse(pages, job["board"], rend)
     cover = L.cover
     if cover.get("listening"):
         return {"status": "skip", "reason": "listening paper (audio needed)"}
@@ -272,7 +273,6 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
     if booklet and not ins_segs:
         return {"status": "skip", "reason": "the source booklet given could not be read or has no content pages"}
 
-    rend = crop.Renderer(qp_path)
     infos = []
     for q in L.questions:
         parts, problem = segment.build_parts(q, mcq)
@@ -349,6 +349,7 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
             pdf = b""
         if widened:
             reasons.append("crop had to be widened to the left (layout uncertain)")
+        reasons += [f for f in q.flags if f.startswith("top edge unsure")]
         status = "needs_review" if reasons else "approved"
         if status == "approved":
             n_appr += 1
