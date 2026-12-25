@@ -6,7 +6,7 @@ export type DriveFile = { id: string; name: string; folders: string[] };
 export type DriveListing = { name: string; files: DriveFile[]; complete: boolean };
 type Entry = { id: string; name: string; folder: boolean };
 
-const ID = /^[A-Za-z0-9_-]{10,100}$/;
+export const DRIVE_ID = /^[A-Za-z0-9_-]{10,100}$/;
 
 /** The id in a pasted Drive link (or a bare id), and whether it is a folder or a file. */
 export function parseDriveLink(text: string): { id: string; type: "folder" | "file" } | null {
@@ -19,11 +19,11 @@ export function parseDriveLink(text: string): { id: string; type: "folder" | "fi
   }
   if (!/^(drive|docs)\.google\.com$/.test(url.hostname)) return null;
   const folder = /\/folders\/([^/?#]+)/.exec(url.pathname)?.[1];
-  if (folder && ID.test(folder)) return { id: folder, type: "folder" };
+  if (folder && DRIVE_ID.test(folder)) return { id: folder, type: "folder" };
   const file = /\/file\/(?:u\/\d+\/)?d\/([^/?#]+)/.exec(url.pathname)?.[1];
-  if (file && ID.test(file)) return { id: file, type: "file" };
+  if (file && DRIVE_ID.test(file)) return { id: file, type: "file" };
   const q = url.searchParams.get("id");
-  if (q && ID.test(q)) return { id: q, type: /folder/.test(url.pathname) ? "folder" : "file" };
+  if (q && DRIVE_ID.test(q)) return { id: q, type: /folder/.test(url.pathname) ? "folder" : "file" };
   return null;
 }
 
@@ -68,7 +68,7 @@ async function page(url: string, fetcher: typeof fetch): Promise<string> {
 }
 
 export async function listFolder(folderId: string, opts: { fetcher?: typeof fetch; budgetMs?: number; maxFolders?: number } = {}): Promise<DriveListing> {
-  if (!ID.test(folderId)) throw new DriveError("that isn't a Google Drive folder link.");
+  if (!DRIVE_ID.test(folderId)) throw new DriveError("that isn't a Google Drive folder link.");
   const fetcher = opts.fetcher ?? fetch;
   const deadline = Date.now() + (opts.budgetMs ?? 40_000);
   const maxFolders = opts.maxFolders ?? 400;

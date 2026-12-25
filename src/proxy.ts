@@ -2,8 +2,8 @@ import type { NextRequest } from "next/server";
 import { contentSecurityPolicy } from "@/lib/csp";
 import { updateSession } from "@/lib/supabase/proxy";
 
-/** Routes that return our own PDFs: next.config.ts lets our pages frame them, and nothing else applies. */
-const OWN_PDF = /^\/(papers\/[^/]+\/pdf|account\/branding\/preview)$/;
+/** Routes that return PDFs: the page policy is not put on them, only the headers from next.config.ts. */
+const OWN_PDF = /^\/(papers\/[^/]+\/pdf|account\/branding\/preview|past-papers\/file\/[^/]+\/pdf)$/;
 
 export async function proxy(request: NextRequest) {
   if (OWN_PDF.test(request.nextUrl.pathname)) return await updateSession(request);
@@ -20,6 +20,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Everything except static files, images and the generated icons.
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon|opengraph-image|twitter-image|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)",
+    "/((?!_next/static|_next/image|pdfjs/|favicon.ico|icon.svg|apple-icon|opengraph-image|twitter-image|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)",
   ],
 };
