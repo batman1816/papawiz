@@ -11,33 +11,36 @@ export type AiCredits = {
 };
 
 export type Tool = {
-  key: string;
+  key: "check" | "solve" | "similar";
   title: string;
+  /** One plain sentence: what goes in and what comes out. */
   blurb: string;
   href: string;
   cta: string;
   /** chapter colour variable suffix, c1..c6 */
-  tone: "c1" | "c2" | "c3" | "c4" | "c5" | "c6";
+  tone: "c2" | "c4" | "c6";
   sticker: string;
-  /** the entitlement a free account is missing; set = premium tool */
-  feature?: string;
-  ai?: boolean;
+  /** the entitlement a free account is missing */
+  feature: string;
+  /** what one use costs, in words */
+  cost: string;
 };
 
-export const TOOLS: Tool[] = [
-  { key: "paper", title: "create an exam paper", blurb: "pick a syllabus, topics, marks and time. real past-paper questions, ready in a minute. free.", href: "/generate", cta: "build a paper", tone: "c2", sticker: "wand" },
-  { key: "worksheet", title: "make a worksheet", blurb: "a practice sheet on the topics you choose, no cover and no timer. free.", href: "/generate?kind=worksheet", cta: "make a worksheet", tone: "c1", sticker: "pencil" },
-  { key: "papers", title: "my papers", blurb: "everything you built. open, tweak, download the pdf or the teacher copy.", href: "/papers", cta: "open my papers", tone: "c5", sticker: "memo" },
-  { key: "solve", title: "solve a paper with AI", blurb: "the AI writes step-by-step worked solutions under every mark scheme on your teacher copy.", href: "/solve", cta: "solve a paper", tone: "c4", sticker: "brain", feature: "ai.answers", ai: true },
-  { key: "ai-questions", title: "make AI questions", blurb: "pick a question and get fresh ones that test the same skill, with answers. always labelled AI-made.", href: "/ai-questions", cta: "make questions", tone: "c6", sticker: "crystal", feature: "ai.generate", ai: true },
-  { key: "check", title: "check my solved paper", blurb: "solve a paper on paper, photograph it, and the AI marks it and tells you what to fix.", href: "/check", cta: "check a paper", tone: "c3", sticker: "check", feature: "ai.grading", ai: true },
-  { key: "branding", title: "my branding and templates", blurb: "your school or coaching centre's name, logo and cover page on every paper.", href: "/account/branding", cta: "open branding", tone: "c4", sticker: "sparkles", feature: "pdf.custom_branding" },
-  { key: "settings", title: "settings", blurb: "your name, institution, password, sign out.", href: "/account/settings", cta: "open settings", tone: "c2", sticker: "ruler" },
+/** The three AI tools, in the order a student meets them. Used on /ai and, in short form, on /account. */
+export const AI_TOOLS: readonly Tool[] = [
+  { key: "check", title: "check my answers", blurb: "take photos of your finished paper and get a mark for each question, why you lost marks, and what to practise.", href: "/check", cta: "check my answers", tone: "c2", sticker: "check", feature: "ai.grading", cost: "3 credits a paper" },
+  { key: "solve", title: "worked solutions", blurb: "pick one of your papers and get step-by-step solutions added to its teacher copy.", href: "/solve", cta: "get worked solutions", tone: "c4", sticker: "pencil", feature: "ai.answers", cost: "1 credit a question" },
+  { key: "similar", title: "similar questions", blurb: "pick a past-paper question and get new ones that test the same skill, with answers.", href: "/ai-questions", cta: "get similar questions", tone: "c6", sticker: "crystal", feature: "ai.generate", cost: "1 credit a new question" },
 ];
 
 export function isPremiumAccount(account: Account | null): boolean {
   if (!account) return false;
   return account.subscription?.plan === "premium" || account.entitlements.includes("pdf.no_platform_watermark");
+}
+
+/** May this account use any of the AI tools? */
+export function hasAi(account: Account | null): boolean {
+  return AI_TOOLS.some((t) => canUse(account, t.feature));
 }
 
 /** Staff can use every tool (the database lets them); everyone else needs the entitlement. */
@@ -49,17 +52,15 @@ export function canUse(account: Account | null, feature: string | undefined): bo
 
 export type MenuItem = { href: string; label: string; hint?: string };
 
+/** Short on purpose: past papers, make a paper and pricing are in the main menu, and the AI tools share one page. */
 export function accountMenuItems(opts: { premium: boolean; staff: boolean }): MenuItem[] {
   const items: MenuItem[] = [
-    { href: "/account", label: "account home" },
+    { href: "/account", label: "my account" },
     { href: "/papers", label: "my papers" },
-    { href: "/solve", label: "solve with AI" },
-    { href: "/ai-questions", label: "AI questions" },
-    { href: "/check", label: "check my paper" },
-    { href: "/account/branding", label: "branding" },
+    { href: "/ai", label: "AI help" },
     { href: "/account/settings", label: "settings" },
   ];
-  if (!opts.premium) items.push({ href: "/upgrade", label: "upgrade to premium" });
+  if (!opts.premium) items.push({ href: "/upgrade", label: "get premium" });
   if (opts.staff) items.push({ href: "/admin", label: "admin" });
   return items;
 }
@@ -99,7 +100,7 @@ export function creditsView(c: AiCredits | null, entitled: boolean): CreditsView
   if (!c) return { headline: "credits unavailable right now", percentUsed: null, used: 0, limit: null, left: null, today: null };
   const today = c.today_left === null ? null : c.today_left === 0 ? "today's shared allowance is used up (back at 6am Bangladesh time)" : `${c.today_left} AI calls left in today's shared allowance`;
   if (c.staff || c.limit === null || c.left === null) {
-    return { headline: c.staff ? "no monthly cap for the team" : "no monthly cap", percentUsed: null, used: c.used, limit: null, left: null, today };
+    return { headline: c.staff ? "no monthly limit for the team" : "no monthly limit", percentUsed: null, used: c.used, limit: null, left: null, today };
   }
   const pct = c.limit > 0 ? Math.min(100, Math.max(0, Math.round((c.used / c.limit) * 100))) : 100;
   return { headline: `${c.left} ${c.left === 1 ? "credit" : "credits"} left`, percentUsed: pct, used: c.used, limit: c.limit, left: c.left, today };
@@ -109,6 +110,6 @@ export function creditsView(c: AiCredits | null, entitled: boolean): CreditsView
 export function creditsShort(c: AiCredits | null, entitled: boolean): string {
   if (!entitled) return "AI credits: premium only";
   if (!c) return "AI credits: –";
-  if (c.staff || c.left === null) return "AI credits: no cap";
+  if (c.staff || c.left === null) return "AI credits: no limit";
   return `AI credits: ${c.left} left`;
 }

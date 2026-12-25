@@ -8,7 +8,7 @@ import { getUser } from "@/lib/auth";
 import { getCatalog } from "@/lib/public-data";
 import { createClient } from "@/lib/supabase/server";
 import { EngineRequestError, generatePaper } from "@/services/exam-engine";
-import { findSyllabus, loadPoolRows, loadQuestionTypes, loadTree, mcqTypeIds } from "./data";
+import { findSyllabus, loadPoolRows, loadQuestionTypes, requireTree, mcqTypeIds } from "./data";
 import { available, filterLite, filtersFrom, toLitePool, toLitePoolWithRows, yearsNewestFirst, type LitePool } from "./estimate";
 import { nodePathsFromTree, toCandidateUnits, type EnginePoolRow } from "./pool";
 import {
@@ -27,6 +27,8 @@ import {
 } from "./request";
 import { explainAll, fixesFrom, type Fix, type PlainShortfall } from "./shortfall";
 import { buildTreeIndex } from "./tree";
+
+const UNREACHABLE = "couldn't reach the question bank. try again in a moment.";
 
 export type BuildResponse =
   | { status: "invalid"; message: string; fieldErrors: Record<string, string> }
@@ -105,13 +107,15 @@ export async function buildPaperAction(raw: BuilderInput): Promise<BuildResponse
   }
   const input = parsed.data;
 
-  const pick = findSyllabus(await getCatalog(), input.syllabusId);
+  const catalog = await getCatalog();
+  if (catalog.length === 0) return { status: "error", message: UNREACHABLE };
+  const pick = findSyllabus(catalog, input.syllabusId);
   if (!pick) return { status: "error", message: "we couldn't find that syllabus. pick it again." };
   const versionId = pick.syllabus.version_id;
 
   let paperId: string | null;
   try {
-    const [allRows, tree, types] = await Promise.all([loadPoolRows(versionId, input.years, input.papers), loadTree(versionId), loadQuestionTypes()]);
+    const [allRows, tree, types] = await Promise.all([loadPoolRows(versionId, input.years, input.papers), requireTree(versionId), loadQuestionTypes()]);
 
     // topics must be this syllabus's own
     const known = new Set(tree.map((n) => n.id));
@@ -181,7 +185,7 @@ export async function buildPaperAction(raw: BuilderInput): Promise<BuildResponse
     });
   } catch (e) {
     if (e instanceof EngineRequestError) return { status: "error", message: "something in those settings doesn't work together. check them and retry." };
-    return { status: "error", message: "couldn't reach the question bank. try again in a moment." };
+    return { status: "error", message: UNREACHABLE };
   }
   if (!paperId) return { status: "error", message: "we built it but couldn't save it. try again in a moment." };
 
@@ -202,16 +206,18 @@ export async function loadPickListAction(syllabusId: string): Promise<PickListRe
   const user = await getUser();
   if (!user) return { status: "error", message: "you're signed out. sign in again and retry." };
   if (!z.guid().safeParse(syllabusId).success) return { status: "error", message: "we couldn't find that syllabus." };
-  const pick = findSyllabus(await getCatalog(), syllabusId);
+  const catalog = await getCatalog();
+  if (catalog.length === 0) return { status: "error", message: UNREACHABLE };
+  const pick = findSyllabus(catalog, syllabusId);
   if (!pick) return { status: "error", message: "we couldn't find that syllabus. pick it again." };
   try {
     const versionId = pick.syllabus.version_id;
-    const [rows, tree, types] = await Promise.all([loadPoolRows(versionId), loadTree(versionId), loadQuestionTypes()]);
+    const [rows, tree, types] = await Promise.all([loadPoolRows(versionId), requireTree(versionId), loadQuestionTypes()]);
     const index = buildTreeIndex(tree);
     const { pool, kept } = toLitePoolWithRows(rows, index.indexOf, types.map((t) => t.id));
     return { status: "ok", pool, meta: kept.map((r) => ({ id: r.question_id, number: r.question_number, sessionId: r.session_id, variant: r.variant })) };
   } catch {
-    return { status: "error", message: "couldn't reach the question bank. try again in a moment." };
+    return { status: "error", message: UNREACHABLE };
   }
 }
 
@@ -228,7 +234,9 @@ export async function buildPickedPaperAction(raw: PickedInput): Promise<PickedRe
     return { status: "invalid", message: Object.values(errors)[0] ?? "check the highlighted fields.", fieldErrors: errors };
   }
   const input = parsed.data;
-  const pick = findSyllabus(await getCatalog(), input.syllabusId);
+  const catalog = await getCatalog();
+  if (catalog.length === 0) return { status: "error", message: UNREACHABLE };
+  const pick = findSyllabus(catalog, input.syllabusId);
   if (!pick) return { status: "error", message: "we couldn't find that syllabus. pick it again." };
   const versionId = pick.syllabus.version_id;
 
@@ -273,7 +281,7 @@ export async function buildPickedPaperAction(raw: PickedInput): Promise<PickedRe
       items: input.questionIds.map((id) => ({ question_id: id, locked: true })),
     });
   } catch {
-    return { status: "error", message: "couldn't reach the question bank. try again in a moment." };
+    return { status: "error", message: UNREACHABLE };
   }
   if (!paperId) return { status: "error", message: "we built it but couldn't save it. try again in a moment." };
 

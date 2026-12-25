@@ -1,59 +1,23 @@
 import Link from "next/link";
-import { ButtonLink } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
+import type { ReactNode } from "react";
+import { ButtonLink, buttonClass } from "@/components/ui/button";
+import { ENTITLEMENT_WORDS } from "@/features/billing/money";
 import { formatDate } from "@/features/papers/format";
-import { creditsView, type AiCredits, type Tool } from "./tools";
+import type { Account } from "@/lib/auth";
+import { cn } from "@/lib/cn";
+import { daysUntil } from "@/lib/format-date";
+import { AI_TOOLS, canUse, creditsView, hasAi, isPremiumAccount, type AiCredits } from "./tools";
 
-const TONE_TEXT = { c1: "text-c1", c2: "text-c2", c3: "text-c3", c4: "text-c4", c5: "text-c5", c6: "text-c6" } as const;
-const TONE_HOVER = {
-  c1: "hover:border-c1/60",
-  c2: "hover:border-c2/60",
-  c3: "hover:border-c3/60",
-  c4: "hover:border-c4/60",
-  c5: "hover:border-c5/60",
-  c6: "hover:border-c6/60",
-} as const;
+const card = "rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-6";
+const heading = "font-display text-2xl font-extrabold lowercase tracking-[-0.04em]";
 
-/** One big tool card. The whole card is a real link; free accounts see a premium tag and still land on the tool page. */
-export function ToolCard({ tool, locked, className }: { tool: Tool; locked: boolean; className?: string }) {
+/** Credits left this month as a number and a bar, plus today's shared allowance. For accounts that may use AI. */
+export function CreditsMeter({ credits, onColor = false }: { credits: AiCredits | null; onColor?: boolean }) {
+  const v = creditsView(credits, true);
+  const quiet = onColor ? "text-black/75" : "text-white/65";
   return (
-    <Link
-      href={tool.href}
-      className={cn(
-        "group relative flex min-h-[220px] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0d0d0d] p-6 transition-[border-color,transform] duration-150 hover:-translate-y-0.5 sm:p-7",
-        TONE_HOVER[tool.tone],
-        className,
-      )}
-    >
-      <div className="flex items-center gap-2">
-        <span className={cn("label", TONE_TEXT[tool.tone])}>{tool.ai ? "AI tool" : "tool"}</span>
-        {locked ? <span className="label rounded-full bg-c4 px-2 py-0.5 text-black">premium</span> : null}
-      </div>
-      <h3 className="mt-3 max-w-[16ch] pr-12 font-display text-3xl font-extrabold lowercase leading-[0.95] tracking-[-0.045em] sm:text-[34px]">{tool.title}</h3>
-      <p className="mt-3 max-w-[34ch] text-[15px] leading-snug text-white/65">{tool.blurb}</p>
-      <span className="mt-auto pt-5 text-sm font-semibold text-white group-hover:underline group-hover:underline-offset-4">{tool.cta} →</span>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`/stickers/${tool.sticker}.png`}
-        alt=""
-        aria-hidden="true"
-        width={72}
-        height={72}
-        className="sticker pointer-events-none absolute right-4 top-4 w-14 rotate-6 transition-transform duration-200 group-hover:rotate-12 sm:w-[72px]"
-      />
-    </Link>
-  );
-}
-
-/** Used / left this month, plus the whole site's allowance for today. */
-export function CreditsCard({ credits, entitled }: { credits: AiCredits | null; entitled: boolean }) {
-  const v = creditsView(credits, entitled);
-  return (
-    <section aria-labelledby="credits-title" className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-6 sm:p-7">
-      <p className="label text-c6">AI credits</p>
-      <h2 id="credits-title" className="mt-2 font-display text-4xl font-extrabold lowercase tracking-[-0.05em]">
-        {v.headline}
-      </h2>
+    <div>
+      <p className="font-semibold">AI credits: {v.headline}</p>
       {v.percentUsed !== null && v.limit !== null ? (
         <>
           <div
@@ -63,73 +27,141 @@ export function CreditsCard({ credits, entitled }: { credits: AiCredits | null; 
             aria-valuemax={v.limit}
             aria-valuenow={v.used}
             aria-valuetext={`${v.used} of ${v.limit} used`}
-            className="mt-4 h-3 overflow-hidden rounded-full bg-white/10"
+            className={cn("mt-2 h-2.5 overflow-hidden rounded-full", onColor ? "bg-black/20" : "bg-white/10")}
           >
-            <div className="h-full rounded-full bg-c6" style={{ width: `${Math.max(v.percentUsed, v.used > 0 ? 3 : 0)}%` }} />
+            <div className={cn("h-full rounded-full", onColor ? "bg-black" : "bg-c6")} style={{ width: `${Math.max(v.percentUsed, v.used > 0 ? 3 : 0)}%` }} />
           </div>
-          <p className="mt-2 text-sm text-white/70">
-            <span className="font-semibold text-white">{v.used}</span> used of {v.limit} this month. they reset on the 1st.
-          </p>
+          <p className={cn("mt-1.5 text-sm", quiet)}>{v.used} used of {v.limit} this month. they reset on the 1st.</p>
         </>
-      ) : entitled ? (
-        <p className="mt-2 text-sm text-white/70">{v.used} used this month.</p>
-      ) : (
-        <p className="mt-2 text-sm text-white/70">premium gets 200 AI credits every month: 1 per worked solution, 1 per new AI question, 3 per checked paper.</p>
-      )}
-      {v.today ? <p className="mt-3 rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-[13px] text-white/70">{v.today}. the free AI is shared by everyone, so it has a daily limit.</p> : null}
-      {!entitled ? (
-        <div className="mt-4">
-          <ButtonLink href="/pricing" size="sm">
-            see premium →
-          </ButtonLink>
-        </div>
       ) : null}
+      {v.today ? <p className={cn("mt-1 text-sm", quiet)}>{v.today}.</p> : null}
+    </div>
+  );
+}
+
+/** The plan and its AI credits in one card, with one button. */
+export function PlanCard({ account, credits }: { account: Account | null; credits: AiCredits | null }) {
+  const premium = isPremiumAccount(account);
+  const end = account?.subscription?.period_end ?? null;
+  const perks = (account?.entitlements ?? []).map((k) => ENTITLEMENT_WORDS[k]?.text ?? k);
+  return (
+    <section aria-labelledby="plan-title" className={cn("flex flex-col rounded-3xl p-5 sm:p-6", premium ? "bg-c4 text-black" : "border border-white/10 bg-[#0d0d0d]")}>
+      <h2 id="plan-title" className={heading}>{premium ? "premium plan" : "free plan"}</h2>
+      <p className={cn("mt-1 text-[15px]", premium ? "font-semibold" : "text-white/70")}>
+        {premium ? (end ? `until ${formatDate(end)}, ${daysUntil(end)} days left` : "it never ends") : "unlimited papers. PDFs carry a small papawiz watermark."}
+      </p>
+      <div className="mt-4">
+        {hasAi(account) ? <CreditsMeter credits={credits} onColor={premium} /> : <p className="text-[15px] text-white/70">premium removes the watermark and adds AI help and your own branding.</p>}
+      </div>
+      {perks.length > 0 ? (
+        <details className="group mt-3 text-sm">
+          <summary className="flex min-h-10 list-none items-center gap-2 font-semibold underline underline-offset-4">what your plan includes</summary>
+          <ul className="list-disc space-y-1 pb-2 pl-5">
+            {perks.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      <div className="mt-auto pt-5">
+        {premium ? (
+          <Link href="/upgrade" className="inline-flex h-11 items-center rounded-full bg-black px-5 text-sm font-bold text-white transition-transform hover:-translate-y-0.5">add more time</Link>
+        ) : (
+          <ButtonLink href="/upgrade" variant="secondary">get premium</ButtonLink>
+        )}
+      </div>
     </section>
   );
 }
 
 export type LatestPaper = { id: string; title: string; total_marks: number; created_at: string };
 
-/** The 3 newest papers, each with open / solve / download. */
-export function LatestPapers({ papers }: { papers: LatestPaper[] }) {
-  if (papers.length === 0) return null;
+/** The newest papers with the two things people come back for: open and download. `papers` is null when they could not be loaded. */
+export function LatestPapers({ papers }: { papers: LatestPaper[] | null }) {
   return (
-    <section aria-labelledby="latest-title" className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-6 sm:p-7">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="latest-title" className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
-          latest papers
-        </h2>
-        <Link href="/papers" className="text-sm text-c6 underline underline-offset-4">
-          see all
-        </Link>
+    <section aria-labelledby="latest-title" className={card}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="latest-title" className={heading}>latest papers</h2>
+        {papers && papers.length > 0 ? (
+          <Link href="/papers" className="inline-flex min-h-10 items-center text-sm font-semibold text-c6 underline underline-offset-4">see all my papers</Link>
+        ) : null}
       </div>
-      <ul className="mt-4 divide-y divide-white/10">
-        {papers.map((p) => (
-          <li key={p.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 md:flex-row md:items-center md:justify-between">
-            <div className="min-w-0">
-              <p className="truncate font-semibold">{p.title}</p>
-              <p className="text-sm text-white/55">
-                {p.total_marks} marks · {formatDate(p.created_at)}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <ButtonLink href={`/papers/${p.id}`} size="sm">
-                open
-              </ButtonLink>
-              <ButtonLink href={`/solve?paper=${p.id}`} variant="secondary" size="sm" aria-label={`solve ${p.title} with AI`}>
-                solve
-              </ButtonLink>
-              <a
-                href={`/papers/${p.id}/pdf?copy=student&download=1`}
-                className="inline-flex h-9 items-center justify-center rounded-full border border-line-strong bg-white/[0.04] px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-white/10"
-                aria-label={`download ${p.title} as a PDF`}
-              >
-                download
-              </a>
-            </div>
-          </li>
+      {papers === null ? (
+        <p role="alert" className="mt-3 text-[15px] text-[#ffb3b3]">we couldn&apos;t load your papers just now. refresh in a moment.</p>
+      ) : papers.length === 0 ? (
+        <p className="mt-3 text-[15px] text-white/65">no papers yet. press make a paper and your first one shows up here.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-white/10">
+          {papers.map((p) => (
+            <li key={p.id} className="flex flex-col gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="truncate font-semibold">{p.title}</p>
+                <p className="text-sm text-white/60">{p.total_marks} marks · {formatDate(p.created_at)}</p>
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <ButtonLink href={`/papers/${p.id}`} variant="white" aria-label={`open ${p.title}`}>open</ButtonLink>
+                <a href={`/papers/${p.id}/pdf?copy=student&download=1`} className={buttonClass("secondary")} aria-label={`download ${p.title} as a PDF`}>download</a>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** A list of links, one line each. */
+export function LinkList({ children }: { children: ReactNode }) {
+  return <ul className="mt-2 divide-y divide-white/10">{children}</ul>;
+}
+
+export function LinkRow({ href, title, text, tag }: { href: string; title: string; text: string; tag?: string }) {
+  return (
+    <li>
+      <Link href={href} className="group flex min-h-14 items-center justify-between gap-4 py-3">
+        <span className="min-w-0">
+          <span className="font-semibold group-hover:underline group-hover:underline-offset-4">{title}</span>
+          {tag ? <span className="ml-2 rounded-full bg-c4 px-2 py-0.5 text-xs font-semibold text-black">{tag}</span> : null}
+          <span className="block text-sm text-white/60">{text}</span>
+        </span>
+        <span aria-hidden="true" className="text-white/60">→</span>
+      </Link>
+    </li>
+  );
+}
+
+const SHORT: Record<(typeof AI_TOOLS)[number]["key"], string> = {
+  check: "from photos of your finished paper",
+  solve: "step by step, for one of your papers",
+  similar: "new ones that test the same skill",
+};
+
+/** AI help in three lines. The full explanation is on /ai. */
+export function AiHelpCard({ account }: { account: Account | null }) {
+  return (
+    <section id="ai" aria-labelledby="ai-title" className={cn(card, "scroll-mt-24")}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="ai-title" className={heading}>AI help</h2>
+        <Link href="/ai" className="inline-flex min-h-10 items-center text-sm font-semibold text-c6 underline underline-offset-4">how it works</Link>
+      </div>
+      <LinkList>
+        {AI_TOOLS.map((t) => (
+          <LinkRow key={t.key} href={t.href} title={t.title} text={SHORT[t.key]} tag={canUse(account, t.feature) ? undefined : "premium"} />
         ))}
-      </ul>
+      </LinkList>
+    </section>
+  );
+}
+
+export function MoreCard({ account, staff }: { account: Account | null; staff: boolean }) {
+  return (
+    <section aria-labelledby="more-title" className={card}>
+      <h2 id="more-title" className={heading}>your details</h2>
+      <LinkList>
+        <LinkRow href="/account/branding" title="branding" text="your school's name and logo on your papers" tag={canUse(account, "pdf.custom_branding") ? undefined : "premium"} />
+        <LinkRow href="/account/settings" title="settings" text="name, password, sign out" />
+        {staff ? <LinkRow href="/admin" title="admin" text={`you're ${(account?.roles ?? []).map((r) => r.replace("_", " ")).join(" + ")}`} /> : null}
+      </LinkList>
     </section>
   );
 }

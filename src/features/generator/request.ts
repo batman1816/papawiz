@@ -7,33 +7,36 @@ import type { GenerateRequestInput, Ordering } from "@/services/exam-engine";
 
 export type Mix = { easy: number; medium: number; hard: number };
 
+/** The ids stay as they are (saved papers use them); the labels are what students read. */
 export const MIX_PRESETS = [
-  { id: "chill", label: "chill", emoji: "😌", mix: { easy: 50, medium: 35, hard: 15 } },
-  { id: "balanced", label: "balanced", emoji: "⚖️", mix: { easy: 30, medium: 40, hard: 30 } },
-  { id: "sweaty", label: "sweaty", emoji: "🥵", mix: { easy: 15, medium: 35, hard: 50 } },
-] as const satisfies ReadonlyArray<{ id: string; label: string; emoji: string; mix: Mix }>;
+  { id: "chill", label: "easy", sub: "half the marks are easy", mix: { easy: 50, medium: 35, hard: 15 } },
+  { id: "balanced", label: "mixed", sub: "some of everything", mix: { easy: 30, medium: 40, hard: 30 } },
+  { id: "sweaty", label: "hard", sub: "half the marks are hard", mix: { easy: 15, medium: 35, hard: 50 } },
+] as const satisfies ReadonlyArray<{ id: string; label: string; sub: string; mix: Mix }>;
+
+/** Lengths offered as one press each; any other number can be typed. */
+export const LENGTHS = [
+  { id: "short", label: "short", marks: 20 },
+  { id: "normal", label: "normal", marks: 40 },
+  { id: "long", label: "long", marks: 60 },
+  { id: "full", label: "full", marks: 80 },
+] as const;
 
 export const ORDERINGS: ReadonlyArray<{ id: Ordering; label: string }> = [
-  { id: "progressive", label: "easy → hard" },
+  { id: "progressive", label: "easy to hard" },
   { id: "by_topic", label: "by topic" },
   { id: "by_type", label: "by question type" },
   { id: "random", label: "shuffled" },
 ];
 
 export const KINDS = [
-  { id: "exam", label: "exam paper", emoji: "📝", sub: "total marks + time" },
-  { id: "worksheet", label: "worksheet", emoji: "🧩", sub: "no time limit" },
-] as const;
-
-export const METHODS = [
-  { id: "marks", label: "by total marks", emoji: "🎯", sub: "you pick the marks" },
-  { id: "quick", label: "quick random", emoji: "🎲", sub: "you pick how many questions" },
-  { id: "mix", label: "difficulty mix", emoji: "🎛️", sub: "you pick easy / medium / hard" },
+  { id: "exam", label: "exam paper", sub: "has a cover page and a time limit" },
+  { id: "worksheet", label: "worksheet", sub: "no cover page and no time limit" },
 ] as const;
 
 export const SPREADS = [
   { id: "balanced", label: "balanced", sub: "spread across topics" },
-  { id: "hardest", label: "hardest first", sub: "leans on the hard ones" },
+  { id: "hardest", label: "mostly hard", sub: "more of the hard ones" },
   { id: "recent", label: "recent only", sub: "the latest 3 years" },
 ] as const;
 
@@ -147,7 +150,7 @@ export const BuilderInputSchema = z
 export type BuilderInput = z.input<typeof BuilderInputSchema>;
 export type BuilderValues = z.output<typeof BuilderInputSchema>;
 
-/** A paper made of exactly the questions the user ticked (Pick questions and Yearwise). */
+/** A paper made of exactly the questions the user ticked (choosing questions, or an opened past paper). */
 export const PickedInputSchema = z
   .object({
     syllabusId: uuid,

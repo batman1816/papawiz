@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Account } from "@/lib/auth";
 import { ENTITLEMENT_WORDS } from "@/features/billing/money";
-import { TOOLS, accountMenuItems, canUse, creditsShort, creditsView, displayName, initialOf, isPremiumAccount } from "../tools";
+import { AI_TOOLS, accountMenuItems, canUse, creditsShort, creditsView, displayName, hasAi, initialOf, isPremiumAccount } from "../tools";
 
 const base: Account = {
   user_id: "u1",
@@ -24,9 +24,10 @@ describe("account menu", () => {
     expect(staff).not.toContain("/upgrade");
     expect(staff).toContain("/admin");
   });
-  it("links every agreed route", () => {
+  it("stays short, with one AI help link instead of each AI tool", () => {
     const hrefs = accountMenuItems({ premium: true, staff: false }).map((i) => i.href);
-    for (const h of ["/account", "/papers", "/solve", "/ai-questions", "/check", "/account/branding", "/account/settings"]) expect(hrefs).toContain(h);
+    expect(hrefs).toEqual(["/account", "/papers", "/ai", "/account/settings"]);
+    for (const h of ["/past-papers", "/generate", "/pricing", "/check", "/solve", "/ai-questions"]) expect(hrefs).not.toContain(h);
   });
 });
 
@@ -42,11 +43,16 @@ describe("plan + entitlements", () => {
     expect(canUse(premium, "ai.grading")).toBe(true);
     expect(canUse({ ...base, roles: ["admin"] }, "ai.grading")).toBe(true);
   });
-  it("every premium tool names a feature and every tool link is real", () => {
-    for (const t of TOOLS) {
-      expect(t.href.startsWith("/")).toBe(true);
-      if (t.ai) expect(t.feature).toBeTruthy();
+  it("the AI tools each have a real page, one sentence and a locked state for free accounts", () => {
+    expect(AI_TOOLS.map((t) => t.href)).toEqual(["/check", "/solve", "/ai-questions"]);
+    for (const t of AI_TOOLS) {
+      expect(t.blurb.match(/\./g)).toHaveLength(1);
+      expect(canUse(base, t.feature)).toBe(false);
+      expect(canUse(premium, t.feature)).toBe(true);
     }
+    expect(hasAi(null)).toBe(false);
+    expect(hasAi(base)).toBe(false);
+    expect(hasAi(premium)).toBe(true);
   });
   it("has plain words for ai.grading and no 'soon' anywhere", () => {
     expect(ENTITLEMENT_WORDS["ai.grading"]?.text).toMatch(/photos/);

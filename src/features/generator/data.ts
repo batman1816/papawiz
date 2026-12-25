@@ -49,6 +49,7 @@ export function findByVersion(catalog: readonly CatalogBoard[], versionId: strin
   return null;
 }
 
+/** Topics of a syllabus. Empty if they can't be read. */
 export const loadTree = cache(async (versionId: string): Promise<TreeRow[]> => {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("syllabus_tree", { p_version: versionId });
@@ -56,10 +57,18 @@ export const loadTree = cache(async (versionId: string): Promise<TreeRow[]> => {
   return data as TreeRow[];
 });
 
+/** For making a paper: a failed read must stop, not look like a syllabus without topics. */
+export async function requireTree(versionId: string): Promise<TreeRow[]> {
+  const tree = await loadTree(versionId);
+  if (tree.length === 0) throw new Error("topics unavailable");
+  return tree;
+}
+
+/** Past papers of a syllabus. Throws if they can't be read: an empty list would look like "we don't have that paper". */
 export const loadSources = cache(async (versionId: string): Promise<SourceRow[]> => {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("syllabus_sources", { p_version: versionId });
-  if (error || !Array.isArray(data)) return [];
+  if (error || !Array.isArray(data)) throw new Error(error?.message ?? "no past papers came back");
   return data as SourceRow[];
 });
 
@@ -71,8 +80,8 @@ export async function loadPoolRows(versionId: string, years?: number[] | null, p
     p_years: years && years.length > 0 ? years : null,
     p_paper_numbers: papers && papers.length > 0 ? papers : null,
   });
-  if (error) throw new Error(error.message);
-  return (data ?? []) as EnginePoolRow[];
+  if (error || !Array.isArray(data)) throw new Error(error?.message ?? "no questions came back");
+  return data as EnginePoolRow[];
 }
 
 /** The seeded question types (fallback if the table can't be read). */
