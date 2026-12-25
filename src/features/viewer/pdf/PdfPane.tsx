@@ -131,7 +131,9 @@ function Pane({ src, label, initialPage = 1, onPage, onReady, overlay, className
 
   const tellReady = useEffectEvent((pages: number) => onReady?.(pages));
   const tellPage = useEffectEvent((page: number, pages: number) => onPage?.(page, pages));
-  useEffect(() => openDocument(src, setDoc, () => setFailed(true)), [src, attempt]);
+  // a pane that starts hidden loads nothing until it is first shown
+  const seen = pane.width > 0;
+  useEffect(() => (seen ? openDocument(src, setDoc, () => setFailed(true)) : undefined), [src, attempt, seen]);
   useEffect(() => {
     if (total) tellReady(total);
   }, [total]);

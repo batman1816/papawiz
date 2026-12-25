@@ -10,12 +10,15 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const paper = await getViewerPaper((await params).id);
   const robots = { index: false };
-  return paper && paper !== "failed" ? { title: `${paper.subject} ${paper.name} ${paper.doc.label}, ${paper.session} ${paper.year ?? ""}`.trim(), robots } : { title: "Past paper", robots };
+  if (!paper || paper === "failed") return { title: "Past paper", robots };
+  const { label } = (paper.startOnScheme && paper.scheme) || paper.doc;
+  return { title: `${paper.subject} ${paper.name} ${label}, ${paper.session} ${paper.year ?? ""}`.trim(), robots };
 }
 
 /** One original paper, as it is. The database only answers for files this reader may see. */
 export default async function PaperFilePage({ params }: Props) {
-  const paper = await getViewerPaper((await params).id);
+  const { id } = await params;
+  const paper = await getViewerPaper(id);
   if (paper === null) notFound();
   if (paper === "failed") {
     return (
@@ -25,5 +28,5 @@ export default async function PaperFilePage({ params }: Props) {
       </div>
     );
   }
-  return <Viewer key={paper.doc.id} paper={paper} />;
+  return <Viewer key={id} paper={paper} />;
 }

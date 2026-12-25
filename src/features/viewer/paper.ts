@@ -6,6 +6,7 @@ export type FileRow = {
   id: string; file_name: string; kind: FileKind; syllabus_id: string | null; year: number | null; series: string | null; paper_number: string | null; variant: string | null;
 };
 export type Crumb = { text: string; href: string };
+export type Doc = { id: string; kind: FileKind; label: string; src: string };
 export type ViewerPaper = {
   subject: string;
   /** "paper 42" */
@@ -13,10 +14,12 @@ export type ViewerPaper = {
   year: number | null;
   session: string;
   crumbs: Crumb[];
-  doc: { id: string; kind: FileKind; label: string; src: string };
-  /** The other half of the pair, when we have it. */
-  questionPaperId: string | null;
-  markSchemeId: string | null;
+  /** The paper that fills the page. A mark scheme only when we don't have its question paper. */
+  doc: Doc;
+  /** Its mark scheme, which opens beside it. */
+  scheme: Doc | null;
+  /** The link was to the mark scheme itself. */
+  startOnScheme: boolean;
   /** Editors also see the tools that are still being built. */
   staff: boolean;
 };
@@ -51,16 +54,20 @@ export function partner(files: ReadonlyArray<Omit<LibraryFile, "file_name">>, of
   );
 }
 
+const docOf = (id: string, kind: FileKind): Doc => ({ id, kind, label: KIND_LABEL[kind], src: `/past-papers/file/${id}/pdf` });
+
 export function viewerPaper(file: FileRow, subject: Subject, files: ReadonlyArray<Omit<LibraryFile, "file_name">>, staff: boolean): ViewerPaper {
+  const questions = file.kind === "mark_scheme" ? partner(files, file, "question_paper") : null;
+  const scheme = file.kind === "mark_scheme" ? (questions ? file.id : null) : partner(files, file, "mark_scheme");
   return {
     subject: subject?.subject ?? "past paper",
     name: file.paper_number ? paperName(subject?.code ?? "", file.paper_number, file.variant).replace(/^Paper/, "paper") : (subject?.subject.toLowerCase() ?? "past paper"),
     year: file.year,
     session: file.series ? sessionName(file.series) : "",
     crumbs: crumbsFor(subject, file.year, file.series),
-    doc: { id: file.id, kind: file.kind, label: KIND_LABEL[file.kind], src: `/past-papers/file/${file.id}/pdf` },
-    questionPaperId: partner(files, file, "question_paper"),
-    markSchemeId: partner(files, file, "mark_scheme"),
+    doc: questions ? docOf(questions, "question_paper") : docOf(file.id, file.kind),
+    scheme: scheme ? docOf(scheme, "mark_scheme") : null,
+    startOnScheme: questions !== null,
     staff,
   };
 }

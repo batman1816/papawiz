@@ -25,10 +25,16 @@ describe("the viewer's paper", () => {
     expect(partner([file("ms", { kind: "mark_scheme", paper_number: null })], row({ paper_number: null }), "mark_scheme")).toBeNull();
   });
 
-  it("knows both halves from either side", () => {
+  it("puts the mark scheme beside the paper, whichever of the two was opened", () => {
     const files = [file("qp"), file("ms", { kind: "mark_scheme" })];
-    const fromScheme = viewerPaper(row({ id: "ms", kind: "mark_scheme" }), physics, files, false);
-    expect(fromScheme).toMatchObject({ name: "paper 42", questionPaperId: "qp", markSchemeId: "ms", doc: { src: "/past-papers/file/ms/pdf", label: "mark scheme" } });
+    const pair = { name: "paper 42", doc: { id: "qp", src: "/past-papers/file/qp/pdf", label: "question paper" }, scheme: { id: "ms", src: "/past-papers/file/ms/pdf", label: "mark scheme" } };
+    expect(viewerPaper(row(), physics, files, false)).toMatchObject({ ...pair, startOnScheme: false });
+    expect(viewerPaper(row({ id: "ms", kind: "mark_scheme" }), physics, files, false)).toMatchObject({ ...pair, startOnScheme: true });
+  });
+
+  it("shows a file alone when its other half is missing", () => {
+    expect(viewerPaper(row(), physics, [file("qp")], false)).toMatchObject({ doc: { id: "qp" }, scheme: null, startOnScheme: false });
+    expect(viewerPaper(row({ id: "ms", kind: "mark_scheme" }), physics, [], false)).toMatchObject({ doc: { id: "ms", kind: "mark_scheme" }, scheme: null, startOnScheme: false });
   });
 
   it("makes a clickable way back", () => {
