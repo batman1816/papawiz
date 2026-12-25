@@ -15,8 +15,9 @@ import {
   type PDFEmbeddedPage,
   type PDFPage,
 } from "pdf-lib";
-import { compactSlices, sliceHeight, trimOf, without, type Slice } from "./compact";
+import { compactSlices, pieces, sliceHeight, without, type Slice } from "./compact";
 import { decodeG4, type Row } from "./g4";
+import { findTotalLine } from "./totals";
 import { cropAsset, type RenderItem } from "./types";
 
 export type CropSegment = {
@@ -30,7 +31,12 @@ export type CropSegment = {
   slices: Slice[];
 };
 
-type Options = { compact: boolean };
+type Options = {
+  /** Shorten working space and answer lines (worksheets). */
+  compact: boolean;
+  /** Leave out the board's "Total for Question" line (Edexcel). */
+  totals: boolean;
+};
 
 /** Black runs of the one G4 picture on a crop page, or null (JPEG pages and anything unexpected). */
 export function pageRows(src: PDFDocument, index: number): { rows: Row[]; width: number } | null {
@@ -64,28 +70,34 @@ export async function embedCrop(doc: PDFDocument, item: RenderItem, bytes: Uint8
     if (indices.length === 0) return null;
     const pages = await doc.embedPdf(src, indices);
     const meta = cropAsset(item)?.meta;
+    const pictures = opts.compact || opts.totals ? pages.map((_, i) => pageRows(src, i)) : [];
+    const cuts = pictures.map((p) => (opts.totals && p ? findTotalLine(p.rows, p.width) : null));
+    // The "leave blank" margin runs down every page of a question: found once, cut from all of them.
+    const margin = Math.min(1, ...cuts.map((c, i) => (c ? c.right / pictures[i]!.width : 1)));
     const out: CropSegment[] = [];
     let lines = 0;
     pages.forEach((embedded, i) => {
-      const trim = trimOf(meta, i);
-      const bottom = Math.min(embedded.height, trim.bottom ?? embedded.height);
-      const right = Math.min(embedded.width, trim.right ?? embedded.width);
-      if (bottom < 4 || right < 40) return; // nothing but the board's total line
+      const picture = pictures[i];
+      const scale = picture ? picture.width / embedded.width : 1;
+      const cut = cuts[i];
+      const bottom = cut ? Math.min(embedded.height, cut.bottom / scale) : embedded.height;
+      const right = embedded.width * margin;
+      if (bottom < 4) return; // nothing but the total line
       let slices: Slice[] = without({ from: 0, to: bottom }, []);
-      if (opts.compact) {
-        const picture = pageRows(src, i);
-        if (picture) {
-          const scale = picture.width / embedded.width;
-          const rows = picture.rows.slice(0, Math.round(bottom * scale)).map((r) => clipRow(r, right * scale));
-          const a = compactSlices(rows, Math.round(right * scale), scale, bottom);
-          // A further page of bare answer lines adds nothing once the question has room to answer.
-          if (a.onlySpace && out.length > 0 && lines >= 6) return;
-          slices = a.slices;
-          lines += a.lines;
-        }
+      let breaks: number[] = [];
+      if (opts.compact && picture) {
+        const rows = picture.rows.slice(0, Math.round(bottom * scale)).map((r) => clipRow(r, right * scale));
+        const a = compactSlices(rows, Math.round(right * scale), scale, bottom);
+        // A further page of bare answer lines adds nothing once the question has room to answer.
+        if (a.onlySpace && out.length > 0 && lines >= 6) return;
+        slices = a.slices;
+        breaks = a.breaks;
+        lines += a.lines;
       }
       const x0 = meta?.segments?.[i]?.bbox?.[0];
-      out.push({ embedded, width: right, height: sliceHeight(slices), x: typeof x0 === "number" ? x0 : null, slices });
+      for (const piece of pieces(slices, breaks)) {
+        out.push({ embedded, width: right, height: sliceHeight(piece), x: typeof x0 === "number" ? x0 : null, slices: piece });
+      }
     });
     return out.length ? out : null;
   } catch {

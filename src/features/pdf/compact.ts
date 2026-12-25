@@ -1,7 +1,6 @@
 /**
  * Which horizontal bands of a crop picture to print.
- *  - meta.trim (written by tools/ingest/edx_trim.py) removes the board's "(Total for Question N is X marks)"
- *    line, on every paper.
+ *  - totals.ts finds the board's "(Total for Question N is X marks)" line, which is left off every paper.
  *  - On worksheets only, tall working space and long runs of answer lines are shortened. Only bands that are
  *    empty paper or bare answer lines are ever removed; a picture that can't be read is printed whole.
  * All distances are points, measured down from the top of the crop page.
@@ -24,10 +23,12 @@ const MIN_LINE_GAP = 9;
 /** White kept above what follows a removed band. */
 const KEEP_EDGE = 6;
 
-type Band = { top: number; bottom: number; minX: number; maxX: number; ink: number; runs: number };
+export type Band = { top: number; bottom: number; minX: number; maxX: number; ink: number; runs: number };
 
 export type Analysis = {
   slices: Slice[];
+  /** Places where the question may run on to the next page: blank paper after a finished part. */
+  breaks: number[];
   /** Answer lines that remain. */
   lines: number;
   /** Nothing but blank paper and answer lines. */
@@ -35,7 +36,7 @@ export type Analysis = {
 };
 
 /** Columns of a vertical rule in the right margin (the "leave blank" column of older Edexcel papers). */
-function marginRule(rows: Row[], width: number): number {
+export function marginRule(rows: Row[], width: number): number {
   const from = Math.floor(width * 0.82);
   const count = new Map<number, number>();
   for (const r of rows) {
@@ -48,7 +49,7 @@ function marginRule(rows: Row[], width: number): number {
   return edge;
 }
 
-function bandsOf(rows: Row[], width: number): Band[] {
+export function bandsOf(rows: Row[], width: number): Band[] {
   const edge = marginRule(rows, width) - 3;
   const bands: Band[] = [];
   let band: Band | null = null;
@@ -124,7 +125,15 @@ export function compactSlices(rows: Row[], width: number, pxPerPt: number, heigh
     if (next) previous = next.bottom;
   }
 
-  return { slices: without({ from: 0, to: height }, cuts), lines, onlySpace: bands.every((_, i) => answerLine[i]) };
+  // A part is over after its answer lines, or after its marks when nothing to write on follows.
+  const breaks: number[] = [];
+  for (let i = 0; i + 1 < bands.length; i++) {
+    const gap = bands[i + 1]!.top - bands[i]!.bottom;
+    if (answerLine[i + 1] || bands[i + 1]!.right) continue;
+    if ((answerLine[i] && gap >= 8) || (bands[i]!.right && gap >= 20)) breaks.push(bands[i + 1]!.top - KEEP_EDGE);
+  }
+
+  return { slices: without({ from: 0, to: height }, cuts), breaks, lines, onlySpace: bands.every((_, i) => answerLine[i]) };
 }
 
 /** `whole` with the cuts taken out. */
@@ -141,13 +150,20 @@ export function without(whole: Slice, cuts: Slice[]): Slice[] {
 
 export const sliceHeight = (slices: Slice[]) => slices.reduce((a, s) => a + s.to - s.from, 0);
 
-export type Trim = { bottom?: number; right?: number };
+/** Pieces shorter than this are not worth a page break. */
+const MIN_PIECE = 60;
 
-/** meta.trim of one segment. Stored JSON, so anything odd counts as "no trim". */
-export function trimOf(meta: unknown, segment: number): Trim {
-  const trim = (meta as { trim?: { v?: unknown; segments?: unknown } } | null | undefined)?.trim;
-  if (!trim || trim.v !== 1 || !Array.isArray(trim.segments)) return {};
-  const t = trim.segments[segment] as { bottom?: unknown; right?: unknown } | null | undefined;
-  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
-  return { bottom: num(t?.bottom), right: num(t?.right) };
+/** Slices as separate pieces that may sit on different pages, split at `breaks`. */
+export function pieces(slices: Slice[], breaks: number[]): Slice[][] {
+  const out: Slice[][] = [];
+  let rest = slices;
+  for (const at of breaks) {
+    const head = rest.filter((s) => s.from < at).map((s) => ({ from: s.from, to: Math.min(s.to, at) }));
+    const tail = rest.filter((s) => s.to > at).map((s) => ({ from: Math.max(s.from, at), to: s.to }));
+    if (sliceHeight(head) < MIN_PIECE || sliceHeight(tail) < MIN_PIECE) continue;
+    out.push(head);
+    rest = tail;
+  }
+  out.push(rest);
+  return out;
 }

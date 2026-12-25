@@ -256,7 +256,8 @@ async function drawPaper(
   const body = await bodyFonts(doc, data);
 
   // Embed every crop first: the layout needs their sizes.
-  const segments = await Promise.all(data.items.map((item, i) => embedCrop(doc, item, opts.crops[i] ?? null, { compact: worksheet })));
+  const totals = /edexcel|pearson/i.test(`${data.syllabus?.board ?? ""} ${data.syllabus?.board_short ?? ""}`);
+  const segments = await Promise.all(data.items.map((item, i) => embedCrop(doc, item, opts.crops[i] ?? null, { compact: worksheet, totals })));
 
   // A template can switch the cover off: the paper then opens with the compact name / date / score header.
   const compact = worksheet || (brand.custom && !brand.settings.cover.show);
@@ -290,6 +291,7 @@ async function drawPaper(
   const layout = layoutQuestions(boxes, {
     firstPageTop: header?.bottom,
     keepTogether: true,
+    splitIfRoom: worksheet ? CONTENT.height * 0.3 : undefined,
     gap: mcq ? SPACING.questionTight : SPACING.question,
     spread: mcq ? 8 : 26,
     endRow: closing ? END_ROW : undefined,

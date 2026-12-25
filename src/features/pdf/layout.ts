@@ -103,6 +103,11 @@ export type LayoutOptions = {
   firstPageTop?: number;
   /** Move a whole question to the next page when it fits on one page but not in the room left. */
   keepTogether?: boolean;
+  /**
+   * With keepTogether: when at least this much room is left and the question is in pieces, start it here and let it
+   * run on rather than leave the room empty.
+   */
+  splitIfRoom?: number;
   /** Gap between two questions (default SPACING.question). */
   gap?: number;
   /** Spread the room left at the foot of a full page over its question gaps, at most this many points per gap. 0 / absent: off. */
@@ -156,7 +161,9 @@ export function layoutQuestions(questions: readonly QuestionBox[], options: Layo
 
     if (options.keepTogether && pageHasContent && scaled.length > 0) {
       const need = gapQ + badgeH + scaled.reduce((a, s) => a + s.dh, 0) + (scaled.length - 1) * SPACING.segment;
-      if (need - gapQ <= CONTENT.height && cursor - need < CONTENT.bottom) newPage();
+      const room = cursor - gapQ - CONTENT.bottom;
+      const runOn = options.splitIfRoom !== undefined && room >= options.splitIfRoom && scaled.length > 1 && badgeH + scaled[0]!.dh <= room;
+      if (need - gapQ <= CONTENT.height && cursor - need < CONTENT.bottom && !runOn) newPage();
     }
 
     q.segments.forEach((seg, si) => {
