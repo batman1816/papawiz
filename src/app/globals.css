@@ -41,6 +41,22 @@ body {
   outline-offset: 3px;
   border-radius: 6px;
 }
+/* The skip target itself doesn't need a ring; it only moves the keyboard start point. */
+main:focus { outline: none; }
+
+/* Skip links: hidden until a keyboard user tabs to them, then a white pill top-left. */
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 70;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fff;
+  color: #000;
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; }
 
 /* Giant display type, lowercase, tight, with the silver fade at the edges */
 .mega {
@@ -63,7 +79,9 @@ body {
   text-transform: uppercase;
 }
 
-/* A sticker: white die-cut edge + soft shadow */
+/* A sticker: white die-cut edge + soft shadow.
+   No touch-action here: only draggable stickers (Draggable sets it on them) should
+   swallow touches; decorative ones must let a finger scroll the page. */
 .sticker {
   filter:
     drop-shadow(0 0 0 #fff) drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff)
@@ -71,9 +89,8 @@ body {
     drop-shadow(0 14px 18px rgb(0 0 0 / 0.55));
   user-select: none;
   -webkit-user-drag: none;
-  touch-action: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 }
