@@ -18,7 +18,7 @@ export type PickBoard = {
 export type MyPaper = { id: string; title: string; marks: number; questions: number; created: string };
 export type PickedPaper = { kind: "generated" | "exam"; id: string; title: string };
 
-const chip = "rounded-full border px-4 py-2 text-sm font-medium transition-colors";
+const chip = "min-h-10 rounded-full border px-4 text-sm font-medium transition-colors";
 const on = "border-white bg-white text-black";
 const off = "border-white/15 text-white/75 hover:border-white/40";
 const seriesLabel = (s: string) => (s ? s.replace(/_/g, "/") : "");
@@ -101,7 +101,7 @@ export function PaperPicker({ boards, mine, picked, onPick }: { boards: PickBoar
                         {p.questions} {p.questions === 1 ? "question" : "questions"} · {p.marks} marks · {p.created}
                       </span>
                     </span>
-                    <span className="shrink-0 text-sm font-semibold text-[var(--color-c6)]">{sel ? "picked ✓" : "pick"}</span>
+                    <span className="shrink-0 text-sm font-semibold text-[var(--color-c6)]">{sel ? "picked ✓" : "choose"}</span>
                   </button>
                 </li>
               );
@@ -219,7 +219,7 @@ export function PaperPicker({ boards, mine, picked, onPick }: { boards: PickBoar
                                 {p.questions} questions · {p.marks} marks
                               </span>
                             </span>
-                            <span className="shrink-0 text-sm font-semibold text-[var(--color-c6)]">{sel ? "picked ✓" : "pick"}</span>
+                            <span className="shrink-0 text-sm font-semibold text-[var(--color-c6)]">{sel ? "picked ✓" : "choose"}</span>
                           </button>
                         </li>
                       );

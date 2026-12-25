@@ -37,7 +37,7 @@ function Box({ title, label, children }: { title: string; label: string; childre
 export function PricesForm({ prices }: { prices: Prices }) {
   const [state, action] = useActionState(savePricesAction, {} as ActionState);
   return (
-    <Box title="prices" label="billing.prices">
+    <Box title="prices" label="what premium costs">
       <form action={action} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="monthly (৳)" htmlFor="monthly">
@@ -50,8 +50,8 @@ export function PricesForm({ prices }: { prices: Prices }) {
             <Input id="currency" name="currency" maxLength={3} required defaultValue={prices.currency || "BDT"} className="uppercase" />
           </Field>
         </div>
-        <label className="flex items-start gap-2.5 text-sm text-white/80">
-          <input type="checkbox" name="confirmed_by_owner" defaultChecked={Boolean(prices.confirmed_by_owner)} className="mt-0.5 size-4 accent-[#ff5cc8]" />
+        <label className="flex min-h-10 items-center gap-2.5 text-sm text-white/80">
+          <input type="checkbox" name="confirmed_by_owner" defaultChecked={Boolean(prices.confirmed_by_owner)} className="size-5 accent-[#ff5cc8]" />
           the owner has confirmed these prices
         </label>
         <div className="flex flex-wrap items-center gap-4">
@@ -70,18 +70,18 @@ export function PaymentForm({ payment }: { payment: PaymentSettings }) {
   const [rows, setRows] = useState<Row[]>(() => payment.methods.map((m, i) => ({ ...m, key: i })));
   const [nextKey, setNextKey] = useState(payment.methods.length);
   return (
-    <Box title="payment methods" label="billing.payment">
+    <Box title="payment methods" label="where people send the money">
       <form action={action} className="space-y-4">
         <p className="text-sm text-white/60">
-          a method with an empty account isn&apos;t offered on /upgrade. the id is saved with each request, so don&apos;t rename
-          ids people have used.
+          type your account number to switch a method on. while every account is empty, people are asked to message you
+          instead. don&apos;t change the short name of a method people have already used.
         </p>
         <ul className="space-y-3">
           {rows.map((r, i) => (
             <li key={r.key} className="rounded-2xl border border-white/10 p-4">
               <fieldset className="grid gap-3 sm:grid-cols-[110px_1fr_1.3fr_1fr_auto] sm:items-end">
                 <legend className="label mb-2 text-white/45">method {i + 1}</legend>
-                <Field label="id" htmlFor={`mid-${r.key}`}>
+                <Field label="short name" htmlFor={`mid-${r.key}`}>
                   <Input id={`mid-${r.key}`} name="method_id" defaultValue={r.id} placeholder="bkash" className="font-mono" />
                 </Field>
                 <Field label="name" htmlFor={`mname-${r.key}`}>
@@ -90,7 +90,7 @@ export function PaymentForm({ payment }: { payment: PaymentSettings }) {
                 <Field label="account / number" htmlFor={`macc-${r.key}`}>
                   <Input id={`macc-${r.key}`} name="method_account" defaultValue={r.account} placeholder="01XXXXXXXXX" />
                 </Field>
-                <Field label="kind" htmlFor={`mkind-${r.key}`}>
+                <Field label="type" htmlFor={`mkind-${r.key}`}>
                   <Input id={`mkind-${r.key}`} name="method_kind" defaultValue={r.kind} placeholder="Send Money" />
                 </Field>
                 <Button variant="ghost" size="md" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} aria-label={`remove method ${i + 1}`}>
@@ -127,10 +127,10 @@ export function PaymentForm({ payment }: { payment: PaymentSettings }) {
 export function NoticeForm({ text }: { text: string | null }) {
   const [state, action] = useActionState(saveNoticeAction, {} as ActionState);
   return (
-    <Box title="site notice" label="site.notice">
+    <Box title="site notice" label="a line at the top of every page">
       <form action={action} className="space-y-4">
         <Field label="banner text" htmlFor="notice-text" hint="one line, 300 characters max. leave empty to hide the banner.">
-          <Input id="notice-text" name="text" maxLength={300} defaultValue={text ?? ""} placeholder="e.g. new physics papers just dropped 🔥" />
+          <Input id="notice-text" name="text" maxLength={300} defaultValue={text ?? ""} placeholder="e.g. new physics papers are up" />
         </Field>
         <div className="flex flex-wrap items-center gap-4">
           <SubmitButton pendingLabel="saving…">save notice</SubmitButton>

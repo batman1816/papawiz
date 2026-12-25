@@ -34,8 +34,8 @@ export default async function AdminAiPage() {
   if (!isStaff(account, ["admin"])) {
     return (
       <>
-        <AdminHeader section="ai" title="ai" />
-        <AdminOnly what="the ai settings" />
+        <AdminHeader section="ai" title="AI" />
+        <AdminOnly what="the AI settings" />
       </>
     );
   }
@@ -85,9 +85,8 @@ export default async function AdminAiPage() {
 
   return (
     <>
-      <AdminHeader section="ai" title="ai">
-        the free ai that writes worked solutions for premium. one question gets one ai call, ever: it&apos;s saved and shared, so the
-        free quota lasts.
+      <AdminHeader section="ai" title="AI">
+        the free AI behind worked solutions, AI questions and photo marking.
       </AdminHeader>
 
       {loadError ? (
@@ -96,11 +95,65 @@ export default async function AdminAiPage() {
         </Notice>
       ) : null}
 
-      <section aria-labelledby="setup" className="mt-8 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-7">
-        <p className="label text-white/45">server settings</p>
-        <h2 id="setup" className="mt-1 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
-          setup
+      <section aria-labelledby="daily" className="mt-8 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-7">
+        <h2 id="daily" className="mt-1 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
+          daily limit
         </h2>
+        <p className="mt-2 max-w-2xl text-sm text-white/60">
+          the free ai key is shared by everyone, so the site stops making ai calls once today&apos;s number is used up. it starts again at
+          6am Bangladesh time. a worked solution counts as 1 call, new ai questions and photo marking as 2.
+        </p>
+        <p className="mt-4 font-display text-2xl font-extrabold">
+          {num(usedToday)} <span className="text-white/50">calls used today{dailyCap === null ? " · no limit set" : ` of ${num(dailyCap)}`}</span>
+          {dailyCap !== null && usedToday >= dailyCap ? <span className="ml-3 align-middle"><Badge tone="danger">used up</Badge></span> : null}
+        </p>
+        <div className="mt-5">
+          <DailyCapForm cap={dailyCap} />
+        </div>
+      </section>
+
+      <section aria-labelledby="model" className="mt-5 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-7">
+        <h2 id="model" className="mt-1 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
+          which model does each job
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm text-white/60">
+          load the list from your provider, pick one, save it. free tiers change, so check which models still have free quota.
+        </p>
+        <div className="mt-5">
+          <ModelForms active={active} canLoad={env.keySet} />
+        </div>
+        <p className="mt-5 text-sm text-white/55">
+          the test buttons make one tiny call: nothing is saved and no premium credits are used (they use a sliver of the free quota).
+          every free model shares one daily allowance on openrouter, so splitting jobs across models doesn&apos;t add capacity.
+        </p>
+      </section>
+
+      <section aria-labelledby="usage" className="mt-5 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-7">
+        <h2 id="usage" className="mt-1 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
+          this month
+        </h2>
+        <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            ["requests", num(totals.requests)],
+            ["credits used", num(totals.credits)],
+            ["failed", num(failedCount.count ?? 0)],
+            ["people", num(usageRows.length)],
+            ["tokens in", num(totals.input)],
+            ["tokens out", num(totals.output)],
+          ].map(([k, v]) => (
+            <div key={k} className="rounded-2xl border border-white/10 px-4 py-3">
+              <dt className="label text-white/45">{k}</dt>
+              <dd className="mt-1 font-display text-2xl font-extrabold">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-[13px] text-white/45">failed requests give their credit back, so they don&apos;t count in credits used.</p>
+      </section>
+
+      <details open={!env.keySet} className="mt-5 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-7">
+        <summary className="cursor-pointer py-1 font-display text-2xl font-extrabold lowercase tracking-[-0.04em]">
+          server settings
+        </summary>
         <dl className="mt-5 grid gap-4 sm:grid-cols-3">
           <div className="min-w-0">
             <dt className="label text-white/45">AI_API_KEY</dt>
@@ -142,70 +195,12 @@ export default async function AdminAiPage() {
           </div>
         </dl>
         {!env.keySet ? (
-          <Notice tone="warn" title="the ai is off 💤" className="mt-5">
+          <Notice tone="warn" title="the AI is off" className="mt-5">
             add AI_API_KEY (a free key from google ai studio works) to the server&apos;s environment variables and redeploy. until then
             premium people see &ldquo;not switched on yet&rdquo; and nothing breaks.
           </Notice>
         ) : null}
-      </section>
-
-      <section aria-labelledby="daily" className="mt-5 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-7">
-        <p className="label text-white/45">the whole site, every day</p>
-        <h2 id="daily" className="mt-1 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
-          daily cap
-        </h2>
-        <p className="mt-2 max-w-2xl text-sm text-white/60">
-          the free ai key is shared by everyone, so the site stops making ai calls once today&apos;s number is used up. it starts again at
-          6am Bangladesh time. a worked solution counts as 1 call, new ai questions and photo marking as 2.
-        </p>
-        <p className="mt-4 font-display text-2xl font-extrabold">
-          {num(usedToday)} <span className="text-white/50">calls used today{dailyCap === null ? " · no cap set" : ` of ${num(dailyCap)}`}</span>
-          {dailyCap !== null && usedToday >= dailyCap ? <span className="ml-3 align-middle"><Badge tone="danger">used up</Badge></span> : null}
-        </p>
-        <div className="mt-5">
-          <DailyCapForm cap={dailyCap} />
-        </div>
-      </section>
-
-      <section aria-labelledby="model" className="mt-5 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-7">
-        <p className="label text-white/45">which brain</p>
-        <h2 id="model" className="mt-1 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
-          model
-        </h2>
-        <p className="mt-2 max-w-2xl text-sm text-white/60">
-          load the list from your provider, pick one, save it. free tiers change, so check which models still have free quota.
-        </p>
-        <div className="mt-5">
-          <ModelForms active={active} canLoad={env.keySet} />
-        </div>
-        <p className="mt-5 text-sm text-white/55">
-          the test buttons make one tiny call: nothing is saved and no premium credits are used (they use a sliver of the free quota).
-          every free model shares one daily allowance on openrouter, so splitting jobs across models doesn&apos;t add capacity.
-        </p>
-      </section>
-
-      <section aria-labelledby="usage" className="mt-5 rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 sm:p-7">
-        <p className="label text-white/45">this month</p>
-        <h2 id="usage" className="mt-1 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
-          usage
-        </h2>
-        <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            ["requests", num(totals.requests)],
-            ["credits used", num(totals.credits)],
-            ["failed", num(failedCount.count ?? 0)],
-            ["people", num(usageRows.length)],
-            ["tokens in", num(totals.input)],
-            ["tokens out", num(totals.output)],
-          ].map(([k, v]) => (
-            <div key={k} className="rounded-2xl border border-white/10 px-4 py-3">
-              <dt className="label text-white/45">{k}</dt>
-              <dd className="mt-1 font-display text-2xl font-extrabold">{v}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-3 text-[13px] text-white/45">failed requests give their credit back, so they don&apos;t count in credits used.</p>
-      </section>
+      </details>
 
       <section aria-labelledby="recent" className="mt-5">
         <h2 id="recent" className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">

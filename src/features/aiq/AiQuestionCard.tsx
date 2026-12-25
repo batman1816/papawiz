@@ -79,7 +79,7 @@ export function AiQuestionCard({
       {note ? <p className="mt-2 text-[13px] text-[var(--color-c1)]">{note}</p> : null}
       {q.answers.length > 0 || q.markScheme.length > 0 ? (
         <details open={open} className="group mt-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm">
-          <summary className="cursor-pointer select-none font-semibold text-white/80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-c1)]">answers and mark scheme</summary>
+          <summary className="-my-2 cursor-pointer py-3 select-none font-semibold text-white/80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-c1)]">answers and mark scheme</summary>
           <div className="mt-3 space-y-3 text-white/80">
             {q.answers.length > 0 ? (
               <div>

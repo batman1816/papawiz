@@ -105,18 +105,18 @@ export function PagePicker({ pages, setPages, locked }: { pages: PageItem[]; set
   }
 
   const full = pages.length >= MAX_PAGES;
-  const btn = "rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 transition-colors hover:border-white/40 hover:text-white disabled:pointer-events-none disabled:opacity-35";
+  const btn = "grid size-10 place-items-center rounded-full border border-white/15 text-sm font-semibold text-white/80 transition-colors hover:border-white/40 hover:text-white disabled:pointer-events-none disabled:opacity-35";
 
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2">
         <input ref={camera} id="check-camera" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} tabIndex={-1} aria-hidden="true" />
         <input ref={files} id="check-files" type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} tabIndex={-1} aria-hidden="true" />
-        <button type="button" disabled={locked || full} onClick={() => camera.current?.click()} className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--color-c6)] px-5 text-sm font-semibold text-black transition-colors hover:bg-[var(--color-accent-ink)] disabled:pointer-events-none disabled:opacity-40">
-          📷 take a photo
+        <button type="button" disabled={locked || full} onClick={() => camera.current?.click()} className={cn("inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-40", pages.length === 0 ? "bg-[var(--color-c6)] text-black hover:bg-[var(--color-accent-ink)]" : "border border-white/20 text-white hover:bg-white/10")}>
+          take a photo
         </button>
         <button type="button" disabled={locked || full} onClick={() => files.current?.click()} className="inline-flex h-11 items-center gap-2 rounded-full border border-white/20 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10 disabled:pointer-events-none disabled:opacity-40">
-          🖼️ choose from files
+          choose photos
         </button>
         <p className="self-center text-[13px] text-white/50" aria-live="polite">
           {pages.length} of {MAX_PAGES} pages{full ? " (that's the most)" : ""}
@@ -163,12 +163,16 @@ export function PagePicker({ pages, setPages, locked }: { pages: PageItem[]; set
                 </div>
                 {locked ? null : (
                   <div className="flex flex-wrap gap-1.5">
-                    <button type="button" className={btn} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`move page ${i + 1} earlier`}>
-                      ↑
-                    </button>
-                    <button type="button" className={btn} disabled={i === pages.length - 1} onClick={() => move(i, 1)} aria-label={`move page ${i + 1} later`}>
-                      ↓
-                    </button>
+                    {pages.length > 1 ? (
+                      <>
+                        <button type="button" className={btn} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`move page ${i + 1} earlier`}>
+                          ↑
+                        </button>
+                        <button type="button" className={btn} disabled={i === pages.length - 1} onClick={() => move(i, 1)} aria-label={`move page ${i + 1} later`}>
+                          ↓
+                        </button>
+                      </>
+                    ) : null}
                     <button type="button" className={btn} disabled={Boolean(p.problem && !p.blob && checkFile(p.file))} onClick={() => rotate(p)} aria-label={`turn page ${i + 1} a quarter`}>
                       ⟳
                     </button>

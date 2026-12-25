@@ -14,7 +14,7 @@ export default function ForgotPasswordPage() {
       <ForgotPasswordForm />
       <p className="mt-8 border-t border-line pt-6 text-sm text-muted">
         remembered it?{" "}
-        <Link href="/login" className="font-medium text-accent hover:underline">
+        <Link href="/login" className="inline-block py-2.5 font-medium text-accent underline underline-offset-2">
           back to sign in
         </Link>
       </p>

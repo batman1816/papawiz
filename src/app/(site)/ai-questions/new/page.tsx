@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
-import { getAccount, hasEntitlement, isStaff, requireUser } from "@/lib/auth";
+import { getUser, hasEntitlement, isStaff, loadAccount } from "@/lib/auth";
 import { requireCatalog } from "@/lib/public-data";
 import { first, type SearchParams } from "@/lib/search-params";
 import { createClient } from "@/lib/supabase/server";
 import { SOURCE_PAGE_SIZE, loadSourceCandidates, type SourcePage } from "@/features/aiq/data";
 import { SourcePicker } from "@/features/aiq/SourcePicker";
+import { AIQ_POINTS } from "@/features/aiq/types";
+import { PremiumLock } from "@/features/billing/PremiumLock";
 import { StartForm } from "@/features/aiq/StartForm";
 import { findSyllabus, loadTree } from "@/features/generator/data";
+import { qualLabel } from "@/features/generator/qual-label";
 import { Head } from "@/features/generator/Head";
 import { sourceLabel } from "@/features/papers/format";
 
@@ -23,24 +26,17 @@ const select =
 
 export default async function NewAiQuestionsPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
-  await requireUser("/ai-questions/new");
-  const account = await getAccount();
+  const user = await getUser();
+  const account = user ? await loadAccount() : null;
   const canMake = hasEntitlement(account, "ai.generate") || isStaff(account);
 
-  if (!canMake) {
+  if (!user || !canMake) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
-        <Head label="premium · ai questions" color="var(--color-c4)" title="make new ones" sticker="wand">
-          pick a past-paper question and the ai writes new ones like it: new numbers, any marks you want, with a mark scheme.
+        <Head label="AI help" color="var(--color-c4)" title="ai questions" sticker="wand">
+          pick a past-paper question and the AI writes new ones like it.
         </Head>
-        <div className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-6 md:p-8">
-          <p className="font-display text-2xl font-extrabold lowercase tracking-[-0.04em]">this is a premium thing 💎</p>
-          <p className="mt-2 max-w-xl text-sm text-white/65">premium unlocks the ai question maker, worked solutions and marking your students&apos; photos.</p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <ButtonLink href="/upgrade">see premium</ButtonLink>
-            <ButtonLink href="/ai-questions" variant="secondary">my ai questions</ButtonLink>
-          </div>
-        </div>
+        <PremiumLock signedIn={Boolean(user)} next="/ai-questions/new" points={AIQ_POINTS} />
       </div>
     );
   }
@@ -49,7 +45,13 @@ export default async function NewAiQuestionsPage({ searchParams }: { searchParam
   const syllabusId = first(sp.syllabus);
   const pick = findSyllabus(catalog, syllabusId);
   const live = catalog.flatMap((b) =>
-    b.qualifications.flatMap((q) => q.syllabuses.filter((s) => s.questions > 0).map((s) => ({ id: s.id, text: `${b.short_name ?? b.name} · ${q.name} · ${s.code} ${s.subject.name}` }))),
+    b.qualifications
+      .map((q) => ({
+        id: q.id,
+        name: `${b.short_name ?? b.name} ${qualLabel(q.name)}`,
+        syllabuses: q.syllabuses.filter((s) => s.questions > 0).map((s) => ({ id: s.id, text: `${s.subject.name} (${s.code})` })),
+      }))
+      .filter((q) => q.syllabuses.length > 0),
   );
 
   const topicParam = first(sp.topic);
@@ -79,24 +81,28 @@ export default async function NewAiQuestionsPage({ searchParams }: { searchParam
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
-      <Head label="premium · ai questions" color="var(--color-c4)" title="make new ones" sticker="wand" actions={<ButtonLink href="/ai-questions" variant="secondary">my ai questions</ButtonLink>}>
-        pick a syllabus and a topic, then a past-paper question. the ai writes new ones like it, with answers and a mark scheme. questions with diagrams are left out, because the ai can only read words.
+      <Head label="AI help" color="var(--color-c4)" title="make new questions" sticker="wand" actions={<ButtonLink href="/ai-questions" variant="secondary">my AI questions</ButtonLink>}>
+        pick a past-paper question and the AI writes new ones like it, with answers. questions with diagrams aren&apos;t here, because the AI can only read words.
       </Head>
 
       <StartForm button={pick ? "show questions" : "next"}>
         <div>
-          <label htmlFor="aiq-syllabus" className="label mb-2 block text-white/55">1 · syllabus</label>
+          <label htmlFor="aiq-syllabus" className="label mb-2 block text-white/55">1 · subject</label>
           <select id="aiq-syllabus" name="syllabus" defaultValue={pick?.syllabus.id ?? ""} className={select} required>
-            <option value="" disabled>pick a syllabus…</option>
-            {live.map((s) => (
-              <option key={s.id} value={s.id}>{s.text}</option>
+            <option value="" disabled>pick a subject…</option>
+            {live.map((g) => (
+              <optgroup key={g.id} label={g.name}>
+                {g.syllabuses.map((s) => (
+                  <option key={s.id} value={s.id}>{s.text}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </div>
         <div>
           <label htmlFor="aiq-topic" className="label mb-2 block text-white/55">2 · topic</label>
           <select id="aiq-topic" name="topic" defaultValue={topic ?? ""} className={select} disabled={!pick} key={pick?.syllabus.id ?? "none"}>
-            <option value="">{pick ? "all topics" : "pick a syllabus first"}</option>
+            <option value="">{pick ? "all topics" : "pick a subject first"}</option>
             {tree.map((n) => (
               <option key={n.id} value={n.id}>
                 {"\u00a0\u00a0".repeat(Math.min(n.depth, 4))}
@@ -115,20 +121,20 @@ export default async function NewAiQuestionsPage({ searchParams }: { searchParam
           <>
             <h2 className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">3 · pick a question</h2>
             <p className="mt-1 text-sm text-white/55">
-              {sources.total === 0 ? "no questions here without a diagram. try another topic." : `${sources.total} question${sources.total === 1 ? "" : "s"} you can remake. page ${page + 1} of ${pages}.`}
+              {sources.total === 0 ? "no questions without a diagram here. try another topic." : `${sources.total} question${sources.total === 1 ? "" : "s"} you can remake. page ${page + 1} of ${pages}.`}
             </p>
             <div className="mt-4">
               <SourcePicker items={items} />
             </div>
             {pages > 1 ? (
               <nav aria-label="pages" className="mt-6 flex items-center gap-3">
-                {page > 0 ? <Link href={href(page - 1)} className="rounded-full border border-white/20 px-4 py-2 text-sm hover:bg-white/10">← newer</Link> : null}
-                {page + 1 < pages ? <Link href={href(page + 1)} className="rounded-full border border-white/20 px-4 py-2 text-sm hover:bg-white/10">older →</Link> : null}
+                {page > 0 ? <Link href={href(page - 1)} className="rounded-full border border-white/20 px-4 py-2.5 text-sm hover:bg-white/10">← newer</Link> : null}
+                {page + 1 < pages ? <Link href={href(page + 1)} className="rounded-full border border-white/20 px-4 py-2.5 text-sm hover:bg-white/10">older →</Link> : null}
               </nav>
             ) : null}
           </>
         ) : syllabusId && !pick ? (
-          <p role="status" className="rounded-2xl border border-[var(--color-c1)]/40 bg-[var(--color-c1)]/10 px-4 py-3 text-sm text-[var(--color-c1)]">we couldn&apos;t find that syllabus. pick it again.</p>
+          <p role="status" className="rounded-2xl border border-[var(--color-c1)]/40 bg-[var(--color-c1)]/10 px-4 py-3 text-sm text-[var(--color-c1)]">we couldn&apos;t find that subject. pick it again.</p>
         ) : null}
       </section>
     </div>

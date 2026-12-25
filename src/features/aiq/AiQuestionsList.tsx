@@ -9,7 +9,6 @@ import { deleteAiQuestionAction, makeWorksheetAction } from "./actions";
 import { AiQuestionCard } from "./AiQuestionCard";
 import { EditForm } from "./EditForm";
 import type { AiqListItem } from "./types";
-import { AI_CAN_BE_WRONG } from "./types";
 
 const btn = "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors disabled:opacity-40";
 const field =
@@ -25,7 +24,7 @@ export function AiQuestionsList({ items: initial, papers, editId }: { items: Aiq
   const [ticked, setTicked] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(editId && initial.some((q) => q.id === editId) ? editId : null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState("my worksheet");
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -52,16 +51,18 @@ export function AiQuestionsList({ items: initial, papers, editId }: { items: Aiq
   if (items.length === 0) {
     return (
       <div className="rounded-3xl border border-dashed border-white/20 px-6 py-14 text-center">
-        <p className="font-display text-2xl font-extrabold lowercase tracking-[-0.04em]">no ai questions yet</p>
+        <p className="font-display text-2xl font-extrabold lowercase tracking-[-0.04em]">no AI questions yet</p>
         <p className="mx-auto mt-2 max-w-md text-sm text-white/60">pick a past-paper question and the ai writes new ones like it, with answers and a mark scheme. they show up here.</p>
+        <Link href="/ai-questions/new" className={cn(btn, "mt-6 h-11 bg-[var(--color-c6)] px-5 text-sm text-black hover:bg-[var(--color-accent-ink)]")}>
+          make my first questions
+        </Link>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-white/55">{AI_CAN_BE_WRONG}</p>
-
+      {subjects.length > 1 ? (
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div>
           <label htmlFor={`${uid}-subject`} className="label mb-2 block text-white/55">subject</label>
@@ -76,22 +77,27 @@ export function AiQuestionsList({ items: initial, papers, editId }: { items: Aiq
         </div>
         <p className="pb-3 text-sm text-white/50">{shown.length} question{shown.length === 1 ? "" : "s"}</p>
       </div>
+      ) : null}
 
-      <form onSubmit={makeWorksheet} className="rounded-2xl border border-white/10 bg-[#0d0d0d] p-4">
-        <p className="font-semibold">make a worksheet from the ones you tick</p>
-        <p className="mt-1 text-sm text-white/55">
-          {tickedShown.length === 0 ? "tick the boxes on the questions you want. they go on the worksheet in the order you tick them." : `${tickedShown.length} ticked, ${items.filter((q) => tickedShown.includes(q.id)).reduce((a, q) => a + q.totalMarks, 0)} marks.`}
-        </p>
-        <div className="mt-3 flex flex-wrap items-end gap-3">
-          <div className="min-w-[220px] flex-1">
-            <label htmlFor={`${uid}-ws`} className="label mb-2 block text-white/55">worksheet name</label>
-            <input id={`${uid}-ws`} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. triangles practice" className={cn(field, "h-11")} />
+      {tickedShown.length === 0 ? (
+        <p className="text-[15px] text-white/65">want a worksheet? tick the questions you want on it.</p>
+      ) : (
+        <form onSubmit={makeWorksheet} className="rounded-2xl border border-white/10 bg-[#0d0d0d] p-4">
+          <p className="font-semibold">make a worksheet</p>
+          <p className="mt-1 text-sm text-white/55">
+            {`${tickedShown.length} ticked, ${items.filter((q) => tickedShown.includes(q.id)).reduce((a, q) => a + q.totalMarks, 0)} marks.`}
+          </p>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <div className="min-w-[220px] flex-1">
+              <label htmlFor={`${uid}-ws`} className="label mb-2 block text-white/55">worksheet name</label>
+              <input id={`${uid}-ws`} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. triangles practice" className={cn(field, "h-11")} />
+            </div>
+            <button type="submit" disabled={pending || tickedShown.length === 0 || !title.trim()} className={cn(btn, "h-11 bg-[var(--color-c6)] px-5 text-sm text-black hover:bg-[var(--color-accent-ink)]")}>
+              {busy === "worksheet" ? <Spinner /> : null} make worksheet
+            </button>
           </div>
-          <button type="submit" disabled={pending || tickedShown.length === 0 || !title.trim()} className={cn(btn, "h-11 bg-[var(--color-c6)] px-5 text-sm text-black hover:bg-[var(--color-accent-ink)]")}>
-            {busy === "worksheet" ? <Spinner /> : <span aria-hidden="true">📝</span>} make worksheet
-          </button>
-        </div>
-      </form>
+        </form>
+      )}
 
       <div aria-live="polite">
         {message ? (
@@ -223,22 +229,22 @@ function QuestionRow({
                 </>
               }
             >
-              <button type="button" disabled={pending} onClick={onEdit} className={cn(btn, "h-9 bg-white/5 px-3 text-sm hover:bg-white/10")}>
-                ✏️ edit
+              <button type="button" disabled={pending} onClick={onEdit} className={cn(btn, "h-10 bg-white/5 px-4 text-sm hover:bg-white/10")}>
+                edit
               </button>
               {askDelete ? (
                 <>
                   <span className="self-center text-sm text-white/70">delete it for good?</span>
-                  <button type="button" disabled={pending} onClick={remove} className={cn(btn, "h-9 bg-[var(--color-c3)] px-3 text-sm text-black")}>
+                  <button type="button" disabled={pending} onClick={remove} className={cn(btn, "h-10 bg-[var(--color-c3)] px-4 text-sm text-black")}>
                     {busy === "delete" ? <Spinner /> : null} yes, delete
                   </button>
-                  <button type="button" onClick={() => setAskDelete(false)} className={cn(btn, "h-9 px-3 text-sm text-white/70 hover:bg-white/5")}>
+                  <button type="button" onClick={() => setAskDelete(false)} className={cn(btn, "h-10 px-4 text-sm text-white/70 hover:bg-white/5")}>
                     keep it
                   </button>
                 </>
               ) : (
-                <button type="button" disabled={pending} onClick={() => (q.inPapers.length > 0 ? setBlocked((b) => !b) : setAskDelete(true))} className={cn(btn, "h-9 px-3 text-sm text-white/60 hover:bg-white/5 hover:text-[var(--color-c3)]")}>
-                  🗑 delete
+                <button type="button" disabled={pending} onClick={() => (q.inPapers.length > 0 ? setBlocked((b) => !b) : setAskDelete(true))} className={cn(btn, "h-10 px-4 text-sm text-white/60 hover:bg-white/5 hover:text-[var(--color-c3)]")}>
+                  delete
                 </button>
               )}
             </AiQuestionCard>

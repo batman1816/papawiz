@@ -163,7 +163,7 @@ export function DailyCapForm({ cap }: { cap: number | null }) {
           <Input id="ai-daily-cap" name="cap" type="number" inputMode="numeric" min={0} max={5000} step={1} defaultValue={cap ?? ""} required />
         </Field>
       </div>
-      <SubmitButton pendingLabel="saving…">save the cap</SubmitButton>
+      <SubmitButton pendingLabel="saving…">save the limit</SubmitButton>
       <div className="basis-full">
         <Status state={state} />
       </div>

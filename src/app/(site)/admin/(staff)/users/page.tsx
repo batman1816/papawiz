@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { AdminHeader, AdminOnly } from "@/features/admin/AdminHeader";
 import { grantPremiumAction, revokePremiumAction } from "@/features/admin/actions";
+import { ConfirmSubmit } from "@/features/admin/ConfirmSubmit";
 import { DurationFields } from "@/features/admin/DurationFields";
 import { listUsers } from "@/features/admin/people";
 import { friendlyDbError } from "@/lib/action-state";
@@ -43,7 +44,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   return (
     <>
       <AdminHeader section="users" title="users">
-        search by email or name. grant premium by hand (any length, or lifetime). to give many people premium at once, use free premium.
+        find someone and give them premium. for many people at once, use free premium.
       </AdminHeader>
 
       <form method="get" action="/admin/users" role="search" className="mt-8 flex gap-2">
@@ -99,9 +100,9 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                 </dl>
                 {u.providers?.length ? <p className="label mt-3 text-white/35">signs in with {u.providers.join(", ")}</p> : null}
                 <details className="group mt-4 border-t border-white/10 pt-4">
-                  <summary className="text-sm font-semibold text-c6">
-                    <span className="group-open:hidden">+ grant premium</span>
-                    <span className="hidden group-open:inline">− grant premium</span>
+                  <summary className="flex min-h-10 items-center text-sm font-semibold text-c6">
+                    <span className="group-open:hidden">give premium</span>
+                    <span className="hidden group-open:inline">give premium</span>
                   </summary>
                   <ActionForm action={grantPremiumAction} className="mt-3 flex flex-wrap items-end gap-3">
                     <input type="hidden" name="user_id" value={u.id} />
@@ -112,15 +113,13 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                       </label>
                       <Input id={`gnote-${u.id}`} name="note" maxLength={500} placeholder="e.g. school deal" className="mt-1.5" />
                     </div>
-                    <SubmitButton pendingLabel="granting…">grant</SubmitButton>
-                    <p className="basis-full text-[13px] text-white/45">timed premium stacks after any premium they have. for many people at once, use free premium.</p>
+                    <SubmitButton pendingLabel="giving…">give premium</SubmitButton>
+                    <p className="basis-full text-[13px] text-white/45">added after any premium they already have.</p>
                   </ActionForm>
                   {premium ? (
                     <ActionForm action={revokePremiumAction} className="mt-3">
                       <input type="hidden" name="user_id" value={u.id} />
-                      <SubmitButton variant="ghost" size="sm" pendingLabel="removing…">
-                        remove free / manual premium
-                      </SubmitButton>
+                      <ConfirmSubmit label="remove premium you gave" question="take their premium away now?" yes="yes, remove it" pendingLabel="removing…" />
                     </ActionForm>
                   ) : null}
                 </details>

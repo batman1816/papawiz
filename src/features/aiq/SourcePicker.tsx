@@ -33,7 +33,7 @@ export function SourcePicker({ items }: { items: PickSource[] }) {
                 onClick={() => setOpen(on ? null : s.id)}
                 className={cn(btn, "h-10 px-4 text-sm", on ? "bg-white/10 text-white" : "bg-[var(--color-c4)] text-black hover:brightness-110")}
               >
-                {on ? "close" : "✨ remake this"}
+                {on ? "close" : "make new ones like this"}
               </button>
             </div>
             {on ? (
@@ -45,7 +45,7 @@ export function SourcePicker({ items }: { items: PickSource[] }) {
                   onClose={() => setOpen(null)}
                   actions={() => (
                     <Link href="/ai-questions" className={cn(btn, "h-10 border border-white/20 px-4 text-sm hover:bg-white/10")}>
-                      see it in my ai questions →
+                      open my AI questions
                     </Link>
                   )}
                 />

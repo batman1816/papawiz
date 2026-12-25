@@ -10,7 +10,7 @@ function Chip({ href, on, children }: { href: string; on: boolean; children: Rea
       scroll={false}
       aria-current={on ? "true" : undefined}
       className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors",
+        "inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors",
         on ? "border-white bg-white text-black" : "border-white/15 text-white/75 hover:border-white/40 hover:text-white",
       )}
     >

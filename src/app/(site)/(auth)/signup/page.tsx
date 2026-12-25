@@ -6,7 +6,7 @@ import { AuthHeading } from "@/features/auth/AuthHeading";
 import { GoogleButton, SignupForm } from "@/features/auth/forms";
 import { getAuthProviders, getUser } from "@/lib/auth";
 import { first, type SearchParams } from "@/lib/search-params";
-import { safeNext } from "@/lib/site";
+import { HOME_AFTER_LOGIN, safeNext } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Create a free account", description: "Make a free PapaWiz account to build and save exam papers from real past-paper questions." };
 
@@ -19,7 +19,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
   return (
     <>
       <AuthHeading eyebrow="free account" title="start free" sticker="rocket">
-        make, save and download exam papers. no card needed.
+        {next === HOME_AFTER_LOGIN ? "make, save and download exam papers. no card needed." : "make a free account and you go straight back to where you were."}
       </AuthHeading>
       {!providers.signupOpen ? (
         <Notice tone="warn" className="mb-4">
@@ -30,7 +30,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
       <SignupForm next={next} />
       <p className="mt-5 border-t border-line pt-4 text-sm text-muted">
         already have an account?{" "}
-        <Link href={`/login?next=${encodeURIComponent(next)}`} className="inline-block py-2 font-medium text-accent underline underline-offset-2">
+        <Link href={`/login?next=${encodeURIComponent(next)}`} className="inline-block py-2.5 font-medium text-accent underline underline-offset-2">
           sign in
         </Link>
       </p>

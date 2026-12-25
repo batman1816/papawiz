@@ -1,5 +1,5 @@
 import { Notice } from "@/components/ui/misc";
-import { AdminHeader } from "@/features/admin/AdminHeader";
+import { AdminHeader, AdminOnly } from "@/features/admin/AdminHeader";
 import { NoticeForm, PaymentForm, PricesForm } from "@/features/admin/SettingsForms";
 import { isStaff, requireStaff } from "@/lib/auth";
 import type { PaymentSettings, Prices } from "@/lib/public-data";
@@ -11,7 +11,14 @@ const DEFAULT_PRICES: Prices = { currency: "BDT", premium: { monthly: 599, yearl
 
 export default async function AdminSettingsPage() {
   const account = await requireStaff("/admin/settings");
-  const isAdmin = isStaff(account, ["admin"]);
+  if (!isStaff(account, ["admin"])) {
+    return (
+      <>
+        <AdminHeader section="settings" title="settings" />
+        <AdminOnly what="settings" />
+      </>
+    );
+  }
   // Read live (not the public cache) so the form always shows what is saved.
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -26,14 +33,9 @@ export default async function AdminSettingsPage() {
   return (
     <>
       <AdminHeader section="settings" title="settings">
-        prices, payment accounts and the site banner. saving updates the public pages straight away.
+        saving changes the public site straight away.
       </AdminHeader>
       <div className="mt-8 space-y-5">
-        {!isAdmin ? (
-          <Notice tone="warn" title="look, don't touch 🔒">
-            only admins can save settings. if you try, the database will say no.
-          </Notice>
-        ) : null}
         {error ? (
           <Notice tone="danger" role="alert">
             couldn&apos;t load settings just now. refresh before editing.

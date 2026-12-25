@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { buttonClass } from "@/components/ui/button";
 import { Badge, Notice } from "@/components/ui/misc";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ActionForm } from "@/features/admin/ActionForm";
@@ -124,20 +125,27 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
   return (
     <>
       <AdminHeader section="review" title="review queue">
-        questions the importer wasn&apos;t sure about, and ones people reported. look at the picture, then approve or reject. filter down to a paper to approve it whole.
+        look at each picture, then approve or reject. pick one paper below to approve it whole.
         {!canReview ? " your role can look but not decide." : ""}
       </AdminHeader>
 
       {loadError ? (
-        <Notice tone="danger" role="alert" className="mt-8">
-          couldn&apos;t load the review queue just now. refresh in a minute.
-        </Notice>
+        <div className="mt-8 space-y-4">
+          <Notice tone="danger" role="alert">
+            {listRes.error ? "the questions didn't load." : "the counts and filters didn't load, but you can still review the questions below."} the database was slow to answer.
+          </Notice>
+          <a href={reviewHref({ ...filter, page: query.page })} className={buttonClass("white")}>
+            try again
+          </a>
+        </div>
       ) : null}
 
       <section aria-labelledby="q-title" className="mt-8">
         <h2 id="q-title" className="flex items-center gap-3 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
-          questions <span className="label rounded-full bg-c3 px-2.5 py-1 text-black">{facets.total.toLocaleString("en-GB")}</span>
+          questions{facetRes.error ? null : <span className="label rounded-full bg-c3 px-2.5 py-1 text-black">{facets.total.toLocaleString("en-GB")}</span>}
         </h2>
+        {facetRes.error ? null : (
+          <>
         <p className="mt-1 text-sm text-white/50">
           {Object.values(filter).some(Boolean) ? `${description}.` : "everything waiting."} {facets.approvable.toLocaleString("en-GB")} of {facets.total.toLocaleString("en-GB")} can be approved (licence cleared and a picture).
         </p>
@@ -145,8 +153,10 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
         <div className="mt-4">
           <ReviewFilters facets={facets} filter={filter} />
         </div>
+          </>
+        )}
 
-        {canReview ? (
+        {canReview && !facetRes.error ? (
           <div className="mt-4">
             <ApproveAll
               key={`${facets.total}-${facets.approvable}-${filter.board}-${filter.subject}-${filter.paper}-${filter.reason}`}
@@ -160,12 +170,12 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
           </div>
         ) : null}
 
-        <ReviewDeck key={`${list.items.map((i) => i.id).join(",")}`} initial={list.items} canReview={canReview} total={list.total} />
+        {listRes.error ? null : <ReviewDeck key={list.items.map((i) => i.id).join(",")} initial={list.items} canReview={canReview} total={list.total} />}
 
         {pages > 1 ? (
           <nav aria-label="Pages" className="mt-6 flex items-center justify-between text-sm">
             {query.page > 1 ? (
-              <Link href={reviewHref({ ...filter, page: query.page - 1 })} className="rounded-full border border-white/15 px-4 py-2 hover:bg-white/10">
+              <Link href={reviewHref({ ...filter, page: query.page - 1 })} className="rounded-full border border-white/15 px-4 py-2.5 hover:bg-white/10">
                 ← back
               </Link>
             ) : (
@@ -175,7 +185,7 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
               page {query.page} of {pages.toLocaleString("en-GB")} · {PAGE_SIZE} at a time
             </span>
             {query.page < pages ? (
-              <Link href={reviewHref({ ...filter, page: query.page + 1 })} className="rounded-full border border-white/15 px-4 py-2 hover:bg-white/10">
+              <Link href={reviewHref({ ...filter, page: query.page + 1 })} className="rounded-full border border-white/15 px-4 py-2.5 hover:bg-white/10">
                 next →
               </Link>
             ) : (

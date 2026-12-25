@@ -4,9 +4,10 @@ import { ButtonLink } from "@/components/ui/button";
 import { Head } from "@/features/generator/Head";
 import { SolveWorkspace } from "@/features/account/SolveWorkspace";
 import { canUse } from "@/features/account/tools";
-import { AI_FAIR_USE } from "@/features/billing/money";
+import { AI_FAIR_USE, AI_MONTHLY_CREDITS } from "@/features/billing/money";
+import { PremiumLock } from "@/features/billing/PremiumLock";
 import { formatDate } from "@/features/papers/format";
-import { getAccount, requireUser } from "@/lib/auth";
+import { getUser, loadAccount, requireUser } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { first, type SearchParams } from "@/lib/search-params";
 import { createClient } from "@/lib/supabase/server";
@@ -20,41 +21,31 @@ type Row = { id: string; title: string; total_marks: number; created_at: string;
 export default async function SolvePage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const wanted = first(sp.paper);
-  const user = await requireUser(wanted ? `/solve?paper=${encodeURIComponent(wanted)}` : "/solve");
-  const account = await getAccount();
+  // a link to one paper needs its owner; the plain page explains itself to visitors
+  const user = wanted ? await requireUser(`/solve?paper=${encodeURIComponent(wanted)}`) : await getUser();
+  const account = user ? await loadAccount() : null;
   const entitled = canUse(account, "ai.answers");
 
   const head = (
-    <Head label="solve a paper · AI" color="var(--color-c4)" title="solve it with AI" sticker="brain">
-      pick one of your papers and the AI writes step-by-step worked solutions under every mark scheme on your teacher copy. AI can be wrong, so check before you hand it out.
+    <Head label="AI help" color="var(--color-c4)" title="solve it with AI" sticker="brain">
+      pick one of your papers and the AI writes worked solutions for its teacher copy.
     </Head>
   );
 
-  if (!entitled) {
+  if (!user || !entitled) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
         {head}
-        <section className="rounded-3xl bg-c4 p-7 text-black sm:p-9" aria-labelledby="locked-title">
-          <p className="label text-black/70">premium tool</p>
-          <h2 id="locked-title" className="mt-2 font-display text-4xl font-extrabold lowercase tracking-[-0.05em]">
-            what it does
-          </h2>
-          <ul className="mt-4 space-y-2 text-[17px]">
-            <li>✨ writes a worked solution for each question of your paper, one step at a time</li>
-            <li>✨ puts them under the mark scheme on the teacher copy (students never see them)</li>
-            <li>✨ costs 1 credit per question: premium has 200 a month</li>
-            <li>✨ questions that need a diagram are skipped, the mark scheme still prints</li>
-          </ul>
-          <p className="mt-4 max-w-2xl text-sm text-black/70">{AI_FAIR_USE}</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/upgrade" className="inline-flex h-12 items-center rounded-full bg-black px-6 text-base font-bold text-white transition-transform hover:-translate-y-0.5">
-              get premium →
-            </Link>
-            <Link href="/pricing" className="inline-flex h-12 items-center rounded-full border border-black/30 px-6 text-base font-semibold hover:bg-black/10">
-              see pricing
-            </Link>
-          </div>
-        </section>
+        <PremiumLock
+          signedIn={Boolean(user)}
+          next="/solve"
+          points={[
+            "a worked solution for each question of your paper, step by step",
+            "printed under the mark scheme on the teacher copy, never on the student copy",
+            `1 credit a question, and premium has ${AI_MONTHLY_CREDITS} credits a month`,
+            "questions that need a diagram are skipped. they still get their mark scheme",
+          ]}
+        />
       </div>
     );
   }
@@ -79,10 +70,10 @@ export default async function SolvePage({ searchParams }: { searchParams: Search
       ) : !chosen ? (
         <div className="rounded-3xl border border-dashed border-white/20 px-6 py-16 text-center">
           <p className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">no papers to solve yet</p>
-          <p className="mx-auto mt-2 max-w-md text-white/60">build a paper first, then come back here and the AI will solve it.</p>
+          <p className="mx-auto mt-2 max-w-md text-white/60">make a paper first, then come back and the AI will solve it.</p>
           <div className="mt-6 flex justify-center">
             <ButtonLink href="/generate" size="lg">
-              build a paper ✨
+              make a paper
             </ButtonLink>
           </div>
         </div>
