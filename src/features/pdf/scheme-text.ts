@@ -37,7 +37,10 @@ const NOISE: RegExp[] = [
   /^(?:answer|scheme)\s+marks?\s+(?:guidance|partial marks?|notes)\s*$/i,
   /^total\s*(?:for\s+question\s*\d*)?\s*[=:]?\s*(?:\[?\d{1,3}\]?)?\s*(?:marks?)?$/i,
   /^\[?total\]?\s*[=:]?\s*\[?\d{1,3}\]?$/i,
+  /^total\s+marks?\s*[=:]?\s*\[?\d{0,3}\]?$/i,
   /^marks?\s+guidance$/i,
+  // the header row of the next table, with that question's own words caught between the column names
+  /^question\b.{0,250}\bmark\s+number\b/i,
   /^[\s.\u2026\-\u2013_]*$/,
 ];
 
@@ -46,6 +49,20 @@ const GENERAL =
   /(?:although spellings|spellings? of syllabus|error carried forward|\becf\b.*principle|principle (?:should|must) be|presentation of mark scheme|list rule|generic marking|marking principle|marking instruction|abbreviations?\b|examiners? should|the examiner should|should not choose between|candidates? should be awarded|annotations?\b|throughout the mark scheme|if a candidate|if an incorrect answer|award marks (?:positively|as indicated)|(?:slashes|semi colons|content in the answer column)|mark scheme (?:is|should|must)|please remember to|marks? must be (?:awarded|given)|further guidance will be|how to (?:mark|award)|credit should not be|read the entire response|non-contradictory)/i;
 
 const isNoise = (t: string): boolean => NOISE.some((r) => r.test(t));
+
+/** A table header glued to the end of a row: "... Question Answer Additional guidance Mark number". */
+const HEADER_TAIL = /\s+Question\s+(?:(?:(?:Answer|Scheme|Additional guidance|Guidance|Indicative content|Mark|Marks|Notes|number)\s*)+$|.{0,200}?\bMark\s+Number\b.*$)/i;
+/** Marks written out at the end of a line ("... to mouth; 1mark"): the Marks column already has them. */
+const MARK_WORD_TAIL = /(?:\s+\d{1,2}marks?)+(?=(?:\s*\[\d{1,2}\])?$)/i;
+
+function trimLine(para: Para): Para {
+  // Word's bullet lives in the Symbol font's private area and would print as "?"
+  const p: Para = { ...para, runs: para.runs.map((r) => (r.k === "t" ? { ...r, s: r.s.replace(/\uf0b7/g, "\u2022") } : r)) };
+  if (!p.runs.every((r) => r.k === "t")) return p;
+  const t = plain(p);
+  const cut = t.replace(HEADER_TAIL, "").replace(MARK_WORD_TAIL, "").trim();
+  return cut === t ? p : { ...p, runs: parseText(cut, { codes: true }) };
+}
 
 /** A long paragraph of general guidance (not a row): it ends without a mark and uses the usual vocabulary. */
 function isGeneral(t: string, orig: string | null): boolean {
@@ -83,11 +100,15 @@ export function damageScore(text: string): number {
 
 const DAMAGED_AT = 0.45;
 
+/** Symbol-font glyphs the reader could not decode (brackets, roots, times signs). The bullet (U+F0B7) is harmless. */
+const lostSymbols = (text: string): boolean => (text.match(/[\ue000-\uf0b6\uf0b8-\uf8ff]/g)?.length ?? 0) >= 2;
+
 // ---------------------------------------------------------------------------------------------
 // Labels
 
 const ROMAN = /^\((?:i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii)\)$/i;
-const PART_RUN = "(?:\\([a-z]{1,4}\\))+";
+/** A part label: single letters and roman numerals only, so "(so)" or "(the)" at the start of a line is not one. */
+const PART_RUN = "(?:\\((?:[a-z]|ii|iii|iv|vi|vii|viii|ix|xi|xii)\\))+";
 
 type Line = { text: string; para: Para };
 
@@ -187,6 +208,8 @@ function splitLine(p: Para): { answer: Para | null; guidance: Para | null } {
 /** A short, clean line that can stand as a final answer when the working is unreadable. */
 function readable(t: string): boolean {
   if (t.length < 2 || t.length > 70 || damageScore(t) >= 0.15 || !/[a-z0-9]/i.test(t) || GUIDE_START.test(t) || isGeneral(t, null)) return false;
+  // a marker's method line ("M1 ...") is not an answer, and "15 2" or "AD 2" is maths that lost its root or power
+  if (/^(?:d{0,2}M|DM|A|B)\d\b/.test(t) || /(?:\b\d+|\b[A-Z]{1,2}) \d\b(?![.,]\d)/.test(t)) return false;
   const toks = t.split(/\s+/);
   // fragments of cut-up maths ("2 1", "marks)") are not answers; a word, a number with units or "x = 4" is
   return toks.some((x) => /[a-z]{3,}/i.test(x) || /\d[.,]?\d/.test(x)) || /=\s*[\u2212-]?\s*\d/.test(t);
@@ -203,7 +226,8 @@ export function schemeTextRows(paras: readonly Para[], o: TextOpts): TextScheme 
   let truncated = false;
   let dropped = 0;
   let lines: Line[] = [];
-  for (const p of paras) {
+  for (const raw of paras) {
+    const p = trimLine(raw);
     const text = plain(p);
     if (!text) continue;
     if (/^[\u2026.]{1,3}$/.test(text)) {
@@ -309,7 +333,9 @@ function buildRow(label: string, lines: Para[]): TextRow {
   const lostGuide = kept.length < guidance.length;
   guidance.splice(0, guidance.length, ...kept);
   const text = answer.map(plain).join(" ");
-  const damaged = damageScore(text) >= DAMAGED_AT || (answer.length > 0 && damageScore(guidance.map(plain).join(" ")) >= 0.7 && damageScore(text) >= 0.3);
+  // "2 2 M1 ...": the powers of a formula, left behind on their own in front of the line
+  const strayPowers = lines.some((p) => /^\d \d [A-Z]/.test(plain(p)));
+  const damaged = strayPowers || lostSymbols(lines.map(plain).join(" ")) || damageScore(text) >= DAMAGED_AT || (answer.length > 0 && damageScore(guidance.map(plain).join(" ")) >= 0.7 && damageScore(text) >= 0.3);
   if (damaged) {
     const finals = answer.filter((p) => readable(plain(p))).slice(-3);
     const note: Para = { runs: parseText(SEE_ORIGINAL, { i: true }) };

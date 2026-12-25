@@ -246,7 +246,7 @@ function textRows(item: RenderItem, number: number, g: Group, wholeMarks: number
   }));
   const last = rows[rows.length - 1];
   if (last && extra.length > 0) last.guidance = [...last.guidance, ...extra];
-  if (last && t.truncated) last.answer = [...last.answer, { runs: parseText(SEE_ORIGINAL_REST, { i: true }) }];
+  if (last && t.truncated && !t.rows[t.rows.length - 1]!.damaged) last.answer = [...last.answer, { runs: parseText(SEE_ORIGINAL_REST, { i: true }) }];
   return rows;
 }
 
@@ -262,6 +262,13 @@ function splitScheme(paras: Para[], extra: Para[], marks: number | null): Pick<S
   return { answer, marks: marksText(marks), guidance: [...guide, ...extra] };
 }
 
+/** No mark scheme is stored: the table still lists every part with its marks, and says so once. */
+function unavailableRows(item: RenderItem, number: number): SchemeRow[] {
+  const parts = item.parts.filter((p) => typeof p.marks === "number");
+  const list = parts.length > 0 ? parts.map((p) => ({ q: questionLabel(number, p.label, item.question_number), marks: p.marks })) : [{ q: String(number), marks: boardMarks(item) }];
+  return list.map((r, i) => ({ q: r.q, answer: [para(i === 0 ? "Mark scheme not available for this question." : "Not available.", { i: true })], marks: marksText(r.marks), guidance: [] }));
+}
+
 /** Rows of the mark scheme for one paper item. */
 export function buildSchemeBlock(item: RenderItem, number: number): SchemeBlock {
   const key = mcqKey(item);
@@ -275,7 +282,7 @@ export function buildSchemeBlock(item: RenderItem, number: number): SchemeBlock 
     rows = aiRows(item, number);
   } else {
     rows = boardRows(item, number);
-    if (rows.length === 0) rows = [{ q: String(number), answer: [para("Mark scheme not available for this question.", { i: true })], marks: "", guidance: [] }];
+    if (rows.length === 0) rows = unavailableRows(item, number);
   }
   // The notes follow the question's rows, so they can't be mistaken for part of the question above.
   if (ai) rows.push({ q: "", answer: [], guidance: [], marks: "", tone: "ai", note: [{ runs: parseText(AI_SCHEME_NOTE, { i: true }) }] });
