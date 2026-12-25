@@ -1,0 +1,68 @@
+import type { FileKind } from "./parse-name";
+
+/** Turning the bank's papers and the original PDFs into one tidy list per year. Pure. */
+export type BankPaper = { id: string; year: number; series: string; paper_number: string | null; variant: string | null; questions: number; marks: number };
+export type LibraryFile = { id: string; kind: FileKind; year: number; series: string; paper_number: string | null; variant: string | null; file_name: string };
+export type PaperEntry = { key: string; paper: string | null; variant: string | null; bank: BankPaper | null; files: LibraryFile[] };
+export type SessionEntry = { series: string; papers: PaperEntry[]; extras: LibraryFile[] };
+export type YearEntry = { year: number; sessions: SessionEntry[] };
+
+const SERIES_ORDER = ["Oct/Nov", "May/Jun", "Feb/Mar", "Jan"];
+const KIND_ORDER: FileKind[] = ["question_paper", "mark_scheme", "insert", "examiner_report", "grade_thresholds", "other"];
+const natural = (a: string | null, b: string | null) => (a ?? "").localeCompare(b ?? "", "en", { numeric: true });
+
+export function mergeYears(papers: readonly BankPaper[], files: readonly LibraryFile[]): YearEntry[] {
+  const years = new Map<number, Map<string, { papers: Map<string, PaperEntry>; extras: LibraryFile[] }>>();
+  const session = (year: number, series: string) => {
+    const y = years.get(year) ?? years.set(year, new Map()).get(year)!;
+    return y.get(series) ?? y.set(series, { papers: new Map(), extras: [] }).get(series)!;
+  };
+  const entry = (year: number, series: string, paper: string | null, variant: string | null) => {
+    const s = session(year, series);
+    const key = `${paper ?? ""}|${variant ?? ""}`;
+    return s.papers.get(key) ?? s.papers.set(key, { key, paper, variant, bank: null, files: [] }).get(key)!;
+  };
+  for (const p of papers) entry(p.year, p.series, p.paper_number, p.variant).bank = p;
+  for (const f of files) {
+    if (f.paper_number) entry(f.year, f.series, f.paper_number, f.variant).files.push(f);
+    else session(f.year, f.series).extras.push(f);
+  }
+  const byKind = (a: LibraryFile, b: LibraryFile) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || natural(a.file_name, b.file_name);
+  return [...years]
+    .sort((a, b) => b[0] - a[0])
+    .map(([year, sessions]) => ({
+      year,
+      sessions: [...sessions]
+        .sort((a, b) => SERIES_ORDER.indexOf(a[0]) - SERIES_ORDER.indexOf(b[0]))
+        .map(([series, s]) => ({
+          series,
+          papers: [...s.papers.values()].map((p) => ({ ...p, files: [...p.files].sort(byKind) })).sort((a, b) => natural(a.paper, b.paper) || natural(a.variant, b.variant)),
+          extras: [...s.extras].sort(byKind),
+        })),
+    }));
+}
+
+/** The name students use: Paper 42, Paper 1HR, WMA11. */
+export function paperName(code: string, paper: string | null, variant: string | null): string {
+  if (!paper) return "Paper";
+  if (/^W[A-Z]{2}\d{2}$/.test(paper)) return variant ? `${paper} (${variant})` : paper;
+  return `Paper ${paper}${/^\d{4}$/.test(code) || variant === "R" ? (variant ?? "") : variant ? ` (${variant})` : ""}`;
+}
+
+const SESSION_WORDS: Record<string, string> = { Jan: "January", "Feb/Mar": "February / March", "May/Jun": "May / June", "Oct/Nov": "October / November" };
+export const sessionName = (series: string) => SESSION_WORDS[series] ?? series;
+
+export type SubjectItem = { id: string; code: string; subject: string; qualId: string; qual: string; board: string; papers: number; files: number; years: string };
+
+/** Every word must be found somewhere in the name, code, level or board. */
+export function matchSubjects<T extends { code: string; subject: string; qual: string; board: string }>(items: readonly T[], query: string): T[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const alias = (w: string) => (w === "math" || w === "maths" ? "math" : w === "ict" ? "information and communication" : w === "cs" ? "computer science" : w);
+  return items.filter((i) => {
+    const hay = `${i.code} ${i.subject} ${i.qual} ${i.board}`.toLowerCase();
+    return words.every((w) => hay.includes(w) || hay.includes(alias(w)));
+  });
+}
+
+/** "Pearson Edexcel International GCSE" → "Edexcel International GCSE" */
+export const shortLevel = (name: string) => name.replace(/^Pearson /, "").replace(/ International AS & A Level$/, " AS & A Level");
