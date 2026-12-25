@@ -8,6 +8,19 @@ export function openPaperHref(syllabusId: string, p: OpenPaper): string {
   return `/generate?${q}`;
 }
 
+/**
+ * The builder address with every parameter it was opened with, in the same order. Sign-in sends people
+ * back here, so nothing in the link may be lost on the way.
+ */
+export function generateHref(params: Record<string, string | string[] | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    for (const v of Array.isArray(value) ? value : [value]) if (v !== undefined) q.append(key, v);
+  }
+  const text = q.toString();
+  return text ? `/generate?${text}` : "/generate";
+}
+
 type Params = { year?: string; session?: string; paper?: string; variant?: string };
 type Source = { year: number; sessionId: string; series: string | null; paper_number: string | null; variant: string | null };
 

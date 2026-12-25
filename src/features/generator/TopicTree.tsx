@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { Switch, inputCls } from "./ui";
 import { computeStates, describeSelection, kidsOf, searchTree, selectAll, toggleNode, type CheckState, type TopicMode, type TreeIndex } from "./tree";
 
 /** A checkbox that can show "some of the children are ticked". */
@@ -24,9 +25,13 @@ function Tick({ state, label, onChange, color }: { state: CheckState; label: str
   );
 }
 
+/** Short lists are quicker to read than to search. */
+const LONG_LIST = 25;
+
 /**
- * The topic tree: chapters open into topics and subtopics, a checkbox at every level, a live
- * question count on every node, search, select all / clear, and "only these" or "everything except".
+ * The topic tree: chapters start closed and open into topics and subtopics, with a checkbox and a live
+ * question count at every level. Nothing ticked means everything. The switch between "use only these" and
+ * "use everything except these" shows up once something is ticked, and the search only on long lists.
  */
 export function TopicTree({
   index,
@@ -87,27 +92,27 @@ export function TopicTree({
       <li key={id}>
         <div
           className={cn(
-            "flex items-center gap-2 rounded-2xl border px-2 py-1.5 transition-colors",
+            "flex items-center gap-2 rounded-2xl border pl-1 pr-3 transition-colors",
             state === "on" ? (mode === "include" ? "border-[var(--color-c2)] bg-[var(--color-c2)]/10" : "border-[var(--color-c3)]/60 bg-[var(--color-c3)]/[0.07]") : state === "partial" ? "border-white/25" : "border-white/10",
             c === 0 && state === "off" && "opacity-55",
           )}
           style={{ marginLeft: Math.min(level, 5) * 14 }}
         >
           {kids.length > 0 ? (
-            <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "hide" : "show"} topics in ${n.title}`} onClick={() => toggleOpen(id)} className="grid size-9 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10">
+            <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "hide" : "show"} topics in ${n.title}`} onClick={() => toggleOpen(id)} className="grid size-10 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/10">
               <span aria-hidden="true" className={cn("transition-transform", expanded && "rotate-90")}>›</span>
             </button>
           ) : (
-            <span className="size-9 shrink-0" aria-hidden="true" />
+            <span className="size-10 shrink-0" aria-hidden="true" />
           )}
-          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-1.5">
+          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-2.5">
             <Tick state={state} color={color} label={`${mode === "include" ? "use" : "skip"} ${n.title}`} onChange={() => onChange(toggleNode(index, checked, id))} />
             <span className={cn("min-w-0 flex-1 text-[15px] leading-snug", skipped && "line-through decoration-[var(--color-c3)]")}>
-              {n.code ? <span className="mr-1.5 font-mono text-xs text-white/40">{n.code}</span> : null}
+              {n.code ? <span className="mr-1.5 font-mono text-xs text-white/55">{n.code}</span> : null}
               {renderTitle(n.title)}
             </span>
           </label>
-          <span className={cn("label shrink-0 pr-1.5 tabular-nums", c > 0 ? "text-white/55" : "text-white/25")} aria-label={`${c} ${c === 1 ? "question" : "questions"}`}>
+          <span className={cn("shrink-0 text-[13px] tabular-nums", c > 0 ? "text-white/60" : "text-white/45")} aria-label={`${c} ${c === 1 ? "question" : "questions"}`}>
             {c}
           </span>
         </div>
@@ -116,45 +121,50 @@ export function TopicTree({
     );
   };
 
-  const modes: Array<{ id: TopicMode; label: string }> = [
-    { id: "include", label: "only these" },
-    { id: "exclude", label: "everything except these" },
-  ];
+  const long = index.nodes.length > LONG_LIST;
+  const hasKids = index.nodes.some((n) => kidsOf(index, n.id).length > 0);
+  const small = "min-h-10 rounded-full px-3 text-sm font-semibold text-white/75 underline-offset-4 hover:text-white hover:underline";
+  // two short columns on a laptop, so the chapters and the next question fit on one screen
+  const roots = found ? index.roots.filter((r) => found.visible.has(r)) : index.roots;
+  const half = roots.length >= 6 ? Math.ceil(roots.length / 2) : roots.length;
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="how ticks work" className="flex rounded-full bg-white/5 p-1">
-          {modes.map((m) => (
-            <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => onMode(m.id)} className={cn("rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors", mode === m.id ? "bg-white text-black" : "text-white/70 hover:text-white")}>
-              {m.label}
+      {any || mode === "exclude" ? (
+        <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Switch
+            label="what the ticks do"
+            value={mode}
+            onChange={onMode}
+            options={[
+              { id: "include", label: "use only these" },
+              { id: "exclude", label: "leave these out" },
+            ]}
+          />
+          {mode === "include" ? <button type="button" onClick={() => onChange(selectAll(index))} className={small}>tick all</button> : null}
+          {any ? <button type="button" onClick={() => onChange(new Set())} className={small}>clear</button> : null}
+          <p className="w-full text-sm text-white/65" aria-live="polite">your paper will use: {describeSelection(index, checked, mode)}</p>
+        </div>
+      ) : null}
+
+      {long ? (
+        <div className="mb-3 flex items-center gap-2">
+          <label htmlFor={`${uid}-q`} className="sr-only">search topics</label>
+          <input id={`${uid}-q`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="search topics" autoComplete="off" className={inputCls} />
+          {hasKids && !found ? (
+            <button type="button" onClick={() => setOpen(open.size > 0 ? new Set() : new Set(index.nodes.filter((n) => kidsOf(index, n.id).length > 0).map((n) => n.id)))} className={cn(small, "hidden shrink-0 sm:block")}>
+              {open.size > 0 ? "close all" : "open all"}
             </button>
-          ))}
-        </div>
-        <div className="ml-auto flex gap-2">
-          {mode === "include" ? (
-            <button type="button" onClick={() => onChange(selectAll(index))} className="label rounded-full border border-white/15 px-3 py-2 text-white/75 hover:border-white/40">select all</button>
           ) : null}
-          <button type="button" onClick={() => onChange(new Set())} disabled={!any} className="label rounded-full border border-white/15 px-3 py-2 text-white/75 hover:border-white/40 disabled:opacity-35">clear</button>
-          <button type="button" onClick={() => setOpen(open.size > 0 ? new Set() : new Set(index.nodes.filter((n) => kidsOf(index, n.id).length > 0).map((n) => n.id)))} className="label hidden rounded-full border border-white/15 px-3 py-2 text-white/75 hover:border-white/40 sm:block">
-            {open.size > 0 ? "collapse all" : "expand all"}
-          </button>
         </div>
-      </div>
+      ) : null}
 
-      <div className="mt-3">
-        <label htmlFor={`${uid}-q`} className="sr-only">search topics</label>
-        <input id={`${uid}-q`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="search topics…" autoComplete="off" className="h-11 w-full rounded-xl border border-white/15 bg-white/[0.04] px-3.5 text-[15px] text-white placeholder:text-white/35 focus:border-[var(--color-c6)] focus:outline-none focus:ring-4 focus:ring-[var(--color-c6)]/15" />
-      </div>
-
-      <p className="label mt-3 text-white/60" aria-live="polite">
-        {mode === "include" ? "using" : "skipping"}: {describeSelection(index, checked, mode)}
-      </p>
-
-      {found && found.visible.size === 0 ? (
-        <p className="mt-4 rounded-2xl bg-white/[0.04] px-4 py-3 text-sm text-white/65">nothing called “{query.trim()}”. try another word.</p>
+      {roots.length === 0 ? (
+        <p className="rounded-2xl bg-white/[0.04] px-4 py-3 text-sm text-white/65">nothing called &ldquo;{query.trim()}&rdquo;. try another word.</p>
       ) : (
-        <ul className="mt-3 space-y-1.5">{index.roots.map((r) => render(r, 0))}</ul>
+        <div className={cn("grid items-start gap-1.5", half < roots.length && "sm:grid-cols-2")}>
+          {[roots.slice(0, half), roots.slice(half)].map((column, i) => (column.length > 0 ? <ul key={i} className="min-w-0 space-y-1.5">{column.map((r) => render(r, 0))}</ul> : null))}
+        </div>
       )}
     </div>
   );

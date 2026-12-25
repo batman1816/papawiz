@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Head } from "@/features/generator/Head";
@@ -32,9 +32,9 @@ export default async function PapersPage() {
   const papers = (data ?? []) as unknown as Row[];
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
-      <Head label="my papers" color="var(--color-c1)" title="your stash" sticker="memo" actions={<ButtonLink href="/generate">build a paper ✨</ButtonLink>}>
-        every paper you&apos;ve built, newest first. open one to tweak it or grab the pdf.
+    <div className="mx-auto w-full max-w-6xl px-4 pb-16 md:px-6">
+      <Head tight small label="saved for you" color="var(--color-c1)" title="my papers" sticker="memo" actions={papers.length > 0 ? <ButtonLink href="/generate" size="lg">make a paper</ButtonLink> : null}>
+        every paper you&apos;ve made, newest first. open one to change it, or download the PDF.
       </Head>
       {error ? (
         <p role="alert" className="rounded-2xl border border-[var(--color-c3)]/40 bg-[var(--color-c3)]/10 px-4 py-3 text-sm text-[#ffb3b3]">
@@ -43,9 +43,9 @@ export default async function PapersPage() {
       ) : papers.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-white/20 px-6 py-16 text-center">
           <p className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">no papers yet</p>
-          <p className="mx-auto mt-2 max-w-md text-white/60">build your first one in under a minute. free, no cap.</p>
+          <p className="mx-auto mt-2 max-w-md text-white/60">pick a subject, press make my paper, and it is saved here.</p>
           <div className="mt-6 flex justify-center">
-            <ButtonLink href="/generate" size="lg">build a paper ✨</ButtonLink>
+            <ButtonLink href="/generate" size="lg">make a paper</ButtonLink>
           </div>
         </div>
       ) : (
@@ -69,7 +69,8 @@ export default async function PapersPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <ButtonLink href={`/papers/${p.id}`} size="sm">open</ButtonLink>
+                  <ButtonLink href={`/papers/${p.id}`} variant="white" aria-label={`open ${p.title}`}>open</ButtonLink>
+                  <a href={`/papers/${p.id}/pdf?copy=student&download=1`} className={buttonClass("secondary")} aria-label={`download ${p.title} as a PDF`}>download</a>
                   <PaperListActions id={p.id} title={p.title} />
                 </div>
               </li>
