@@ -38,5 +38,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(`/login?confirmed=1&next=${encodeURIComponent(next)}`, url.origin));
   }
 
-  return NextResponse.redirect(new URL(`/login?error=callback`, url.origin));
+  return NextResponse.redirect(new URL(`/login?error=callback&next=${encodeURIComponent(next)}`, url.origin));
 }

@@ -3,12 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Notice } from "@/components/ui/misc";
 import { AuthHeading } from "@/features/auth/AuthHeading";
-import { GoogleButton, OrDivider, SignupForm } from "@/features/auth/forms";
+import { GoogleButton, SignupForm } from "@/features/auth/forms";
 import { getAuthProviders, getUser } from "@/lib/auth";
 import { first, type SearchParams } from "@/lib/search-params";
 import { safeNext } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Create a free account" };
+export const metadata: Metadata = { title: "Create a free account", description: "Make a free PapaWiz account to build and save exam papers from real past-paper questions." };
 
 export default async function SignupPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
@@ -18,21 +18,20 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
 
   return (
     <>
-      <AuthHeading eyebrow="free forever" title="start free" sticker="rocket">
-        build as many exam papers as you want. no card, no cap.
+      <AuthHeading eyebrow="free account" title="start free" sticker="rocket">
+        make, save and download exam papers. no card needed.
       </AuthHeading>
       {!providers.signupOpen ? (
         <Notice tone="warn" className="mb-4">
-          sign-ups are paused for a sec. come back soon.
+          new sign-ups are paused at the moment. please try again later.
         </Notice>
       ) : null}
-      <GoogleButton enabled={providers.google} next={next} label="sign up with google" />
-      <OrDivider />
+      <GoogleButton enabled={providers.google} next={next} />
       <SignupForm next={next} />
-      <p className="mt-8 border-t border-line pt-6 text-sm text-muted">
-        already in?{" "}
-        <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-medium text-accent hover:underline">
-          sign in →
+      <p className="mt-5 border-t border-line pt-4 text-sm text-muted">
+        already have an account?{" "}
+        <Link href={`/login?next=${encodeURIComponent(next)}`} className="inline-block py-2 font-medium text-accent underline underline-offset-2">
+          sign in
         </Link>
       </p>
     </>

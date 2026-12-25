@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage } from "@/features/legal/LegalPage";
 
-export const metadata: Metadata = { title: "Copyright and takedown" };
+export const metadata: Metadata = { title: "Copyright and takedown", description: "How rights holders ask PapaWiz to remove content." };
 
 export default function CopyrightPage() {
   return (

@@ -37,6 +37,9 @@ export default async function NewCheckPage() {
       .limit(100),
   ]);
 
+  // a failed read must not look like "you have no papers": show the error page instead
+  if (papers.error) throw new Error(papers.error.message);
+
   const boards: PickBoard[] = catalog.map((b) => ({
     id: b.id,
     short: b.short_name ?? b.name,
