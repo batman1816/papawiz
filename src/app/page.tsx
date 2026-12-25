@@ -1,41 +1,55 @@
-import { AccountMenu } from "@/components/site/AccountMenu";
+import type { Metadata } from "next";
 import { SiteFooter } from "@/components/site/SiteFooter";
-import { BoardsChapter } from "@/features/landing/BoardsChapter";
+import { SiteHeader } from "@/components/site/SiteHeader";
 import { BuildDemo } from "@/features/landing/BuildDemo";
-import { ChapterNav } from "@/features/landing/ChapterNav";
-import { FreeChapter } from "@/features/landing/FreeChapter";
-import { Hero } from "@/features/landing/Hero";
-import { StickerPlay } from "@/features/landing/StickerPlay";
-import { SubjectGrid } from "@/features/landing/SubjectGrid";
-import { TabChaos } from "@/features/landing/TabChaos";
-import { WizardChapter } from "@/features/landing/WizardChapter";
-import { YourTurn } from "@/features/landing/YourTurn";
+import { Faq } from "@/features/landing/Faq";
+import { homeFaq } from "@/features/landing/faq";
+import { Hero, type HeroFact } from "@/features/landing/Hero";
+import { LastCall } from "@/features/landing/LastCall";
+import { Plans } from "@/features/landing/Plans";
+import { homeJsonLd } from "@/features/landing/structured-data";
+import { SubjectPicker } from "@/features/landing/SubjectPicker";
+import { catalogFacts, subjectLevels } from "@/features/landing/subjects";
+import { ThreeThings } from "@/features/landing/ThreeThings";
 import { getUser } from "@/lib/auth";
-import { getCatalog, getPublicSettings } from "@/lib/public-data";
+import { getCatalog, getPublicSettings, getPublicStats } from "@/lib/public-data";
+
+export const metadata: Metadata = {
+  title: { absolute: "PapaWiz: Cambridge and Edexcel past papers, and your own exam papers" },
+  description:
+    "Find real Cambridge and Pearson Edexcel past papers by subject and year, or mix their questions into an exam paper of your own with its mark scheme. Free.",
+  alternates: { canonical: "/" },
+};
+
+const count = (n: number) => n.toLocaleString("en-US");
 
 export default async function Home() {
-  const [user, catalog, settings] = await Promise.all([getUser(), getCatalog(), getPublicSettings()]);
+  const [user, catalog, settings, stats] = await Promise.all([getUser(), getCatalog(), getPublicSettings(), getPublicStats()]);
+  const levels = subjectLevels(catalog);
+  const have = catalogFacts(catalog);
+  const faq = homeFaq({ prices: settings.prices, facts: have });
+  const facts: HeroFact[] = stats
+    ? [
+        { value: count(stats.questions), label: "real questions" },
+        { value: count(stats.papers), label: "past papers" },
+        ...(have ? [{ value: String(have.subjects), label: "subjects" }] : []),
+      ]
+    : [];
+
   return (
     <>
-      <a
-        href="#build"
-        className="label sr-only z-[60] rounded bg-white px-3 py-2 text-black focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
-      >
-        skip to the demo
-      </a>
-      <ChapterNav account={user ? <AccountMenu email={user.email} compact /> : undefined} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: homeJsonLd(faq) }} />
+      <SiteHeader />
       <main id="main">
-        <Hero />
-        <TabChaos />
+        <Hero facts={facts} />
+        <ThreeThings years={have?.years ?? []} />
         <BuildDemo />
-        <FreeChapter monthly={settings.prices.premium.monthly} yearly={settings.prices.premium.yearly} />
-        <WizardChapter />
-        <BoardsChapter />
-        <SubjectGrid catalog={catalog} />
-        <YourTurn />
+        {levels.length ? <SubjectPicker levels={levels} /> : null}
+        <Plans prices={settings.prices} signedIn={Boolean(user)} />
+        <Faq items={faq} />
+        <LastCall />
       </main>
       <SiteFooter />
-      <StickerPlay />
     </>
   );
 }

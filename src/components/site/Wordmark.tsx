@@ -5,7 +5,7 @@ export function Wordmark({ className, href = "/" }: { className?: string; href?:
   return (
     <Link
       href={href}
-      className={cn("shrink-0 font-display text-xl font-extrabold tracking-[-0.06em] text-white md:text-2xl", className)}
+      className={cn("inline-flex min-h-11 shrink-0 items-center font-display text-xl font-extrabold tracking-[-0.06em] text-white md:text-2xl", className)}
       aria-label="papawiz home"
     >
       papawiz<span className="text-c6">.</span>

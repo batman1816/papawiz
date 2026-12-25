@@ -1,117 +1,64 @@
 import Link from "next/link";
-import { accountMenuItems, canUse, displayName, initialOf, isPremiumAccount } from "@/features/account/tools";
-import { getAccount, getUser, isStaff } from "@/lib/auth";
 import { ButtonLink } from "@/components/ui/button";
+import { getUser } from "@/lib/auth";
 import { AccountMenu } from "./AccountMenu";
-import { AccountMenuBody } from "./AccountMenuBody";
 import { DisclosureMenu } from "./DisclosureMenu";
+import { NavLinks } from "./NavLinks";
 import { Wordmark } from "./Wordmark";
 
-const nav = [
-  { href: "/generate", label: "build a paper", color: "var(--color-c2)" },
-  { href: "/past-papers", label: "past papers", color: "var(--color-c1)" },
-  { href: "/account#ai", label: "AI tools", color: "var(--color-c6)" },
-  { href: "/pricing", label: "pricing", color: "var(--color-c4)" },
-];
-
-const mobileItem = "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm hover:bg-white/5";
-
+/** The one header, on every page including the home page. */
 export async function SiteHeader() {
   const user = await getUser();
-  // One my_account read, cached for the whole request (pages call getAccount too).
-  const account = user ? await getAccount() : null;
-  const name = user ? displayName(account, user.email) : "";
-  const premium = isPremiumAccount(account);
-  const staff = isStaff(account);
-  const entitled = canUse(account, "ai.answers") || canUse(account, "ai.generate") || canUse(account, "ai.grading");
-  const items = accountMenuItems({ premium, staff });
-  const body = user ? <AccountMenuBody name={name} email={account?.email ?? user.email} premium={premium} entitled={entitled} items={items} /> : null;
-
   return (
-    <header className="sticky top-0 z-40 border-b border-white/5 bg-black/70 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-black/85 backdrop-blur-md">
       <a
         href="#main"
         className="label sr-only z-[60] rounded bg-white px-3 py-2 text-black focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
       >
         skip to content
       </a>
-      <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-6 px-4 md:h-[72px] md:px-6">
-        <Wordmark />
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-          {nav.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="group flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium text-white/70 transition-colors hover:bg-white/5 hover:text-white"
-            >
-              <span className="size-1.5 rounded-full" style={{ background: item.color }} aria-hidden="true" />
-              {item.label}
-            </Link>
-          ))}
+      <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-2 px-4 md:h-[72px] md:px-6">
+        <Wordmark className="mr-auto md:mr-4" />
+        <nav aria-label="Main" className="mr-auto hidden items-center md:flex">
+          <NavLinks variant="bar" />
         </nav>
-        <div className="ml-auto hidden items-center gap-2 md:flex">
-          {user ? (
-            <>
-              <AccountMenu email={user.email} />
-              <ButtonLink href="/generate" size="sm">
-                new paper ✨
-              </ButtonLink>
-            </>
-          ) : (
-            <>
-              <ButtonLink href="/login" variant="ghost" size="sm">
-                sign in
-              </ButtonLink>
-              <ButtonLink href="/signup" size="sm">
-                start free
-              </ButtonLink>
-            </>
-          )}
-        </div>
+
+        {user ? (
+          <AccountMenu email={user.email} compact />
+        ) : (
+          <>
+            <ButtonLink href="/login" variant="ghost" className="max-md:hidden">
+              sign in
+            </ButtonLink>
+            <ButtonLink href="/signup" variant="white" className="max-md:px-4">
+              start free
+            </ButtonLink>
+          </>
+        )}
+
         <DisclosureMenu
-          className="ml-auto md:hidden"
+          className="md:hidden"
           label="Menu"
-          summaryClassName="label flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-white/85"
+          summaryClassName="flex h-11 items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-4 text-sm font-semibold text-white"
           summary={
             <>
-              {user ? (
-                <span className="grid size-5 place-items-center rounded-full bg-c6 text-[11px] font-extrabold text-black" aria-hidden="true">
-                  {initialOf(name)}
-                </span>
-              ) : null}
-              menu
-              <svg viewBox="0 0 12 12" className="size-3 transition-transform group-open:rotate-180" aria-hidden="true">
-                <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M2 5h12M2 11h12" className="group-open:hidden" />
+                <path d="m3.5 3.5 9 9m0-9-9 9" className="hidden group-open:block" />
               </svg>
+              menu
             </>
           }
-          panelClassName="w-[min(18rem,calc(100vw-2rem))]"
+          panelClassName="w-[min(20rem,calc(100vw-2rem))]"
         >
-          {user ? (
-            <div className="px-1 pb-2 pt-1">
-              <ButtonLink href="/generate" size="md" className="w-full">
-                new paper ✨
-              </ButtonLink>
-            </div>
-          ) : null}
-          <nav aria-label="Main (mobile)">
-            {nav.map((item) => (
-              <Link key={item.href} href={item.href} className={mobileItem}>
-                <span className="size-1.5 rounded-full" style={{ background: item.color }} aria-hidden="true" />
-                {item.label}
-              </Link>
-            ))}
+          <nav aria-label="Main">
+            <NavLinks variant="list" />
           </nav>
-          <div className="my-2 h-px bg-white/10" />
-          {user ? (
-            body
-          ) : (
+          {user ? null : (
             <>
-              <Link href="/login" className="block rounded-xl px-3 py-2.5 text-sm hover:bg-white/5">
+              <div className="my-2 h-px bg-white/10" />
+              <Link href="/login" className="flex min-h-12 items-center rounded-xl px-4 text-[17px] font-semibold text-white/70 hover:bg-white/5 hover:text-white">
                 sign in
-              </Link>
-              <Link href="/signup" className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-accent hover:bg-white/5">
-                start free →
               </Link>
             </>
           )}
