@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ButtonLink } from "@/components/ui/button";
 import { getAccount, hasEntitlement, isStaff, requireUser } from "@/lib/auth";
-import { getCatalog } from "@/lib/public-data";
+import { requireCatalog } from "@/lib/public-data";
 import { createClient } from "@/lib/supabase/server";
 import { Head } from "@/features/generator/Head";
 import { formatDate } from "@/features/papers/format";
@@ -28,7 +28,7 @@ export default async function NewCheckPage() {
 
   const supabase = await createClient();
   const [catalog, papers] = await Promise.all([
-    getCatalog(),
+    requireCatalog(),
     supabase
       .from("generated_papers")
       .select("id, title, total_marks, created_at, generated_paper_items(count)")

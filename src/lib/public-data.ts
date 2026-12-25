@@ -83,6 +83,13 @@ export async function getCatalog(): Promise<CatalogBoard[]> {
   }
 }
 
+/** For pages that are useless without the subject list: a failed read shows the "try again" page, not an empty list. */
+export async function requireCatalog(): Promise<CatalogBoard[]> {
+  const catalog = await getCatalog();
+  if (catalog.length === 0) throw new Error("catalog unavailable");
+  return catalog;
+}
+
 export async function getPublicStats(): Promise<PublicStats | null> {
   try {
     return await cachedStats();
