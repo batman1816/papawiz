@@ -49,7 +49,7 @@ export default async function PapersPage() {
           </div>
         </div>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="grid grid-cols-1 gap-3">
           {papers.map((p) => {
             const syl = p.syllabus_versions?.syllabuses;
             const count = p.generated_paper_items[0]?.count ?? 0;

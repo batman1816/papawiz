@@ -47,7 +47,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Sear
         {account?.pending_request ? <PendingRequestCard request={account.pending_request} methods={settings.payment.methods} back="/account" compact /> : null}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <LatestPapers papers={latest.error ? null : ((latest.data ?? []) as LatestPaper[])} />
         <PlanCard account={account} credits={credits} />
         <AiHelpCard account={account} />

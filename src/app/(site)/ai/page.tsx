@@ -25,7 +25,7 @@ export default async function AiPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-16 md:px-6">
-      <Head tight small label="part of premium" color="var(--color-c6)" title="AI help" sticker="robot">
+      <Head tight small label="part of premium" color="var(--color-c6)" title="AI help" sticker="brain">
         mark your work, see how it&apos;s done, and practise what you got wrong.
       </Head>
 
@@ -38,7 +38,7 @@ export default async function AiPage() {
         </div>
       ) : null}
 
-      <ul className="grid gap-4 md:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {AI_TOOLS.map((t, i) => {
           const locked = Boolean(user) && !canUse(account, t.feature);
           const variant = i === 0 ? "primary" : "secondary"; // one main button a screen

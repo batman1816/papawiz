@@ -24,10 +24,10 @@ describe("account menu", () => {
     expect(staff).not.toContain("/upgrade");
     expect(staff).toContain("/admin");
   });
-  it("stays short and repeats nothing from the main menu", () => {
+  it("stays short, with one AI help link instead of each AI tool", () => {
     const hrefs = accountMenuItems({ premium: true, staff: false }).map((i) => i.href);
-    expect(hrefs).toEqual(["/account", "/papers", "/account/settings"]);
-    for (const h of ["/past-papers", "/generate", "/ai", "/pricing"]) expect(hrefs).not.toContain(h);
+    expect(hrefs).toEqual(["/account", "/papers", "/ai", "/account/settings"]);
+    for (const h of ["/past-papers", "/generate", "/pricing", "/check", "/solve", "/ai-questions"]) expect(hrefs).not.toContain(h);
   });
 });
 

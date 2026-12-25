@@ -29,7 +29,7 @@ export type Tool = {
 /** The three AI tools, in the order a student meets them. Used on /ai and, in short form, on /account. */
 export const AI_TOOLS: readonly Tool[] = [
   { key: "check", title: "check my answers", blurb: "take photos of your finished paper and get a mark for each question, why you lost marks, and what to practise.", href: "/check", cta: "check my answers", tone: "c2", sticker: "check", feature: "ai.grading", cost: "3 credits a paper" },
-  { key: "solve", title: "worked solutions", blurb: "pick one of your papers and get step-by-step solutions added to its teacher copy.", href: "/solve", cta: "get worked solutions", tone: "c4", sticker: "bulb", feature: "ai.answers", cost: "1 credit a question" },
+  { key: "solve", title: "worked solutions", blurb: "pick one of your papers and get step-by-step solutions added to its teacher copy.", href: "/solve", cta: "get worked solutions", tone: "c4", sticker: "pencil", feature: "ai.answers", cost: "1 credit a question" },
   { key: "similar", title: "similar questions", blurb: "pick a past-paper question and get new ones that test the same skill, with answers.", href: "/ai-questions", cta: "get similar questions", tone: "c6", sticker: "crystal", feature: "ai.generate", cost: "1 credit a new question" },
 ];
 
@@ -52,11 +52,12 @@ export function canUse(account: Account | null, feature: string | undefined): bo
 
 export type MenuItem = { href: string; label: string; hint?: string };
 
-/** Short on purpose: the main menu already has past papers, make a paper, AI help and pricing. */
+/** Short on purpose: past papers, make a paper and pricing are in the main menu, and the AI tools share one page. */
 export function accountMenuItems(opts: { premium: boolean; staff: boolean }): MenuItem[] {
   const items: MenuItem[] = [
     { href: "/account", label: "my account" },
     { href: "/papers", label: "my papers" },
+    { href: "/ai", label: "AI help" },
     { href: "/account/settings", label: "settings" },
   ];
   if (!opts.premium) items.push({ href: "/upgrade", label: "get premium" });
