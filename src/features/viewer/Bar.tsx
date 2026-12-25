@@ -14,8 +14,8 @@ import { Tip, ToolButton, toolClass } from "./ToolButton";
  *   below 640px  only the mark scheme and "more" are left
  */
 const WORD = "hidden @[1120px]:inline";
-const MID = "hidden @[640px]:inline-flex";
-const WIDE = "hidden @[840px]:inline-flex";
+const MID = "@max-[640px]:hidden";
+const WIDE = "@max-[840px]:hidden";
 
 /** Tools that arrive with a later step. Editors see them switched off, students don't see them at all. */
 const LATER: Array<{ icon: IconName; label: string; step: number; at: string; word?: string }> = [
