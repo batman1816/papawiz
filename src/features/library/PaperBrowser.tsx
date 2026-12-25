@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { openPaperHref } from "@/features/generator/open-paper";
 import { cn } from "@/lib/cn";
 import { paperName, sessionName, type LibraryFile, type YearEntry } from "./merge";
 import { KIND_LABEL } from "./parse-name";
 
 const pill = "inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors";
 
-/** Year buttons, then that year's papers. One year at a time keeps the page short. */
-export function PaperBrowser({ code, syllabusId, years, initialYear }: { code: string; syllabusId: string; years: YearEntry[]; initialYear: number }) {
+/** Year buttons, then that year's papers. Each one opens the original PDF, nothing else. One year at a time keeps the page short. */
+export function PaperBrowser({ code, years, initialYear }: { code: string; years: YearEntry[]; initialYear: number }) {
   const [year, setYear] = useState(initialYear);
   const current = years.find((y) => y.year === year) ?? years[0];
   if (!current) return <p role="status" className="rounded-2xl bg-white/[0.04] px-5 py-8 text-center text-white/70">no papers here yet.</p>;
@@ -41,17 +40,9 @@ export function PaperBrowser({ code, syllabusId, years, initialYear }: { code: s
                 const name = paperName(code, p.paper, p.variant);
                 return (
                   <li key={p.key} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                    <div>
-                      <h3 className="text-lg font-bold">{name}</h3>
-                      <p className="text-sm text-white/60">{p.bank ? `${p.bank.questions} questions · ${p.bank.marks} marks` : "original PDF"}</p>
-                    </div>
+                    <h3 className="text-lg font-bold">{name}</h3>
                     <div className="flex flex-wrap gap-2">
                       {p.files.map((f) => <FileLink key={f.id} file={f} context={`${name}, ${sessionName(s.series)} ${current.year}`} />)}
-                      {p.bank ? (
-                        <Link prefetch={false} href={openPaperHref(syllabusId, { year: current.year, series: s.series, paper: p.paper, variant: p.variant })} aria-label={`practise ${name}, ${sessionName(s.series)} ${current.year}`} className={cn(pill, "bg-white text-black hover:bg-c1")}>
-                          practise or print
-                        </Link>
-                      ) : null}
                     </div>
                   </li>
                 );
@@ -72,7 +63,7 @@ export function PaperBrowser({ code, syllabusId, years, initialYear }: { code: s
 
 function FileLink({ file, context }: { file: LibraryFile; context: string }) {
   return (
-    <Link prefetch={false} href={`/past-papers/file/${file.id}`} aria-label={`${KIND_LABEL[file.kind]}, ${context}`} className={cn(pill, "border border-white/20 text-white/90 hover:bg-white/10")}>
+    <Link prefetch={false} href={`/past-papers/file/${file.id}`} aria-label={`${KIND_LABEL[file.kind]}, ${context}`} className={cn(pill, file.kind === "question_paper" ? "bg-white text-black hover:bg-white/85" : "border border-white/20 text-white/90 hover:bg-white/10")}>
       {KIND_LABEL[file.kind]}
     </Link>
   );

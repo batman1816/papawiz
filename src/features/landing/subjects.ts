@@ -1,6 +1,6 @@
 import type { CatalogBoard } from "@/lib/public-data";
 
-export type SubjectRow = { code: string; name: string };
+export type SubjectRow = { id: string; code: string; name: string };
 export type SubjectList = { key: string; board: string; name: string; rows: SubjectRow[] };
 export type SubjectLevel = { key: string; label: string; lists: SubjectList[] };
 
@@ -30,7 +30,7 @@ export function subjectLevels(catalog: CatalogBoard[]): SubjectLevel[] {
         key: q.id,
         board: q.board,
         name: q.name.replace(/^(Cambridge|Pearson Edexcel)\s+/i, ""),
-        rows: q.syllabuses.filter((s) => s.questions > 0).map((s) => ({ code: s.code, name: shortTitle(s.title) })),
+        rows: q.syllabuses.filter((s) => s.questions > 0).map((s) => ({ id: s.id, code: s.code, name: shortTitle(s.title) })),
       }))
       .filter((l) => l.rows.length > 0),
   })).filter((l) => l.lists.length > 0);

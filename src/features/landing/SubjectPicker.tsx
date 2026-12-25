@@ -6,8 +6,9 @@ import { cn } from "@/lib/cn";
 import { Section } from "./Section";
 import type { SubjectLevel } from "./subjects";
 
-/** One level at a time, laid out like a contents page: name, dots, code. Every link is in the HTML for search engines. */
-export function SubjectPicker({ levels }: { levels: SubjectLevel[] }) {
+/** One level at a time, laid out like a contents page: name, dots, code. Every link is in the HTML for search engines.
+    A subject opens its past papers, or the paper maker while it has no original PDFs yet. */
+export function SubjectPicker({ levels, withPapers }: { levels: SubjectLevel[]; withPapers: string[] }) {
   const [open, setOpen] = useState(levels[0]?.key);
   return (
     <Section
@@ -39,7 +40,7 @@ export function SubjectPicker({ levels }: { levels: SubjectLevel[] }) {
               <ul className={cn(l.lists.length === 1 && "gap-x-12 md:columns-2")}>
                 {list.rows.map((r) => (
                   <li key={r.code} className="break-inside-avoid">
-                    <Link prefetch={false} href={`/past-papers/${r.code}`} className="group flex min-h-11 items-center gap-3 text-[17px] md:min-h-10 font-semibold text-white/90 hover:text-c1">
+                    <Link prefetch={false} href={withPapers.includes(r.id) ? `/past-papers/${r.code}` : `/generate?syllabus=${r.id}`} className="group flex min-h-11 items-center gap-3 text-[17px] md:min-h-10 font-semibold text-white/90 hover:text-c1">
                       {r.name}
                       <span aria-hidden="true" className="leader" />
                       <span className="text-[15px] font-medium tabular-nums text-white/65 group-hover:text-c1">{r.code}</span>

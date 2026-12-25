@@ -1,15 +1,12 @@
 import type { MetadataRoute } from "next";
-import { getCatalog } from "@/lib/public-data";
+import { getSubjects } from "@/features/library/data";
 import { SITE } from "@/lib/site";
 
 export const revalidate = 3600;
 
 /** Public pages only: nothing that just redirects to sign-in. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const codes = new Set<string>();
-  for (const board of await getCatalog()) {
-    for (const q of board.qualifications) for (const s of q.syllabuses) if (s.questions > 0) codes.add(s.code);
-  }
+  const codes = new Set((await getSubjects())?.map((s) => s.code));
   const page = (path: string, priority: number, changeFrequency: "weekly" | "monthly") => ({ url: `${SITE.url}${path}`, priority, changeFrequency });
   return [
     page("", 1, "weekly"),

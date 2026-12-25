@@ -95,7 +95,7 @@ export function ThreeThings({ years }: { years: number[] }) {
           tone="bg-c1"
           title="past papers"
           tag="free"
-          text="Pick your subject, pick a year, and practise the paper."
+          text="Pick your subject, pick a year, and open the real paper."
           picture={<YearsPicture years={years.length >= 3 ? years.slice(-5) : [2021, 2022, 2023, 2024, 2025]} />}
           href="/past-papers"
           cta="find past papers"

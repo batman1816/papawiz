@@ -83,6 +83,8 @@ Free tiers only · Gen Z look everywhere · sign in to build papers · one Premi
 
 The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch `old-site-2026-12-25` (never delete), `docs/RESTORE.md`.
 
+- Past papers (owner, 25 Dec): show the paper as it is, no options such as practise or make a paper. Only subjects with original PDFs
+  are listed, so the section is empty until the owner sends the Drive link. On the home page a subject without PDFs opens the paper maker.
 - Slow public lists (subjects, topics, paper lists, counts) are answered from `read_cache` (migration 050). pg_cron job
   `refresh-read-cache` rebuilds it every 10 minutes when the question bank changed: new approvals show up after up to 15 minutes.
 - Written questions with real mark scheme rows: 6,806 of 9,060. `ms_crops.py run --missing` continues.

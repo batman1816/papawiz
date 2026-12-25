@@ -7,6 +7,7 @@ How to go back, newest first. Every version of the site stays on Vercel, so goin
 
 | Name | When (UTC) | Commit | Vercel deployment | What it was |
 |---|---|---|---|---|
+| papers-as-they-are | 2026-12-25 | the commit "Past papers open as the original PDF only" | see Vercel | Past papers show only original PDFs, no practise or make-a-paper buttons. To get those buttons back, restore marking-backup |
 | marking-backup | 2026-12-25 10:54 | de89985 | dpl_5LWfKs3f6rs8fHxjdPKf9SxZWbYk | Easier site plus a third free image model for photo marking |
 | easy-site | 2026-12-25 10:28 | 39cc269 | dpl_Bw4PELU9brn5YywuTRaX8rmdjYgA | The easier site: new home page and menu, past papers library with Google Drive, one-page paper maker, simple account, AI help page, cleaner prints (migrations 045, 048, 049, 050) |
 | past-papers | 2026-12-22 18:02 | 8cabdcc | dpl_DjPGAYDRFFPpf7XY8H6jVjnMQjfg | Past papers section, fast subject list (migration 044) |

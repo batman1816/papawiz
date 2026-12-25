@@ -11,6 +11,7 @@ import { homeJsonLd } from "@/features/landing/structured-data";
 import { SubjectPicker } from "@/features/landing/SubjectPicker";
 import { catalogFacts, subjectLevels } from "@/features/landing/subjects";
 import { ThreeThings } from "@/features/landing/ThreeThings";
+import { getSubjects } from "@/features/library/data";
 import { getUser } from "@/lib/auth";
 import { getCatalog, getPublicSettings, getPublicStats } from "@/lib/public-data";
 
@@ -24,14 +25,14 @@ export const metadata: Metadata = {
 const count = (n: number) => n.toLocaleString("en-US");
 
 export default async function Home() {
-  const [user, catalog, settings, stats] = await Promise.all([getUser(), getCatalog(), getPublicSettings(), getPublicStats()]);
+  const [user, catalog, settings, stats, subjects] = await Promise.all([getUser(), getCatalog(), getPublicSettings(), getPublicStats(), getSubjects()]);
   const levels = subjectLevels(catalog);
   const have = catalogFacts(catalog);
   const faq = homeFaq({ prices: settings.prices, facts: have });
   const facts: HeroFact[] = stats
     ? [
         { value: count(stats.questions), label: "real questions" },
-        { value: count(stats.papers), label: "past papers" },
+        { value: count(stats.papers), label: "papers covered" },
         ...(have ? [{ value: String(have.subjects), label: "subjects" }] : []),
       ]
     : [];
@@ -44,7 +45,7 @@ export default async function Home() {
         <Hero facts={facts} />
         <ThreeThings years={have?.years ?? []} />
         <BuildDemo />
-        {levels.length ? <SubjectPicker levels={levels} /> : null}
+        {levels.length ? <SubjectPicker levels={levels} withPapers={(subjects ?? []).map((s) => s.id)} /> : null}
         <Plans prices={settings.prices} signedIn={Boolean(user)} />
         <Faq items={faq} />
         <LastCall />

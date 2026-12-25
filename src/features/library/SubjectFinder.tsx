@@ -60,7 +60,7 @@ export function SubjectFinder({ subjects, initialQuery = "" }: { subjects: Subje
                     <Link href={`/past-papers/${s.code}`} prefetch={false} className="group flex h-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0d0d0d] px-4 py-3.5 transition-colors hover:border-c1 focus-visible:border-c1">
                       <span className="min-w-0">
                         <span className="block font-display text-lg font-extrabold lowercase leading-tight tracking-[-0.02em]">{s.subject}</span>
-                        <span className="mt-0.5 block text-sm text-white/60">{s.code}{s.years ? ` · ${s.years}` : ""}</span>
+                        <span className="mt-0.5 block text-sm text-white/60">{s.code}</span>
                       </span>
                       <span aria-hidden="true" className="text-white/40 transition-transform group-hover:translate-x-1 group-hover:text-c1">→</span>
                     </Link>

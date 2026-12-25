@@ -10,7 +10,7 @@ import { first, type SearchParams } from "@/lib/search-params";
 
 export const metadata: Metadata = {
   title: "Past papers",
-  description: "Cambridge and Pearson Edexcel past papers by subject and year. Practise any paper online or print it, free.",
+  description: "Cambridge and Pearson Edexcel past papers by subject and year. Open or download the original PDFs, free.",
   alternates: { canonical: "/past-papers" },
 };
 
@@ -32,10 +32,12 @@ export default async function PastPapersPage({ searchParams }: { searchParams: S
         small
         actions={canAdd ? <ButtonLink href="/admin/papers" variant="secondary">add papers</ButtonLink> : null}
       >
-        pick your subject, then the year.
+        {subjects?.length === 0 ? null : "pick your subject, then the year."}
       </Head>
       {subjects === null ? (
         <Notice tone="danger" role="alert">we couldn&apos;t load the subjects just now. refresh in a minute.</Notice>
+      ) : subjects.length === 0 ? (
+        <p role="status" className="max-w-2xl rounded-2xl bg-white/[0.04] px-5 py-8 text-lg text-white/75">no papers here yet. the original PDFs are being added.</p>
       ) : (
         <SubjectFinder subjects={subjects} initialQuery={first(sp.q)?.slice(0, 60) ?? ""} />
       )}
