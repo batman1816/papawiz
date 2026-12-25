@@ -6,7 +6,7 @@
  * Rows come from ./scheme.ts; when a question has the board's own rows as vector artwork (./scheme-crop.ts) the frame,
  * the header and the question column are drawn here with this paper's numbering and the artwork sits next to them.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFEmbeddedPage, type PDFPage, type RGB } from "pdf-lib";
+import { PDFDocument, StandardFonts, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb, type PDFEmbeddedPage, type PDFPage, type RGB } from "pdf-lib";
 import type { AnswerLine } from "./answer";
 import { buildSolutionLines } from "./solution";
 import { A4, CONTENT, MARGIN, SPACING } from "./layout";
@@ -101,8 +101,10 @@ type Draw = (page: PDFPage, top: number) => void;
 export type Unit = {
   h: number;
   draw: Draw;
-  /** Cut a row that is taller than a page at `avail`; null when it can't be cut. */
+  /** Cut a unit at `avail`; null when it can't be cut there. */
   split?: (avail: number) => [Unit, Unit] | null;
+  /** Set for a unit of several rows, which may be cut whenever it doesn't fit: the height of its first row. */
+  least?: number;
 };
 export type Head = { h: number; draw: Draw };
 export type Section = { geo: Geo; head: Head; units: Unit[]; landscape: boolean };
@@ -267,27 +269,43 @@ export function measureRow(row: SchemeRow, g: Geo, fonts: FontSet, accent: RGB):
 type CropArt = { pages: PDFEmbeddedPage[]; meta: MsMeta };
 
 /** The picture of one segment next to our own question column, aligned with the picture's rules. */
-function cropUnit(art: CropArt, seg: number, label: (raw: string, first: boolean) => string, g: Geo, fonts: FontSet): Unit {
+function cropUnit(art: CropArt, seg: number, label: (raw: string, first: boolean) => string, g: Geo, fonts: FontSet, from = 0, to?: number): Unit {
   const s = art.meta.segments[seg]!;
   const page0 = art.pages[seg]!;
   const sc = g.scale;
-  const h = s.h * sc;
   const q = g.cols[1]!;
+  const end = to ?? s.rows.length;
+  // The part of the picture from row `from` up to row `end`.
+  const y0 = from > 0 ? s.rows[from]!.y0 : 0;
+  const y1 = end < s.rows.length ? s.rows[end]!.y0 : s.h;
+  const h = (y1 - y0) * sc;
+  const whole = from === 0 && end === s.rows.length;
+  // Only the top of a labelled row is a sure rule across the whole table: the rows under (a) stay with (a).
+  const cuts: number[] = [];
+  for (let i = from + 1; i < end; i++) if (s.rows[i]!.label && s.rows[i]!.y0 > y0 + 8 && s.rows[i]!.y0 < y1 - 8) cuts.push(i);
   return {
     h,
+    least: cuts.length ? (s.rows[cuts[0]!]!.y0 - y0) * sc : h,
+    split(avail) {
+      const at = cuts.filter((i) => (s.rows[i]!.y0 - y0) * sc <= avail + 0.01).pop();
+      return at === undefined ? null : [cropUnit(art, seg, label, g, fonts, from, at), cropUnit(art, seg, label, g, fonts, at, end)];
+    },
     draw(page, top) {
       const x0 = g.x;
       const w = width(g);
-      page.drawPage(page0, { x: x0 + q, y: top - h, width: s.w * sc, height: h });
+      if (!whole) page.pushOperators(pushGraphicsState(), rectangle(x0 + q - 2, top - h, s.w * sc + 4, h), clip(), endPath());
+      page.drawPage(page0, { x: x0 + q, y: top + y0 * sc - s.h * sc, width: s.w * sc, height: s.h * sc });
+      if (!whole) page.pushOperators(popGraphicsState());
       hline(page, x0, x0 + q, top);
       hline(page, x0 + q, x0 + w, top, RULE * Math.max(0.6, sc));
       vline(page, x0, top, top - h);
       // the picture carries its own left and right rules: drawing them again would make them look double
       // our question labels, on the crop's own row tops
-      s.rows.forEach((r, i) => {
-        const y = top - r.y0 * sc;
+      s.rows.slice(from, end).forEach((r, k) => {
+        const i = from + k;
+        const y = top - (r.y0 - y0) * sc;
         const text = label(r.label, seg === 0 && i === 0);
-        if (i > 0 && text) hline(page, x0, x0 + q, y);
+        if (k > 0 && text) hline(page, x0, x0 + q, y);
         if (!text) return;
         const style: Style = { family: g.fam, size: 9.5 };
         const tw = textWidth(text, style, fonts);
@@ -341,23 +359,43 @@ async function embedArt(doc: PDFDocument, item: RenderItem, bytes: Uint8Array | 
 
 type Plan = { block: SchemeBlock; art: CropArt | null; geo: Geo; landscape: boolean };
 
-function planFor(env: SchemeEnv, block: SchemeBlock, art: CropArt | null): Plan {
+/** Table height below the header row on a landscape and on a portrait page. */
+const LAND_ROOM = A4.width - 40 - 40 - 2 - HEAD_H - 4;
+const PORT_ROOM = CONTENT.height - 2 - HEAD_H - 4;
+
+/** Height of the tallest piece of a crop that has to stay in one piece (see the cuts of cropUnit). */
+function tallestPiece(meta: MsMeta): number {
+  return Math.max(
+    ...meta.segments.map((s) => {
+      const tops = [0, ...s.rows.filter((r, i) => i > 0 && r.label).map((r) => r.y0), s.h].sort((p, q) => p - q);
+      return Math.max(...tops.slice(1).map((y, i) => y - tops[i]!));
+    }),
+  );
+}
+
+/**
+ * `wide`: this document has landscape pages anyway. Rows set from text then go on them too, and so does a picture that
+ * would have to shrink to fit a portrait page. Tables that were portrait in the real document stay portrait.
+ */
+function planFor(env: SchemeEnv, block: SchemeBlock, art: CropArt | null, wide = false): Plan {
   const fam: Family = env.family === "maths" ? "serif" : "sans";
   if (art) {
     const q = art.meta.layout === "edexcel" ? 62 : 50;
     const tw = art.meta.cols[art.meta.cols.length - 1]!;
     const size = CROP_TEXT_SIZE[art.meta.layout];
-    const sP = Math.min(1, (env.W - q) / tw);
-    if (sP * size >= env.minText) return { block, art, geo: cropGeo(art.meta, sP, env.x, env.W), landscape: false };
+    const tallest = tallestPiece(art.meta);
+    const sP = Math.min(1, (env.W - q) / tw, PORT_ROOM / tallest);
+    if (sP * size >= env.minText && !(wide && sP < 0.95 && tallest * sP < LAND_ROOM)) return { block, art, geo: cropGeo(art.meta, sP, env.x, env.W), landscape: false };
     if (env.landscape) {
-      const sL = Math.min(1, (env.Wland - q) / tw);
+      // Slightly enlarged when that fills the page.
+      const sL = Math.min(1.12, LAND_ROOM / tallest, (env.Wland - q) / tw);
       if (sL * size >= 6) return { block, art, geo: cropGeo(art.meta, sL, env.x, env.Wland), landscape: true };
     } else if (sP * size >= 6.2) {
       return { block, art, geo: cropGeo(art.meta, sP, env.x, env.W), landscape: false };
     }
     // too wide to read: the stored text rows are used instead
   }
-  return { block, art: null, geo: rowsGeo(block.mcq ? "rows3" : "rows4", env.x, env.W, fam, env.family), landscape: false };
+  return { block, art: null, geo: rowsGeo(block.mcq ? "rows3" : "rows4", env.x, wide ? env.Wland : env.W, fam, env.family), landscape: wide };
 }
 
 /** Cut a tall unit into pieces of at most `h` points (they flow over pages like separate rows). */
@@ -373,7 +411,10 @@ function unitsOf(env: SchemeEnv, plan: Plan, fragH?: number): Unit[] {
   const rest = art ? block.rows.filter((r) => r.note) : block.rows;
   if (art) {
     const labelOf = (raw: string, first: boolean): string => (raw ? `${block.number}${raw}` : first ? String(block.number) : "");
-    art.meta.segments.forEach((_, i) => units.push(cropUnit(art, i, labelOf, geo, env.fonts)));
+    art.meta.segments.forEach((_, i) => {
+      const u = cropUnit(art, i, labelOf, geo, env.fonts);
+      units.push(...(fragH ? fragments(u, fragH) : [u]));
+    });
   }
   for (const r of rest) {
     const u = measureRow(r, geo, env.fonts, env.accent);
@@ -386,8 +427,17 @@ function unitsOf(env: SchemeEnv, plan: Plan, fragH?: number): Unit[] {
 async function buildSections(env: SchemeEnv, data: RenderData, crops: ReadonlyArray<Uint8Array | null>): Promise<Section[]> {
   const arts = await Promise.all(data.items.map((item, i) => (item.ai ? Promise.resolve(null) : embedArt(env.doc, item, crops[i] ?? null))));
   const sections: Section[] = [];
-  data.items.forEach((item, i) => {
-    const plan = planFor(env, buildSchemeBlock(item, i + 1), arts[i] ?? null);
+  let plans = data.items.map((item, i) => planFor(env, buildSchemeBlock(item, i + 1), arts[i] ?? null));
+  // Turning the pages back and forth leaves half-empty ones: rows set from text take the shape of the table before them.
+  if (plans.some((p) => p.landscape)) {
+    plans = plans.map((p, i) => (arts[i] ? planFor(env, p.block, arts[i]!, true) : p));
+    let land = plans.find((p) => p.art)?.landscape ?? false;
+    plans = plans.map((p) => {
+      if (p.art) land = p.landscape;
+      return p.art ? p : planFor(env, p.block, null, land);
+    });
+  }
+  plans.forEach((plan) => {
     const units = unitsOf(env, plan);
     const last = sections[sections.length - 1];
     if (last && last.geo.sig === plan.geo.sig && last.landscape === plan.landscape) last.units.push(...units);
@@ -446,6 +496,8 @@ export async function drawMarkschemeDocument(args: {
   let pageBottom: number = CONTENT.bottom;
   let current: Section | null = null;
   let landscape = false;
+  /** Nothing but the header row is on the page yet. */
+  let atTop = false;
   const startPage = (land: boolean, section: Section) => {
     if (page && current) hline(page, current.geo.x, current.geo.x + width(current.geo), y);
     landscape = land;
@@ -464,6 +516,7 @@ export async function drawMarkschemeDocument(args: {
     section.head.draw(page, y);
     y -= section.head.h;
     current = section;
+    atTop = true;
   };
 
   for (const section of sections) {
@@ -471,7 +524,9 @@ export async function drawMarkschemeDocument(args: {
     if (!first) continue;
     const sameShape = page !== null && landscape === section.landscape;
     // a new table starts on this page if its header and first row fit; otherwise on the next page
-    if (!sameShape || y - (section.head.h + 14 + Math.min(first.h, 80)) < pageBottom) startPage(section.landscape, section);
+    const fresh = (section.landscape ? A4.width - 40 : CONTENT.top) - 2 - (section.landscape ? 40 : CONTENT.bottom) - section.head.h;
+    const need = first.least ?? (first.h <= fresh ? first.h : 80);
+    if (!sameShape || y - (section.head.h + 14 + need) < pageBottom) startPage(section.landscape, section);
     else {
       if (page && current) hline(page, current.geo.x, current.geo.x + width(current.geo), y);
       y -= 14;
@@ -486,9 +541,20 @@ export async function drawMarkschemeDocument(args: {
       if (u.h <= y - pageBottom + 0.01) {
         u.draw(page!, y);
         y -= u.h;
+        atTop = false;
         continue;
       }
-      if (u.h <= pageRoom) {
+      if (u.least !== undefined) {
+        const parts = u.split?.(y - pageBottom);
+        if (parts) {
+          parts[0].draw(page!, y);
+          y -= parts[0].h;
+          startPage(section.landscape, section);
+          queue.unshift(parts[1]);
+          continue;
+        }
+      }
+      if (u.h <= pageRoom && !atTop) {
         startPage(section.landscape, section);
         queue.unshift(u);
         continue;
@@ -502,12 +568,13 @@ export async function drawMarkschemeDocument(args: {
         queue.unshift(parts[1]);
         continue;
       }
-      startPage(section.landscape, section);
+      if (!atTop) startPage(section.landscape, section);
       const again = u.split?.(pageRoom);
       if (again) queue.unshift(...again);
       else {
         u.draw(page!, y);
         y -= u.h;
+        atTop = false;
       }
     }
   }

@@ -179,4 +179,13 @@ describe("layoutQuestions: badge, rows and worksheet options", () => {
     const { pages } = layoutQuestions([{ segments: [seg(400, 300)] }, { segments: [seg(400, 500), seg(400, 500)] }], { keepTogether: true });
     expect(pages).toBeGreaterThanOrEqual(2);
   });
+
+  it("spreading never pushes a question into the table of the one before it that ran on to its page", () => {
+    const qs = [{ segments: [seg(400, 640)], rows: rows(6, 30) }, { segments: [seg(400, 150)] }, { segments: [seg(400, 150)] }, { segments: [seg(400, 600)] }];
+    const { placements, rowPlacements } = layoutQuestions(qs, { spread: 26 });
+    const second = placements.find((p) => p.question === 1)!;
+    const table = rowPlacements.filter((r) => r.question === 0 && r.page === second.page);
+    expect(table.length).toBeGreaterThan(0);
+    expect(second.y + second.height).toBeLessThan(Math.min(...table.map((r) => r.y)));
+  });
 });

@@ -341,9 +341,13 @@ function drawEdexcel(c: Ctx) {
     t += 36;
   }
   // qualification at the left, centre / candidate number boxes at the right
-  wrapText(toWinAnsi(s?.qualification ? `${s.qualification} practice paper` : "Practice paper"), 168, (x) => c.brand.titleFont.widthOfTextAtSize(x, 12))
+  const qualification = toWinAnsi(s?.qualification ? `${s.qualification} practice paper` : "Practice paper");
+  const qualificationAt = (sz: number) => wrapText(qualification, 168, (x) => c.brand.titleFont.widthOfTextAtSize(x, sz));
+  let qs = 12;
+  while (qs > 8.5 && qualificationAt(qs).length > 2) qs -= 0.5;
+  qualificationAt(qs)
     .slice(0, 3)
-    .forEach((l, i, all) => put(page, l, L + 2, t + 26 - (all.length - 1) * 8 + i * 14, 12, c.brand.titleFont));
+    .forEach((l, i, all) => put(page, l, L + 2, t + 26 - (all.length - 1) * 8 + i * (qs + 2), qs, c.brand.titleFont));
   if (cf.candidateNumber || !custom) {
     small("Centre Number", L + 176, t + 4, 7.5);
     digitBoxes(page, L + 176, t + 9, 5, 17.5, 22);
