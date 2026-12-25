@@ -87,9 +87,102 @@ def trim_vertical(page, x0, top, x1, bottom, rend, noise_boxes, keep_bottom=Fals
     if rows.size == 0:
         return None
     s = dpi / 72.0
-    t = top + rows[0] / s - PAD_PT
+    first = rows[0]
+    ink = g < INK
+    thin = ink[:, ink.mean(axis=0) < 0.97].any(axis=1)          # but not a page rule running through
+    while first > 0 and thin[first - 1]:
+        first -= 1
+    if rows[0] - first < 4:            # only for a lone upright hairline (axis, wall), one pixel wide
+        first = rows[0]
+    t = top + first / s - PAD_PT
     b = top + (rows[-1] + 1) / s + PAD_PT
     return max(top, t), (bottom if keep_bottom else min(bottom, b))
+
+
+# ---------------------------------------------------------------- how far a first line reaches up
+
+RISE_DPI = 150
+RISE_NEAR = 2.5        # points above the usual top edge where ink means the edge may cut something
+RISE_LINK = 3.0        # points of white between two pieces of one formula (numerator, bar, power)
+RISE_RULE = 60.0       # an upright line reaching this far below the top edge is a border
+RISE_CLEAR = 2.0       # points of white there must be above the whole formula
+RISE_SIDE = 3.0        # the same, sideways
+RISE_MAX = 60.0        # taller than this is a figure or the question before, not a formula
+
+
+def ink_near_top(rend: Renderer, page, x0, x1, top, noise_boxes=()) -> bool:
+    """The cheap test: is there ink at or just above the top edge?"""
+    g = cut_region(rend, page, x0, top - RISE_NEAR, x1, top, 100, False, noise_boxes)
+    return bool((g < INK).any())
+
+
+def page_rules(rend: Renderer, page, x0, x1, top, dpi, noise_boxes=()) -> np.ndarray:
+    """Pixel columns with an upright line that runs on far below `top`: a border or rule of the page,
+    not a bracket of a formula."""
+    g = cut_region(rend, page, x0, top, x1, top + RISE_RULE, dpi, False, noise_boxes)
+    if g.shape[0] < RISE_RULE * dpi / 72.0 - 2:
+        return np.zeros(g.shape[1], dtype=bool)
+    return _spread((g < INK).mean(axis=0) > 0.97, 1)
+
+
+def _spread(row: np.ndarray, n: int) -> np.ndarray:
+    """Every True in a row widened by n pixels to both sides."""
+    c = np.concatenate(([0], np.cumsum(row)))
+    i = np.arange(row.size)
+    return c[np.minimum(row.size, i + n + 1)] - c[np.maximum(0, i - n)] > 0
+
+
+def _joined(row: np.ndarray, seeds: np.ndarray, n: int) -> np.ndarray:
+    """The parts of a row of ink that hold a seed, taking gaps of up to 2n pixels as joined."""
+    wide = _spread(row, n)
+    run = np.cumsum(np.diff(np.concatenate(([0], wide.astype(np.int8)))) == 1)
+    return row & np.isin(run, np.unique(run[seeds]))
+
+
+def rise_above(rend: Renderer, page, x0, x1, top, line_bottom, floor, noise_boxes=()) -> tuple[float, str | None]:
+    """Where the top edge of a question must be so that its first line (from `top` to
+    `line_bottom`) is whole. Fractions, matrices, roots and powers reach above the line that carries
+    the question number: their ink is followed upwards from that line, piece by piece, never above
+    `floor` (the page header). Returns (new top, None), or (top, reason) when it is not certain what
+    the ink above belongs to. Without such ink the top comes back unchanged."""
+    if not ink_near_top(rend, page, x0, x1, top, noise_boxes):
+        return top, None
+    s = RISE_DPI / 72.0
+    lo = max(floor, top - RISE_MAX)
+    if top - lo < 1:
+        return top, "ink at the page header"
+    ink = cut_region(rend, page, x0, lo, x1, line_bottom, RISE_DPI, False, noise_boxes) < INK
+    k = min(int(round((top - lo) * s)), ink.shape[0] - 1)
+    ink[:, page_rules(rend, page, x0, x1, top, RISE_DPI, noise_boxes)] = False
+    if not ink[max(0, k - int(RISE_NEAR * s)):k].any():
+        return top, None
+    link, side = max(1, int(RISE_LINK * s)), max(1, int(RISE_SIDE * s))
+    linked = np.zeros_like(ink)
+    linked[k:] = ink[k:]
+    first = k
+    while True:
+        for r in range(k - 1, -1, -1):
+            seeds = ink[r] & _spread(linked[r + 1:r + 1 + link].any(axis=0), side)
+            if seeds.any():
+                linked[r] |= _joined(ink[r], seeds, side // 2)
+        rows = np.where(linked[:k].any(axis=1))[0]
+        if not rows.size:
+            return top, "ink above the line is not joined to it"
+        cols = np.where(linked[:k].any(axis=0))[0]
+        a, b = max(0, cols[0] - side), cols[-1] + side + 1
+        linked[rows[0]:k, a:b] |= ink[rows[0]:k, a:b]   # what stands between brackets belongs to them
+        if rows[0] == first:
+            break
+        first = rows[0]
+    if first <= 1:
+        return top, "ink runs into the page header" if lo == floor else "ink above the line is too tall"
+    if (ink[first:k] & ~linked[first:k]).any():
+        return top, "other ink beside the formula"
+    above = np.where(ink[:first].any(axis=1))[0]
+    room = (first - 1 - above[-1]) / s if above.size else first / s
+    if room < RISE_CLEAR:
+        return top, "other ink right above the formula"
+    return lo + first / s - min(PAD_PT, room - 0.5), None
 
 
 def photo_fraction(page, x0, top, x1, bottom) -> float:

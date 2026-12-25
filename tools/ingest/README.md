@@ -55,6 +55,21 @@ headings, font subset tags no longer mistaken for barcode fonts, a power near th
 page number. Their old skips are final, so name them: `run --redo --only <job keys>` (only ever with keys of
 papers that are not ingested yet).
 
+## First lines that rise above the question number, and the repair of old crops
+A fraction, matrix, root or power in a question's first line reaches above the line with the question number.
+`crop.rise_above` follows that ink upwards from the line (gaps up to 3 pt, at most 60 pt) and gives the top edge that
+holds all of it; the question before ends there. When it cannot tell whose ink it is, the question goes to
+`needs_review` ("top edge unsure"). Papers imported before 25 Dec 2026 were cut without this. `fix_top_cuts.py` finds
+and repairs them (`-h` explains it; everything it writes is in `$S/ingest/topcuts`):
+
+    $PY -I tools/ingest/fix_top_cuts.py --sample 100 --out $S/topcuts_try      # dry run on 100 papers
+    $PY -I tools/ingest/fix_top_cuts.py                                        # dry run on everything: report.json, pictures/
+    $PY -I tools/ingest/fix_top_cuts.py --apply                                # uses that scan, then uploads and changes rows
+    $PY -I tools/ingest/fix_top_cuts.py --undo                                 # puts the old values back
+
+It changes only the top edge. Often the piece that was cut off also stands at the end of the question before
+(`also_in` in the report); those crops are not changed.
+
 ## Difficulty (v2) and recompute
 `difficulty.py` ranks questions inside each paper (0.6 position + 0.4 marks rank, percentiles ~30/40/30,
 cut-offs moved by tier/A2), so each paper with 3+ questions has easy, medium and hard.

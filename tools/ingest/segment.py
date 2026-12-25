@@ -10,6 +10,7 @@ import re
 import statistics
 from dataclasses import dataclass, field, replace
 
+import crop
 from pdfmodel import Line, Page, Word
 
 # ---------------------------------------------------------------------------------------------
@@ -83,7 +84,7 @@ class QStart:
     word: Word
     line: Line
     head: tuple = (0, 0.0)          # "Question N" papers: where the heading itself is (line may be above it)
-    lift: float = 0.0               # second pass only: height of content reaching above the number's line
+    lift: float = 0.0               # height of a fraction, matrix, root or power reaching above the number's line
 
 
 @dataclass
@@ -215,15 +216,22 @@ def _border_box(pg: Page):
     return best
 
 
-def page_body(pg: Page, relaxed: bool = False) -> tuple[list, list]:
+def page_frame(pg: Page) -> list:
+    """[x0, top, x1, bottom]: the page inside its margins or printed border, headers included."""
+    dx, dy = pg.crop_offset
+    cw, ch = pg.crop_size
+    border = _border_box(pg)
+    if border:
+        return [border[0] + 2.5, border[1] + 2.5, border[2] - 2.5, border[3] - 2.5]
+    return [dx + 18, dy + 18, dx + cw - 18, dy + ch - 18]
+
+
+def page_body(pg: Page) -> tuple[list, list]:
     """Returns ([x0, top, x1, bottom] body box, noise boxes)."""
     dx, dy = pg.crop_offset
     cw, ch = pg.crop_size
-    x0, top, x1, bottom = dx + 18, dy + 18, dx + cw - 18, dy + ch - 18
+    x0, top, x1, bottom = page_frame(pg)
     noise = []
-    border = _border_box(pg)
-    if border:
-        x0, top, x1, bottom = border[0] + 2.5, border[1] + 2.5, border[2] - 2.5, border[3] - 2.5
     H = ch
     for ln in pg.lines:
         rel_top = ln.top - dy
@@ -237,8 +245,8 @@ def page_body(pg: Page, relaxed: bool = False) -> tuple[list, list]:
             noise.append((ln.x0 - 1, ln.top - 1, ln.x1 + 1, ln.bottom + 1))
         elif re.fullmatch(r"\d{1,3}", ln.text.strip()) and len(ln.words) == 1:
             cx = (ln.x0 + ln.x1) / 2 - dx
-            # relaxed: a digit beside other text on the same height is a power or index, not a page number
-            inline = relaxed and any(o is not ln and o.top < ln.bottom and o.bottom > ln.top for o in pg.lines)
+            # a digit beside or right above other text is a power, index or numerator, not a page number
+            inline = any(o is not ln and o.top < ln.bottom + 3 and o.bottom > ln.top for o in pg.lines)
             if rel_top < 0.08 * H and abs(cx - cw / 2) < 0.12 * cw and not inline:     # centred page number at the top
                 top = max(top, ln.bottom + 2)
                 noise.append((ln.x0 - 1, ln.top - 1, ln.x1 + 1, ln.bottom + 1))
@@ -393,9 +401,38 @@ def _headings(layout: Layout) -> list:
     return out
 
 
-def _lift(pg: Page, body: list, start: QStart) -> float:
-    """How far a fraction or power printed beside the number reaches above it (never past 16 pt),
-    so that it is cut with its own question, not with the one before."""
+SENTENCE_WORD = re.compile(r"^[A-Za-z]{4,}[,.;:?]?$")
+
+
+def foreign_text(pg: Page, x0: float, x1: float, new_top: float, top: float) -> str | None:
+    """Text between new_top and top that cannot be the upper part of a question's first line: marks,
+    totals, answer lines, headers and whole sentences."""
+    for ln in pg.lines:
+        if not new_top < (ln.top + ln.bottom) / 2 < top or ln.x1 < x0 or ln.x0 > x1:
+            continue
+        t = ln.text.strip()
+        if (is_noise_line(ln) or ANSWER_LINE.match(t) or SECTION_HEADER.match(t) or EDX_TOTAL.search(t)
+                or CAM_TOTAL.search(t) or CAM_MARK.search(t)
+                or sum(bool(SENTENCE_WORD.match(w.text)) for w in ln.words) >= 3):
+            return t[:60]
+    return None
+
+
+def _lift(pg: Page, body: list, start: QStart, noise: list, rend) -> tuple[float, str | None]:
+    """How far a fraction, matrix, root or power printed beside the number reaches above it, so that
+    it is cut with its own question, not with the one before. (height, None) or (0, why unsure)."""
+    if rend is None:
+        return _lift_by_text(pg, body, start), None
+    x0, x1, top = start.word.x1 + 1.0, body[2], start.line.top - 1.5
+    new, why = crop.rise_above(rend, pg, x0, x1, top, start.line.bottom, page_frame(pg)[1], noise)
+    if why is None and new < top:
+        t = foreign_text(pg, x0, x1, new, top)
+        why = f"other text above the first line: {t}" if t else None
+    return (0.0, why) if why else (top - new, None)
+
+
+def _lift_by_text(pg: Page, body: list, start: QStart) -> float:
+    """The same from the text boxes alone (never past 16 pt), when the page cannot be drawn."""
     top = start.line.top
     for ln in sorted(pg.lines, key=lambda ln: -ln.top):
         if (ln.top < top and ln.bottom > top - 2.5 and top - ln.top <= 16 and start.line.top - ln.top <= 16
@@ -404,10 +441,11 @@ def _lift(pg: Page, body: list, start: QStart) -> float:
     return start.line.top - top
 
 
-def analyse(pages: list, board: str) -> Layout:
-    """The second, more forgiving pass only runs for papers where the first finds no questions,
+def analyse(pages: list, board: str, rend=None) -> Layout:
+    """rend: crop.Renderer of the same file, to see how far first lines reach up.
+    The second, more forgiving pass only runs for papers where the first finds no questions,
     so it cannot change how any other paper is read."""
-    layout = _analyse(pages, board, False)
+    layout = _analyse(pages, board, False, rend)
     if layout.questions:
         return layout
     # font subset tags are random letters: "EANIBY+Arial" must not count as an EAN barcode font
@@ -415,14 +453,14 @@ def analyse(pages: list, board: str) -> Layout:
         for ln in pg.lines:
             for w in ln.words:
                 w.font = SUBSET_TAG.sub("", w.font or "")
-    second = _analyse(pages, board, True)
+    second = _analyse(pages, board, True, rend)
     return second if len(second.questions) > 1 else layout
 
 
-def _analyse(pages: list, board: str, relaxed: bool) -> Layout:
+def _analyse(pages: list, board: str, relaxed: bool, rend=None) -> Layout:
     body, noise = {}, {}
     for pg in pages:
-        body[pg.index], noise[pg.index] = page_body(pg, relaxed)
+        body[pg.index], noise[pg.index] = page_body(pg)
     layout = Layout(board, pages, body, set(), noise, parse_cover(pages, board), [])
     for pg in pages:
         if pg.rotation % 360:
@@ -449,10 +487,12 @@ def _analyse(pages: list, board: str, relaxed: bool) -> Layout:
                     chain.append(c)
             rest = []
     chain = _extend_over_gaps(chain, rest, layout.warnings, layout.gaps)
-    if relaxed:
-        for c in chain:
-            if c.head == (0, 0.0):
-                c.lift = _lift(pages[c.page], body[c.page], c)
+    unsure_tops = {}
+    for c in chain:
+        if c.head == (0, 0.0) and (relaxed or rend is not None):
+            c.lift, why = _lift(pages[c.page], body[c.page], c, noise[c.page], rend)
+            if why:
+                unsure_tops[c.value] = why
     if not chain:
         layout.warnings.append("no question numbers found")
         return layout
@@ -505,9 +545,11 @@ def _analyse(pages: list, board: str, relaxed: bool) -> Layout:
             top = qs.line.top - qs.lift - 1.5 if p == qs.page else b[1]
             bottom = end[1] - 1.5 if p == end[0] else b[3]
             bottom = min(bottom, b[3])
-            top = max(top, b[1] if p != qs.page else b[1] - 1)
+            top = max(top, b[1] if p != qs.page else b[1] - 1) if not (p == qs.page and qs.lift) else top
             if bottom - top > 4:
                 q.regions.append(Region(p, top, bottom))
+        if qs.value in unsure_tops:
+            q.flags.append("top edge unsure: " + unsure_tops[qs.value])
         questions.append(q)
     layout.questions = questions
     _collect_content(layout)

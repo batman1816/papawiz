@@ -111,11 +111,14 @@ def _ocr_words(rows: list) -> list:
     return [Word(t, x0, x1, top, bottom, "ocr", 11.0, False, False) for t, x0, top, x1, bottom in rows]
 
 
-def load(path: str, max_pages: int = 80) -> list:
+def load(path: str, max_pages: int = 80, only: set | None = None) -> list:
+    """only: 0-based page numbers to read (the others are left out of the list)."""
     pages = []
     garbled = {}
     with pdfplumber.open(path) as pdf:
         for i, p in enumerate(pdf.pages[:max_pages]):
+            if only is not None and i not in only:
+                continue
             try:
                 raw = p.extract_words(extra_attrs=["fontname", "size", "upright", "non_stroking_color"],
                                       keep_blank_chars=False, x_tolerance=1.5, y_tolerance=2)
@@ -152,8 +155,9 @@ def load(path: str, max_pages: int = 80) -> list:
     if garbled:
         if not ocr.available():
             raise RuntimeError("text layer is scrambled and tesseract is not installed (apt install tesseract-ocr)")
+        by_index = {pg.index: pg for pg in pages}
         for i, rows in ocr.ocr_pages(path, garbled).items():
-            pg = pages[i]
+            pg = by_index[i]
             pg.words = _ocr_words(rows)
             pg.lines = group_lines(pg.words)
             pg.tags.add("ocr")
