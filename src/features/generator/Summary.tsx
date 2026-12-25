@@ -73,7 +73,7 @@ export function PaperCard({ b }: { b: BuilderState }) {
         </div>
         <div aria-live="polite">
           <dt className="text-black/60">{n(est.available.questions, "question")} to choose from</dt>
-          <dd className="font-semibold">{est.questions > 0 ? `you'd get about ${n(est.questions, "question")}, ${n(est.marks, "mark")}` : est.reason}</dd>
+          <dd className="font-semibold">{est.questions > 0 ? byQuestions ? `you'd get ${n(est.questions, "question")}, about ${n(est.marks, "mark")}` : `you'd get about ${n(est.marks, "mark")}, chosen to fit` : est.reason}</dd>
           {!est.enough && est.questions > 0 ? <dd className="mt-1 text-[13px] font-semibold text-[#92400e]">{est.reason}</dd> : null}
         </div>
       </dl>
@@ -129,8 +129,8 @@ export function BottomBar({ b, p }: { b: BuilderState; p: PickedState | null }) 
             </>
           ) : est.questions > 0 ? (
             <>
-              <span className="block font-semibold">about {n(est.questions, "question")}</span>
-              <span className="block text-white/65">{est.enough ? `${n(est.marks, "mark")}${b.duration === "" ? "" : `, ${b.duration} min`}` : `only ${n(est.marks, "mark")} ready`}</span>
+              <span className="block font-semibold">{b.sizing === "questions" ? n(est.questions, "question") : `about ${n(est.marks, "mark")}`}</span>
+              <span className="block text-white/65">{!est.enough ? `only ${n(est.marks, "mark")} ready` : b.duration === "" ? `about ${n(est.marks, "mark")}` : `${b.duration} min`}</span>
             </>
           ) : (
             <span className="block font-semibold">no questions match</span>

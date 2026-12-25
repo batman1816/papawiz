@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrigin } from "@/lib/auth";
@@ -68,7 +67,6 @@ export async function signInAction(_prev: AuthState, form: FormData): Promise<Au
     if (rateLimited(error)) return { error: "Too many attempts. Please wait a minute and try again.", email: typedEmail };
     return { error: "We couldn't sign you in just now. Please try again.", email: typedEmail };
   }
-  revalidatePath("/", "layout");
   redirect(next);
 }
 
@@ -114,7 +112,6 @@ export async function signUpAction(_prev: AuthState, form: FormData): Promise<Au
   }
   if (data.session) {
     // Email confirmation is switched off in Supabase: the user is already signed in.
-    revalidatePath("/", "layout");
     redirect(next);
   }
   return { sent: true, email: parsed.data.email };
@@ -162,7 +159,6 @@ export async function updatePasswordAction(_prev: AuthState, form: FormData): Pr
     if (error.code === "weak_password") return { fieldErrors: { password: "Choose a stronger password." } };
     return { error: "We couldn't change your password just now. Please try again." };
   }
-  revalidatePath("/", "layout");
   redirect("/account?updated=password");
 }
 
@@ -181,6 +177,5 @@ export async function googleSignInAction(form: FormData): Promise<void> {
 export async function signOutAction(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  revalidatePath("/", "layout");
   redirect("/");
 }
