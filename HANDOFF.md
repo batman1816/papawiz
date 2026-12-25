@@ -79,13 +79,17 @@ Free tiers only · Gen Z look everywhere · sign in to build papers · one Premi
 - Migration 028: accounts are private (staff cannot read other people's papers; profiles/AI usage admin-only). Papers list filters by user_id.
 - Known risk: a premium user could call the AI RPCs directly and poison the shared solution cache for a question with no solution yet (needs a server-only key or edge function to close).
 
-## Paused by the owner, 22 Dec 2026 18:15 UTC
+## In progress, 25 Dec 2026 (the pause of 22 Dec is over)
 
-Everything is stopped on purpose. Do not restart any of it until the owner says so.
+Plan: `docs/easy-plan.md`. The site before this work: branch `old-site-2026-12-25` (never delete), see `docs/RESTORE.md`.
 
-- Mark scheme rows: unfinished on branch `claude/msquality` (WIP, not tested, not live). The last upload run stopped at its storage limit; about 4,060 of 8,940 approved written questions have real rows.
-- Edexcel "Total for Question" lines and long worksheets: not started.
-- Topic tagging: 216 approved questions have no topic yet. `tools/ingest/run_all.sh` picks this up.
-- Photo marking retest: its scheduled task is switched off, not deleted.
-- Papers the importer cannot read: 49, mostly Cambridge English, plus 0478 Feb/Mar 2021 paper 22.
-- Waiting on the owner: booklets in Drive, see `docs/booklets-to-upload.md`.
+- On `main`, NOT deployed: new home page and menu, past papers library (migrations 045 and 048 are live), security headers,
+  SEO, error pages, mark scheme code. Next: merge `claude/easy` (one-page maker, account, /ai) and `claude/edxcrops`
+  (Edexcel lines, shorter worksheets; migration 046 if it has one), test as two free students, deploy.
+- Running: `tools/ingest/ms_crops.py run --missing --max-kb 55 --budget-mb 60 --reserve-mb 70` (log in the session scratchpad;
+  safe to start again, it skips what is done). Afterwards `tools/ingest/run_all.sh` for 216 questions without a topic.
+- Test accounts: `student-bot-1` and `student-bot-2` `@papawiz.vercel.app` (free students).
+- Still open: photo marking retest, 49 papers the importer cannot read, 0478 Feb/Mar 2021 paper 22, about 1,967 older mark
+  scheme crops on unreviewed questions.
+- Waiting on the owner: Google Drive folder link (add it on `/admin/papers`), booklets (`docs/booklets-to-upload.md`), email
+  sender, leaked-password protection, exam board permission.

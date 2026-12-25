@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { getAccount, hasEntitlement, isStaff, requireUser } from "@/lib/auth";
-import { getCatalog } from "@/lib/public-data";
+import { requireCatalog } from "@/lib/public-data";
 import { first, type SearchParams } from "@/lib/search-params";
 import { createClient } from "@/lib/supabase/server";
 import { SOURCE_PAGE_SIZE, loadSourceCandidates, type SourcePage } from "@/features/aiq/data";
@@ -45,7 +45,7 @@ export default async function NewAiQuestionsPage({ searchParams }: { searchParam
     );
   }
 
-  const catalog = await getCatalog();
+  const catalog = await requireCatalog();
   const syllabusId = first(sp.syllabus);
   const pick = findSyllabus(catalog, syllabusId);
   const live = catalog.flatMap((b) =>

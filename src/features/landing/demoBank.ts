@@ -68,24 +68,24 @@ export function rng(seed: number) {
   };
 }
 
-export type Vibe = "chill" | "balanced" | "sweaty";
-export const VIBES: Record<Vibe, Record<Diff, number>> = {
-  chill: { easy: 0.5, medium: 0.35, hard: 0.15 },
-  balanced: { easy: 0.3, medium: 0.4, hard: 0.3 },
-  sweaty: { easy: 0.15, medium: 0.35, hard: 0.5 },
+export type Level = "easy" | "mixed" | "hard";
+export const LEVELS: Record<Level, Record<Diff, number>> = {
+  easy: { easy: 0.5, medium: 0.35, hard: 0.15 },
+  mixed: { easy: 0.3, medium: 0.4, hard: 0.3 },
+  hard: { easy: 0.15, medium: 0.35, hard: 0.5 },
 };
 
 /**
  * Demo-only picker: shuffles with a seed, then greedily fills each difficulty's
  * mark budget without ever going over the total. Never invents questions.
  */
-export function pickDemoPaper(opts: { subject: DemoQ["subject"]; topics: string[]; marks: number; vibe: Vibe; seed: number }) {
+export function pickDemoPaper(opts: { subject: DemoQ["subject"]; topics: string[]; marks: number; level: Level; seed: number }) {
   const r = rng(opts.seed);
   const pool = DEMO_BANK.filter((q) => q.subject === opts.subject && opts.topics.includes(q.topic))
     .map((q) => ({ q, k: r() }))
     .sort((a, b) => a.k - b.k)
     .map((x) => x.q);
-  const mix = VIBES[opts.vibe];
+  const mix = LEVELS[opts.level];
   const budget: Record<Diff, number> = {
     easy: Math.round(opts.marks * mix.easy),
     medium: Math.round(opts.marks * mix.medium),
@@ -113,5 +113,5 @@ export function pickDemoPaper(opts: { subject: DemoQ["subject"]; topics: string[
   }
   const order: Record<Diff, number> = { easy: 0, medium: 1, hard: 2 };
   picked.sort((a, b) => order[a.diff] - order[b.diff]);
-  return { questions: picked, total, available: pool.reduce((s, q) => s + q.marks, 0) };
+  return { questions: picked, total };
 }

@@ -10,6 +10,7 @@
 import { readAiItem, isMultipleChoice, aiMcqKey } from "./ai-item";
 import { contentParas, parseText, runsPlain, textParas, type Para } from "./rich";
 import { isRemarked, type RenderItem } from "./types";
+import { SEE_ORIGINAL_ANSWER, SEE_ORIGINAL_REST, schemeTextRows } from "./scheme-text";
 
 export type SchemeFamily = "maths" | "science" | "essay";
 
@@ -214,11 +215,38 @@ function boardRows(item: RenderItem, number: number): SchemeRow[] {
       rows.push({ q, answer: g.answers.flatMap((a) => textParas(autoMath(a))), marks: marksText(sum ?? wholeMarks), guidance: g.schemes.flatMap((s) => [...s.paras, ...s.guidance]) });
       continue;
     }
+    if (g.key === null && g.schemes.length > 0) {
+      const text = textRows(item, number, g, wholeMarks);
+      if (text.length > 0) {
+        rows.push(...text);
+        continue;
+      }
+    }
     g.schemes.forEach((s, i) => {
       const marks = s.marks ?? (g.schemes.length === 1 ? wholeMarks : null);
       rows.push({ q: i === 0 ? q : "", ...splitScheme(s.paras, s.guidance, marks) });
     });
   }
+  return rows;
+}
+
+/** The stored text of a whole question as rows by part: general guidance and original numbers gone, marks in their column. */
+function textRows(item: RenderItem, number: number, g: Group, wholeMarks: number | null): SchemeRow[] {
+  const t = schemeTextRows(g.schemes.flatMap((s) => s.paras), { original: item.question_number, parts: item.parts });
+  if (t.rows.length === 0 && t.truncated) {
+    return [{ q: String(number), answer: [{ runs: parseText(SEE_ORIGINAL_ANSWER, { i: true }) }], marks: marksText(g.schemes.length === 1 ? (g.schemes[0]!.marks ?? wholeMarks) : wholeMarks), guidance: [] }];
+  }
+  const extra = g.schemes.flatMap((s) => s.guidance);
+  const entryMarks = g.schemes.length === 1 ? g.schemes[0]!.marks : null;
+  const rows: SchemeRow[] = t.rows.map((r, i) => ({
+    q: r.label ? `${number}${r.label}` : i === 0 ? String(number) : "",
+    answer: r.answer,
+    marks: marksText(r.marks ?? (t.rows.length === 1 ? (entryMarks ?? wholeMarks) : null)),
+    guidance: r.guidance,
+  }));
+  const last = rows[rows.length - 1];
+  if (last && extra.length > 0) last.guidance = [...last.guidance, ...extra];
+  if (last && t.truncated && !t.rows[t.rows.length - 1]!.damaged) last.answer = [...last.answer, { runs: parseText(SEE_ORIGINAL_REST, { i: true }) }];
   return rows;
 }
 
@@ -234,6 +262,13 @@ function splitScheme(paras: Para[], extra: Para[], marks: number | null): Pick<S
   return { answer, marks: marksText(marks), guidance: [...guide, ...extra] };
 }
 
+/** No mark scheme is stored: the table still lists every part with its marks, and says so once. */
+function unavailableRows(item: RenderItem, number: number): SchemeRow[] {
+  const parts = item.parts.filter((p) => typeof p.marks === "number");
+  const list = parts.length > 0 ? parts.map((p) => ({ q: questionLabel(number, p.label, item.question_number), marks: p.marks })) : [{ q: String(number), marks: boardMarks(item) }];
+  return list.map((r, i) => ({ q: r.q, answer: [para(i === 0 ? "Mark scheme not available for this question." : "Not available.", { i: true })], marks: marksText(r.marks), guidance: [] }));
+}
+
 /** Rows of the mark scheme for one paper item. */
 export function buildSchemeBlock(item: RenderItem, number: number): SchemeBlock {
   const key = mcqKey(item);
@@ -247,7 +282,7 @@ export function buildSchemeBlock(item: RenderItem, number: number): SchemeBlock 
     rows = aiRows(item, number);
   } else {
     rows = boardRows(item, number);
-    if (rows.length === 0) rows = [{ q: String(number), answer: [para("Mark scheme not available for this question.", { i: true })], marks: "", guidance: [] }];
+    if (rows.length === 0) rows = unavailableRows(item, number);
   }
   // The notes follow the question's rows, so they can't be mistaken for part of the question above.
   if (ai) rows.push({ q: "", answer: [], guidance: [], marks: "", tone: "ai", note: [{ runs: parseText(AI_SCHEME_NOTE, { i: true }) }] });

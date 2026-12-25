@@ -3,7 +3,7 @@ import type { Prices } from "@/lib/public-data";
 import { AI_FAIR_USE, AI_MONTHLY_CREDITS, PERIOD_WORDS, priceFor, taka, yearlyPerMonth, yearlySavingPercent, type BillingPeriod } from "./money";
 
 export const FREE_FEATURES = [
-  "unlimited papers. no daily limit, no cap",
+  "unlimited papers, no daily limit",
   "every syllabus, topic + year we hold",
   "pick marks, time, question types + difficulty",
   "swap, reorder + lock questions",
@@ -86,9 +86,9 @@ export function PlanCards({
         </div>
         <p className="mt-6 flex flex-wrap items-baseline gap-x-2">
           <span className="font-display text-[64px] font-extrabold leading-none tracking-[-0.06em] sm:text-[80px]">{taka(price)}</span>
-          <span className="text-base font-semibold text-black/65">{PERIOD_WORDS[period].per}</span>
+          <span className="text-base font-semibold text-black/80">{PERIOD_WORDS[period].per}</span>
         </p>
-        <p className="mt-2 text-[15px] text-black/70" aria-live="polite">
+        <p className="mt-2 text-[15px] text-black/80" aria-live="polite">
           {period === "yearly"
             ? `that's about ${taka(yearlyPerMonth(prices))}/month, paid once a year${saving > 0 ? `. you save ${saving}%` : ""}.`
             : `or ${taka(prices.premium.yearly)}/year. pay with bKash, Nagad or bank.`}
@@ -101,7 +101,7 @@ export function PlanCards({
             </li>
           ))}
         </ul>
-        <p className="mt-5 rounded-2xl bg-black/[0.08] px-4 py-3 text-sm text-black/75">
+        <p className="mt-5 rounded-2xl bg-black/[0.08] px-4 py-3 text-sm text-black">
           AI can be wrong, so check it. {AI_FAIR_USE}
         </p>
         <div className="relative z-10 mt-auto pb-6 pt-8 sm:pb-0 sm:pr-16">

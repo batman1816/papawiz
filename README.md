@@ -6,6 +6,8 @@ premium document branding.
 
 **Status:** Phase 0, planning. No application code yet.
 
+**Smoke test:** `node tests/smoke.mjs <base-url> [signed-in-state.json]` checks every public page on laptop and phone.
+
 ## Documents
 
 | File | Purpose |

@@ -3,17 +3,17 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Notice } from "@/components/ui/misc";
 import { AuthHeading } from "@/features/auth/AuthHeading";
-import { GoogleButton, LoginForm, OrDivider } from "@/features/auth/forms";
+import { GoogleButton, LoginForm } from "@/features/auth/forms";
 import { getAuthProviders, getUser } from "@/lib/auth";
 import { first, type SearchParams } from "@/lib/search-params";
 import { safeNext } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = { title: "Sign in", description: "Sign in to PapaWiz to get back to your saved papers." };
 
 const errors: Record<string, string> = {
   google: "google sign-in didn't work. try again, or use your email.",
-  expired: "that link expired or was already used. sign in, or ask for a new one.",
-  callback: "something went wrong with that link. just sign in.",
+  expired: "that link has expired or was already used. sign in, or ask for a new link.",
+  callback: "that link didn't work. sign in with your email and password.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
@@ -25,13 +25,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
 
   return (
     <>
-      <AuthHeading eyebrow="welcome back 👋" title="sign in" sticker="wave">
-        your papers are right where you left them.
+      <AuthHeading eyebrow="welcome back" title="sign in" sticker="wave">
+        your saved papers are waiting.
       </AuthHeading>
       <div className="space-y-4">
         {first(sp.confirmed) ? (
           <Notice tone="success" role="status">
-            email confirmed ✅ sign in to continue.
+            your email is confirmed. sign in to continue.
           </Notice>
         ) : null}
         {error && errors[error] ? (
@@ -40,15 +40,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
           </Notice>
         ) : null}
       </div>
-      <div className="mt-4">
-        <GoogleButton enabled={providers.google} next={next} />
-      </div>
-      <OrDivider />
+      <GoogleButton enabled={providers.google} next={next} />
       <LoginForm next={next} />
-      <p className="mt-8 border-t border-line pt-6 text-sm text-muted">
+      <p className="mt-5 border-t border-line pt-4 text-sm text-muted">
         new here?{" "}
-        <Link href={`/signup?next=${encodeURIComponent(next)}`} className="font-medium text-accent hover:underline">
-          make a free account →
+        <Link href={`/signup?next=${encodeURIComponent(next)}`} className="inline-block py-2 font-medium text-accent underline underline-offset-2">
+          make a free account
         </Link>
       </p>
     </>
