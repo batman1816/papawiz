@@ -58,6 +58,19 @@ shows on the site is a paper the importer understands.
 - **Again and again:** the state file remembers which files were looked at; a second run only does new or changed ones.
 - **Cambridge:** one variant per paper, like everywhere else (`--all-variants` takes them all; mind the storage limit).
 
+## Examiner reports (`reports.py`)
+Splits examiner reports into one short note per question (at most 1,200 characters: what went wrong and what helps first). An Edexcel
+report is about one paper; a Cambridge report covers all variants of a syllabus in one file and gives notes for each.
+
+    $PY -I tools/ingest/reports.py extract <pdf, folder or Drive link> --out $S/notes.json    # touches no database
+    $PY -I tools/ingest/reports.py upload $S/notes.json                                       # needs migration 052
+
+- What the file name and folders say and what the report says of itself must agree; else the file is left out and named.
+- Tried on six real reports (4PH1 1P, 4MA1 1H, 4EC1 02, WMA11, 0625 and 9709 June 2024): 40 papers, 352 notes, all the questions of the
+  written papers. Multiple choice reports only talk about some questions.
+- Lost on purpose: sentences whose formula falls to pieces in the PDF, and comments printed next to pictures of students' work.
+- The notes go to the marking AI only (`marking_notes()` → `buildMarkPrompt`). The mark scheme alone decides the marks.
+
 ## Source Booklets (owner's folder)
 Edexcel IAL Accounting, Business and Economics and IGCSE English papers wait for a booklet. Put the PDFs in a
 local folder (sub-folders fine), named like `WBS11 January 2024.pdf` or `4EA1 01R May 2024.pdf`, then:

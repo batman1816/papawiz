@@ -103,6 +103,14 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
   checks each row of `library_folders` every 10, 30 or 60 minutes by size. Result per folder, with file names it couldn't read:
   `app_settings` key `library.sync`. When the owner sends a link: `insert into library_folders (drive_id, name)`, then check that key.
   A file without a readable subject, year and session stays hidden from students.
+- **Ready for the owner's Drive** (branch `claude/drive-source`, 26 Dec). It is the first source for showing, making and checking papers.
+  - Names: `parse-name.ts` reads the boards' own file names, and names such as `Edexcel IGCSE Physics/2023/June/Paper 1P QP.pdf`. Only codes
+    that are in `syllabuses` count (4BN1 is Bangladesh Studies, which we don't have). Modular papers are never mixed in.
+  - Big folders: a look that doesn't fit in one run goes on in the next (`rest` in `library.sync`). A file deleted from the Drive
+    only disappears here after a look that saw everything in one go (about 70 seconds), so very big collections get one link per board and level.
+  - Importer: `ingest.py run --source <link>`, see `tools/ingest/README.md`. Same content in the bank: skipped. Different: only with `--replace`.
+  - Examiner reports: `reports.py` makes notes per question for the marking AI. The table is a **draft that needs the owner's OK**:
+    `supabase/migrations/20261226000052_examiner_notes.sql` (undo in `supabase/undo/`). Marking works the same without it.
 - Paper viewer: brief `docs/viewer-brief.md` (wins), plan `docs/viewer-plan.md`. **All five steps are live and wait for the owner's
   check.** The viewer shows a pair: `doc` (the question paper) and `scheme`; a link to the mark scheme opens the
   same pair with it open. Both panes stay mounted, a hidden pane loads nothing until it is first shown. `split.ts` and `Divider.tsx` are

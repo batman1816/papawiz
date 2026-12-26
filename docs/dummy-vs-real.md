@@ -7,6 +7,7 @@ Kept up to date by Claude at the end of every step (owner's rule, 26 Dec 2026). 
 |---|---|---|---|
 | Past papers (PDFs) | 0 papers, the section is empty | the Google Drive folder link is added; new files then appear by themselves | owner sends the link, Claude adds it |
 | Emails (confirm, reset password) | sent by Supabase's own test sender, which only allows a few an hour | an email sender is connected | owner makes the account, Claude connects it |
+| Examiner reports in the checking | built and tested on 6 real reports, no notes in the database: the AI checks with the mark scheme only | the owner says yes to one new table, and the reports are in the Drive | owner says yes, Claude does the rest |
 
 ## Only when students pay (owner, 26 Dec: "we wont be charging students any time soon")
 | What | Now | Real when | Who |

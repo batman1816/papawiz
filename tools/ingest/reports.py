@@ -206,6 +206,8 @@ def read_report(path: str, name: dict) -> tuple[list, str | None]:
             return [], f"the name says {name[k]}, the report itself {said[k]}"
     code, year, series, paper = (name.get(k) or said.get(k) for k in ("code", "year", "series", "paper"))
     variant = name.get("variant") if name.get("paper") else said.get("variant")
+    if code and code not in drive_source.EDEXCEL:
+        return [], f"{code} is not one of our subjects"
     if not (code and year and series and paper):
         return [], "no clear " + ", ".join(w for w, v in (("subject", code), ("year", year), ("session", series), ("paper", paper)) if not v)
     notes = _notes(paper_key(code, year, series, paper, variant), lines)

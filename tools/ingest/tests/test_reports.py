@@ -108,6 +108,12 @@ class WholeReports(unittest.TestCase):
         self.assertEqual(self.read(unit)[1], "no clear subject")       # the unit alone doesn't say our code
         self.assertEqual(self.read(unit, code="YMA01")[0][0]["paper_key"], "YMA01|2024|Jan|WMA11|")
 
+    def test_a_subject_we_do_not_have(self):
+        lines = page("*Question 1", FILL)
+        self.assertEqual(self.read(lines, code="4BN1", year=2024, series="May/Jun", paper="1"), ([], "4BN1 is not one of our subjects"))
+        self.assertEqual(self.read(page("Publications Code 4BN1_01_2406_ER") + lines), ([], "4BN1 is not one of our subjects"))
+        self.assertEqual(self.read(lines, code="4BA0", year=2024, series="May/Jun", paper="1")[0][0]["paper_key"], "4BA0|2024|May/Jun|1|")
+
     def test_nothing_to_read(self):
         self.assertEqual(self.read([]), ([], "no text in it (a scan?)"))
         self.assertEqual(self.read(page("Some words only."), code="4PH1", year=2023, series="Jan", paper="1P"), ([], "no question headings found"))
