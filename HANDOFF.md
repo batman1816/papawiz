@@ -108,3 +108,19 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
   same pair with it open. Both panes stay mounted, a hidden pane loads nothing until it is first shown. `split.ts` and `Divider.tsx` are
   the line, `remembered.ts` is what the device keeps. Migration 051 (six tables and their functions, for steps 3 to 5) is live since
   25 Dec with the owner's OK; nothing on the site uses it yet (`docs/viewer-database.md`).
+- **PAUSED on 25 Dec at the owner's request. Do not restart by yourself: wait for the owner's message in the morning.** This replaces the
+  earlier "carry on after a usage limit". No scheduled task or background job of ours is left; only the website's own database timers run.
+- **Viewer step 3 is half built on branch `claude/viewer-step-3`** (owner said "Build step 3 now"). It does not build yet, nothing is live,
+  and no database change is needed. To go on: `git switch claude/viewer-step-3`, finish, merge into `main`, deploy, then stop for the owner's check.
+  - Written, never run: `grades.ts` (which grade a mark gets, reading pasted grades), `actions.ts` (save done/bookmark, send a report), `Grades.tsx`,
+    `ReportForm.tsx`, `ToolPanel.tsx` (the window under a button), new icons, `paper.ts` and `data.ts` (now one call to `paper_view`).
+  - Left in the viewer: `Bar.tsx` (the `LATER` list was taken out but is still used; put in report, grades, done, bookmark, and the same items in
+    "more" when the bar is narrow; mock and annotate stay greyed for staff), `Viewer.tsx` (which window is open, done/saved with
+    roll-back and a message, page numbers of both panes, which pane was touched last, sign-in link back to the same paper and page), `?page=` in
+    `page.tsx`. Files without a paper key get no grades, done or bookmark button.
+  - Left elsewhere: a check beside done papers and a "saved" row in `PaperBrowser.tsx` (`my_papers` function, a `paperKey` helper in
+    `merge.ts`), paper reports on `/admin/reports` (`paper_reports_resolve`), a grade boundaries box in the paper's edit box on `/admin/papers`,
+    one line about ticks and reports on the privacy page, unit tests (`paper.test.ts` must follow the new `viewerPaper(view)`), browser check.
+  - `tools/checks/viewer.js` on that branch is the browser check of step 2, `login.js` renews its sign-in. Both read their settings from
+    files next to them that are not in git; a new container needs new bot passwords.
+- Old landing drafts of 19 Dec that were never used are kept on `claude/site-{chapters,demo,hero,quality}`.
