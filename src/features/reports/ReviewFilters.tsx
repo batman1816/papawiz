@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { PaperSelect } from "./PaperSelect";
-import { reasonWords, reviewHref, type Facet, type Facets, type ReviewFilter } from "./review";
+import { reasonWords, reviewHref, sortedFirst, type Facet, type Facets, type ReviewFilter } from "./review";
 
 function Chip({ href, on, children }: { href: string; on: boolean; children: React.ReactNode }) {
   return (
@@ -54,7 +54,7 @@ export function ReviewFilters({ facets, filter }: { facets: Facets; filter: Revi
         <Chip href={reviewHref({ ...filter, reason: undefined })} on={!filter.reason}>
           any reason
         </Chip>
-        {facets.reasons.map((r) => (
+        {sortedFirst(facets.reasons).map((r) => (
           <Chip key={r.reason} href={reviewHref({ ...filter, reason: r.reason })} on={filter.reason === r.reason}>
             {reasonWords(r.reason)} <Count n={r.n} />
           </Chip>

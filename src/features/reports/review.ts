@@ -127,8 +127,18 @@ export function parseReviewList(data: unknown): ReviewList {
   return { total: Number(d.total ?? 0), items };
 }
 
+/** The flags written by tools/quality (supabase/data-fixes/sorting_flags.sql), doubtful first. */
+const SORTED: Record<string, string> = { sorted_broken: "looks broken", sorted_look: "worth a look", sorted_clean: "looks clean" };
+
 /** "low confidence boundary" for `low_confidence_boundary`. */
-export const reasonWords = (reason: string) => (reason === "none" ? "no flag" : reason.replace(/_/g, " "));
+export const reasonWords = (reason: string) => (reason === "none" ? "no flag" : (SORTED[reason] ?? reason.replace(/_/g, " ")));
+
+/** The sorting's flags lead the list, in the order above; the rest stay as they came. */
+export function sortedFirst<T extends { reason: string }>(reasons: T[]): T[] {
+  const order = Object.keys(SORTED);
+  const rank = (r: T) => (order.indexOf(r.reason) + 1 || order.length + 1);
+  return [...reasons].sort((a, b) => rank(a) - rank(b));
+}
 
 /** A one-line description of a filter for the restore-point list: "mathematics · 0580 May/June 2023 paper 4/2 · missing marks". */
 export function describeFilter(

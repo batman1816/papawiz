@@ -9,7 +9,9 @@ import {
   parseFacets,
   parseReviewList,
   parseReviewQuery,
+  reasonWords,
   reviewHref,
+  sortedFirst,
   typedNumberMatches,
 } from "../review";
 import { fixMarksSchema, partsFromForm, reportActionSchema, reportSchema } from "../schemas";
@@ -101,6 +103,14 @@ describe("review filters", () => {
   it("describes a filter in words", () => {
     expect(describeFilter({}, {})).toBe("everything waiting");
     expect(describeFilter({ reason: "missing_marks" }, { subject: "Mathematics" })).toBe("Mathematics · missing marks");
+  });
+});
+
+describe("the sorting's flags", () => {
+  it("reads in plain words and leads the list, doubtful first", () => {
+    expect(reasonWords("sorted_clean")).toBe("looks clean");
+    const list = ["paper_total_differs", "sorted_clean", "none", "sorted_look", "sorted_broken"].map((reason) => ({ reason }));
+    expect(sortedFirst(list).map((r) => r.reason)).toEqual(["sorted_broken", "sorted_look", "sorted_clean", "paper_total_differs", "none"]);
   });
 });
 

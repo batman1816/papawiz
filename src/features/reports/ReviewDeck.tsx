@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { fixMarksAction } from "./actions";
 import { assetUrl, splitAssets } from "./assets";
 import { CropPicture } from "./CropPicture";
-import type { ReviewItem, ReviewPart } from "./review";
+import { reasonWords, sortedFirst, type ReviewItem, type ReviewPart } from "./review";
 
 /** Cards this far ahead of the active one show their picture; the rest wait, so 20 PDFs don't load at once. */
 const AHEAD = 2;
@@ -20,7 +20,7 @@ const words = (s: string) => s.replace(/_/g, " ");
 function detailText(details: unknown): string | null {
   if (!details || typeof details !== "object") return null;
   const text = Object.entries(details as Record<string, unknown>)
-    .filter(([, v]) => v !== null && typeof v !== "object")
+    .filter(([k, v]) => k !== "by" && v !== null && typeof v !== "object")
     .map(([k, v]) => `${words(k)}: ${String(v)}`)
     .join(" · ");
   return text ? text.slice(0, 300) : null;
@@ -199,9 +199,9 @@ export function ReviewDeck({ initial, canReview, total }: { initial: ReviewItem[
                   <p className="mt-1 text-sm text-white/60">no reason recorded.</p>
                 ) : (
                   <ul className="mt-1 space-y-1 text-sm text-white/80">
-                    {q.reasons.map((r, ri) => (
+                    {sortedFirst(q.reasons).map((r, ri) => (
                       <li key={ri}>
-                        • {words(r.reason)}
+                        • {reasonWords(r.reason)}
                         {r.confidence !== null ? ` (${Math.round(r.confidence * 100)}%)` : ""}
                         {detailText(r.details) ? <span className="text-white/50"> · {detailText(r.details)}</span> : null}
                       </li>
