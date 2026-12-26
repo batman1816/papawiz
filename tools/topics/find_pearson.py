@@ -28,7 +28,7 @@ CANDIDATES = {
     "4EA1": [IG + "international-gcse-english-language-a-2016.html"],
     "4EB1": [IG + "international-gcse-english-language-b-2016.html"],
     "4ET1": [IG + "international-gcse-english-literature-2016.html"],
-    "4BN1": [IG + "international-gcse-bangla-2017.html", IG + "international-gcse-bangla-2016.html"],
+    "4BA0": [IG + "international-gcse-bangla-2017.html", IG + "international-gcse-bangla-2016.html"],
     "YMA01": [IA + "mathematics-2018.html"],
     "YPH11": [IA + "physics-2018.html"],
     "YCH11": [IA + "chemistry-2018.html"],

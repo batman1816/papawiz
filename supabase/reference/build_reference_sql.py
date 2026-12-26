@@ -77,7 +77,7 @@ SYLLABUSES = [
     ("cambridge", "as-a-level", "9702", "Physics", "physics", ("Cambridge", "A-Level", "Physics")),
     ("cambridge", "as-a-level", "9990", "Psychology", "psychology", ("Cambridge", "A-Level", "Psychology")),
     ("edexcel", "international-gcse", "4AC1", "Accounting", "accounting", ("Edexcel", "IGCSE", "Accounting")),
-    ("edexcel", "international-gcse", "4BN1", "Bangla", "bangla", ("Edexcel", "IGCSE", "Bangla")),
+    ("edexcel", "international-gcse", "4BA0", "Bangla", "bangla", ("Edexcel", "IGCSE", "Bangla")),
     ("edexcel", "international-gcse", "4BI1", "Biology", "biology", ("Edexcel", "IGCSE", "Biology")),
     ("edexcel", "international-gcse", "4BS1", "Business", "business", ("Edexcel", "IGCSE", "Business Studies")),
     ("edexcel", "international-gcse", "4CH1", "Chemistry", "chemistry", ("Edexcel", "IGCSE", "Chemistry")),

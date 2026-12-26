@@ -92,7 +92,7 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
 - Booklets: `tools/ingest/ingest.py run --booklets <folder> --recent-first` once the owner has shared them (dry run first).
   181 papers need about 220 MB; only about 60 MB is left before the 850 MB stop, so start with `--syllabus YEC11`.
 - Photo marking: the free image models are often down (Nvidia's image checker, Google's limits). One stand-in per company.
-- 3204 Bengali paper 1 questions carry 60 marks each: check whether that is right. About 190 approved questions have no topic.
+- 33 approved questions have no topic. Data corrections and their undo files: `supabase/data-fixes/`.
 - Test accounts: `student-bot-1` and `student-bot-2` `@papawiz.vercel.app` (free students).
 - Test scripts to rebuild if the scratchpad is gone: full student journey on laptop and phone, phone overflow scan (compare with
   `screen.width`, not `innerWidth`: a phone browser stretches `innerWidth` to fit overflowing content).
@@ -111,9 +111,10 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
 - **Viewer step 3 is live since 26 Dec** (grades, done, bookmark, report). 
   - `Bar.tsx` opens the windows (`ToolPanel.tsx`), `Viewer.tsx` holds done/saved with roll-back, `actions.ts` saves. Files without a paper key
     (booklets, unread names) get no grades, done, bookmark or annotate button.
-  - **There are no real grade boundaries in the database yet.** They belong to one paper (or to all papers together), exactly as the board
-    published them; never invent any. Editors type them in on `/admin/papers`, in a question paper's edit box. Reading the boards' own
-    lists automatically was offered to the owner on 26 Dec, not built.
+  - **Grade boundaries are real since 26 Dec**: 7,709 tables from both boards' lists, sources and gaps in `docs/grade-boundaries.md`, readers in
+    `tools/boundaries/`. Never invent any. Editors can still type one in on `/admin/papers`. `SCALED` in `grades.ts` lists the subjects where raw
+    marks may not be added up. Check: `tools/checks/grades.js`. `viewer-tools.js` uses 2019 papers, so it can't touch real rows.
+  - Public PDFs are cached for 5 minutes on Vercel's network, a hidden paper is gone at once (checked live). Check: `tools/checks/pdf-cache.sh`.
   - Problem reports: `/admin/reports`, "past papers" part.
   - Browser checks: `tools/checks/viewer.js` (step 2) and `viewer-tools.js` (step 3), `login.js` renews the sign-in. They read settings and
     bot passwords from files next to them that are not in git. Each run leaves one closed test report ("test: cannot read question 3").

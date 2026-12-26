@@ -43,4 +43,4 @@ Put the older version of the site back first, then run `supabase/undo/2026122600
 2. Show the linked mark scheme beside each paper, and add a "no mark scheme" filter. You fix a link by correcting the PDF's details.
 3. Add a "reports" tab: open the page, then press "fixed" or "dismiss".
 
-Until 1 is built, the grades button says "no grade boundaries for this paper yet" on every paper.
+**26 Dec:** 1 and 3 are built. The boards' official grade boundaries are loaded (`grade-boundaries.md`), so typing them in is only for exceptions.

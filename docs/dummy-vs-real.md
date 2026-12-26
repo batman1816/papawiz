@@ -23,11 +23,12 @@ Kept up to date by Claude at the end of every step (owner's rule, 26 Dec 2026). 
 ## Empty or partly filled
 | What | Now | Real when | Who |
 |---|---|---|---|
-| Grade boundaries | 0 papers; the grades window says there are none | read from the boards' official lists, paper by paper. Never invented | Claude, after the owner's OK |
-| Time and marks for mocks | real for 2,146 of 2,161 papers; the student types the other 15 | typed in on `/admin/papers` (question paper, "time and marks for mocks") | owner or Claude |
+| Grade boundaries | **real** since 26 Dec: 5,077 single papers and 2,632 options of all papers together, copied from both boards' lists. Missing where the board publishes none: all of Cambridge 2021, Edexcel IGCSE June 2021, a few regional papers (`grade-boundaries.md`) | the board publishes them | nobody can, we never invent any |
+| Time and marks for mocks | **real** for all 2,161 papers | done | |
 | Question bank | 16,239 checked questions are live, 9,210 wait for a check | reviewed in the admin panel | owner, Claude can sort them first |
-| Bengali paper 1 | 3,204 questions carry 60 marks each, which looks wrong | checked against the papers | Claude |
-| Questions without a topic | about 190 | tagged | Claude |
+| Bengali 3204 paper 1 | checked: the 60 marks are right, the papers print section B as [60]. (3,204 was the subject's code, not a number of questions.) | done | |
+| Questions without a topic | 33 live ones left: mixed topics or unreadable text | their text is read again from the PDFs in the Drive | Claude |
+| A few badly cut papers | 12 or so papers (0417, 0450, 5054, 5014, 8291, 2281, 9708) have questions that are joined or missing. None of these questions are shown to students | imported again from the Drive | Claude |
 
 ## Made up on purpose
 - The small "try it" demo on the home page uses a mini bank of our own sample questions. The numbers above it are counted from the real database.
