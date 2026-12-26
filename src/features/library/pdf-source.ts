@@ -4,7 +4,7 @@ import { DRIVE_ID } from "./drive";
 export const MAX_PDF_BYTES = 40 * 1024 * 1024;
 
 export type PdfSource =
-  | { ok: true; body: ReadableStream<Uint8Array> }
+  | { ok: true; body: ReadableStream<Uint8Array>; version: string | null }
   | { ok: false; status: 404 | 502; reason: string };
 
 type Options = { fetcher?: typeof fetch; timeoutMs?: number; maxBytes?: number };
@@ -28,6 +28,12 @@ export async function openDrivePdf(id: string, opts: Options = {}): Promise<PdfS
 export async function openStoredPdf(signedUrl: string, opts: Options = {}): Promise<PdfSource> {
   const start = new URL(signedUrl);
   return openPdf(start, (url) => url.origin === start.origin, UNAVAILABLE, opts);
+}
+
+/** Something that changes when the file does, from what the store says about it. Null: it says nothing. */
+function versionOf(headers: Headers): string | null {
+  const mark = headers.get("etag") ?? headers.get("x-goog-hash") ?? headers.get("last-modified");
+  return mark ? `${mark}|${headers.get("content-length") ?? ""}` : null;
 }
 
 async function openPdf(start: URL, allowed: (url: URL) => boolean, refused: string, opts: Options): Promise<PdfSource> {
@@ -93,7 +99,7 @@ async function openPdf(start: URL, allowed: (url: URL) => boolean, refused: stri
         abort.abort();
       },
     });
-    return { ok: true, body };
+    return { ok: true, body, version: versionOf(res.headers) };
   } catch {
     return drop(502, UNAVAILABLE);
   } finally {
