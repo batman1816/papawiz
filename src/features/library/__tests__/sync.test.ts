@@ -27,6 +27,24 @@ describe("what a look at a Drive folder changes", () => {
     expect(planSync(listing([QP], false), [known(QP), known(MS)], codes).gone).toEqual([]);
   });
 
+  it("leaves out a second copy, but not the one we have or one a person edited", () => {
+    const twice = [`${QP} (1)`, QP];
+    expect(planSync(listing(twice), [], codes)).toMatchObject({ copies: 1, save: [{ file_name: `${QP}.pdf` }] });
+    expect(planSync(listing(twice), [known(twice[0]!)], codes)).toMatchObject({ copies: 1, save: [], gone: [] });
+    expect(planSync(listing(twice), [known(QP), known(twice[0]!, { edited: true })], codes)).toMatchObject({ copies: 0, save: [], gone: [] });
+  });
+
+  it("keeps two files whose names don't say which paper they are", () => {
+    const two: DriveListing = { name: "4PH1", complete: true, files: ["1P", "2P"].map((x) => ({ id: x, name: "mark scheme.pdf", folders: ["0625", "June 2023", `Paper ${x[0]}`] })) };
+    expect(planSync(two, [], codes)).toMatchObject({ copies: 0, added: 2 });
+  });
+
+  it("finds Bangla under Pearson's code and under ours", () => {
+    const bangla = new Map([["4BN1", "bangla"]]);
+    expect(details("4ba0-01-que-20240702.pdf", [], bangla).syllabus_id).toBe("bangla");
+    expect(details("4BN1 01 June 2024.pdf", [], bangla).syllabus_id).toBe("bangla");
+  });
+
   it("knows a hiccup from a clean-up", () => {
     expect([looksWrong(0, 0), looksWrong(1, 5), looksWrong(10, 20), looksWrong(20, 100)]).toEqual([false, false, false, false]);
     expect([looksWrong(1, 1), looksWrong(5, 5), looksWrong(40, 100)]).toEqual([true, true, true]);

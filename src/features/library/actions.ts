@@ -40,20 +40,24 @@ async function refreshFolder(db: Db, driveId: string): Promise<string> {
   if (codes.size === 0) throw new DriveError("couldn't load the subject list. try again in a minute.");
   const { data: folder, error } = await db
     .from("library_folders")
-    .upsert({ drive_id: driveId, name: listing.name.slice(0, 300), last_synced_at: new Date().toISOString(), last_found: listing.files.length }, { onConflict: "drive_id" })
+    // not read to the end: no date, so the automatic check takes it next
+    .upsert({ drive_id: driveId, name: listing.name.slice(0, 300), last_synced_at: listing.complete ? new Date().toISOString() : null, last_found: listing.files.length }, { onConflict: "drive_id" })
     .select("id, drive_id")
     .single();
   if (error) throw new DriveError(friendlyDbError(error, "couldn't save that folder. try again."));
   const r = await syncFolder(db, folder, codes, { listing }).catch(() => {
     throw new DriveError("some papers couldn't be saved. press refresh to try again.");
   });
-  if (r.found === 0) return `${r.name}: no PDFs in there yet. add some in Drive and they show up here on their own.`;
+  const others = r.others.length ? `${plural(r.others.length, "file")} ${r.others.length === 1 ? "isn't a PDF" : "aren't PDFs"}, so students can't open ${r.others.length === 1 ? "it" : "them"} (${r.others[0]!.slice(0, 60)}).` : "";
+  if (r.found === 0 && r.complete) return `${r.name}: no PDFs in there yet. add some in Drive and they show up here on their own. ${others}`.trim();
   const unsure = r.unsure.length;
   return [
     `${r.name}: found ${plural(r.found, "PDF")}, ${r.added} new.`,
+    r.copies ? `${r.copies} second ${r.copies === 1 ? "copy" : "copies"} left out.` : "",
+    others,
     r.removed ? `${plural(r.removed, "paper")} no longer in Drive, removed here.` : "",
     unsure ? `${plural(unsure, "paper")} ${unsure === 1 ? "needs" : "need"} details from you before students can see ${unsure === 1 ? "it" : "them"}.` : "",
-    r.complete ? "" : "the folder is very big, so part of it wasn't read. add its sub-folders one by one to get the rest.",
+    r.complete ? "" : "part of it wasn't read yet. the automatic check goes on with it within 10 minutes.",
   ].filter(Boolean).join(" ");
 }
 

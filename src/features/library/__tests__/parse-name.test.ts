@@ -43,3 +43,109 @@ describe("reading a paper's details from its name", () => {
     expect(missingDetails({ syllabus_id: null, year: 2023, series: null })).toEqual(["subject", "session"]);
   });
 });
+
+/** A whole path, the way it stands in a Drive. */
+const at = (path: string) => {
+  const folders = path.split("/");
+  return p(folders.pop()!, folders);
+};
+
+describe("collections as people really keep them", () => {
+  it.each([
+    // the boards' own names in folders
+    ["IGCSE/Mathematics A (4MA1)/2024/May June/4MA1_1H_que_20240516.pdf", ["4MA1", 2024, "May/Jun", "question_paper", "1H", null]],
+    ["IAL/Mathematics/Jan 2025/WMA11-01-que-20250113.pdf", ["YMA01", 2025, "Jan", "question_paper", "WMA11", null]],
+    ["4ch1-1cr-rms-20240822.pdf", ["4CH1", 2024, "May/Jun", "mark_scheme", "1C", "R"]],
+    ["IAL/Further Maths/WST01-01-pef-20240307.pdf", ["YMA01", 2024, "Jan", "examiner_report", "WST01", null]],
+    ["YLA1/2023/June/yla1-02-que-20230516.pdf", ["YLA11", 2023, "May/Jun", "question_paper", "2", null]],
+    ["Edexcel IGCSE/Bangla/4ba0-01-que-20240702.pdf", ["4BA0", 2024, "May/Jun", "question_paper", "1", null]],
+    ["0580_s23_er.pdf", ["0580", 2023, "May/Jun", "examiner_report", null, null]],
+    ["0580_s23_ci_42.pdf", ["0580", 2023, "May/Jun", "other", "4", "2"]],
+    // a mark scheme that came out late stays with the session of its folder
+    ["International GCSE/Mathematics A/2021 Nov/Mark-scheme/4MA1_1F_rms_20220224.pdf", ["4MA1", 2021, "Oct/Nov", "mark_scheme", "1F", null]],
+    ["Advanced Level/Spanish/2021 Jan/Question-paper/WSP02_01_que_20210304.pdf", ["YSP01", 2021, "Jan", "question_paper", "WSP02", null]],
+    ["Mark-scheme/UnusedMarkscheme-Unit6(WCH16)-January2022.pdf", ["YCH11", 2022, "Jan", "mark_scheme", "WCH16", "U"]],
+    ["Markscheme-Unit4A(WMA14)-June2025.pdf", ["YMA01", 2025, "May/Jun", "mark_scheme", "WMA14", "A"]],
+    ["International GCSE/Mathematics A (4MA1)/2023 Jun/Markscheme-Paper2RF-June2023.pdf", ["4MA1", 2023, "May/Jun", "mark_scheme", "2F", "R"]],
+    // only names, no code anywhere
+    ["Edexcel IGCSE Physics/2023/June/Paper 1P QP.pdf", ["4PH1", 2023, "May/Jun", "question_paper", "1P", null]],
+    ["Edexcel/International GCSE (9-1)/Biology/Oct-Nov 23/2B MS.pdf", ["4BI1", 2023, "Oct/Nov", "mark_scheme", "2B", null]],
+    ["Edexcel IGCSE/Maths A/2023/June/Paper 1 Higher QP.pdf", ["4MA1", 2023, "May/Jun", "question_paper", "1H", null]],
+    ["IGCSE/Maths B/2022/Jan/Paper 2R.pdf", ["4MB1", 2022, "Jan", "question_paper", "2", "R"]],
+    ["Pearson Edexcel International GCSE/English Language A/2023/June/Paper 1R Extracts Booklet.pdf", ["4EA1", 2023, "May/Jun", "insert", "1", "R"]],
+    ["IAL/Pure Mathematics 1 January 2024 MS.pdf", ["YMA01", 2024, "Jan", "mark_scheme", "WMA11", null]],
+    ["IAL/Mathematics/2023/June/P3 QP.pdf", ["YMA01", 2023, "May/Jun", "question_paper", "WMA13", null]],
+    ["IAL/Maths/2023/June/FP2 MS.pdf", ["YMA01", 2023, "May/Jun", "mark_scheme", "WFM02", null]],
+    ["IAL/Decision Mathematics 1/2023 January/MS.pdf", ["YMA01", 2023, "Jan", "mark_scheme", "WDM11", null]],
+    ["Edexcel/International A Level/Physics/2023/Oct/Unit 4 Examiners’ Report.pdf", ["YPH11", 2023, "Oct/Nov", "examiner_report", "WPH14", null]],
+    ["Cambridge IGCSE/Physics/2023/May June/Paper 42 QP.pdf", ["0625", 2023, "May/Jun", "question_paper", "4", "2"]],
+    ["Cambridge IGCSE/Physics (0625)/s23/qp_42.pdf", ["0625", 2023, "May/Jun", "question_paper", "4", "2"]],
+    ["CAIE/A Level/Mathematics/2023/Winter/Paper 12 MS.pdf", ["9709", 2023, "Oct/Nov", "mark_scheme", "1", "2"]],
+    ["CIE O Level/Mathematics/2022/Nov/Paper 22 mark scheme.pdf", ["4024", 2022, "Oct/Nov", "mark_scheme", "2", "2"]],
+    // reports and grade boundaries: for one paper, or for the whole session
+    ["IGCSE/Physics (4PH1)/2023/June/Paper 1P/Examiner Report.pdf", ["4PH1", 2023, "May/Jun", "examiner_report", "1P", null]],
+    ["IGCSE/Physics (4PH1)/2023/June/Examiner Report.pdf", ["4PH1", 2023, "May/Jun", "examiner_report", null, null]],
+    ["WMA11/2024/January/Principal Examiner Feedback.pdf", ["YMA01", 2024, "Jan", "examiner_report", "WMA11", null]],
+    ["IGCSE/Physics (4PH1)/Nov 2023/GT.pdf", ["4PH1", 2023, "Oct/Nov", "grade_thresholds", null, null]],
+    ["Edexcel/International GCSE/Chemistry/Nov 2023/Grade Boundaries.pdf", ["4CH1", 2023, "Oct/Nov", "grade_thresholds", null, null]],
+    // second copies
+    ["Edexcel IGCSE/Biology/Oct-Nov 23/2B MS (1).pdf", ["4BI1", 2023, "Oct/Nov", "mark_scheme", "2B", null]],
+    ["Edexcel IGCSE/Biology/2023 Nov/Copy of 2B QP - Copy (2).pdf", ["4BI1", 2023, "Oct/Nov", "question_paper", "2B", null]],
+  ])("%s", (path, want) => {
+    expect(at(path)).toEqual(want);
+  });
+});
+
+describe("what must stay unread", () => {
+  it.each([
+    ["no qualification", "Pure Mathematics 1 January 2024 MS.pdf"],
+    ["no board, and both have IGCSE Physics", "IGCSE/Physics/2023/June/Paper 1P QP.pdf"],
+    ["Mathematics A or B", "Edexcel IGCSE/Maths/2023/June/Paper 1H QP.pdf"],
+    ["English Language A, B or Literature", "Edexcel IGCSE/English/2023/June/Paper 1.pdf"],
+    ["two subjects", "Edexcel IGCSE/Economics & Business/2023/June/Paper 1.pdf"],
+    ["the UK A Level or the international one", "Edexcel A Level/Physics/2023/June/Unit 1.pdf"],
+    ["no such board and level here", "Edexcel O Level/Physics/2023/June/Paper 1P.pdf"],
+    ["both levels in one folder name", "IGCSE and IAL/Physics/2023/June/Unit 1.pdf"],
+    ["a subject we don't have", "Edexcel IGCSE/Geography/2023/June/Paper 1.pdf"],
+    ["another subject with maths in its name", "CAIE/A Level/Further Mathematics/2023/Oct Nov/Paper 12.pdf"],
+    ["Cambridge 9-1 has codes of its own", "Cambridge IGCSE/Physics (9-1)/2023/May June/Paper 42 QP.pdf"],
+    ["years when another specification had this name", "IAL/Physics/2019/June/Unit 1 QP.pdf"],
+    ["9608 or 9618", "Cambridge International AS & A Level/Computer Science/2021/Nov/Paper 12.pdf"],
+    ["units of the old International A Level", "IAL/Physics/2019/June/WPH01_01_que_20190516.pdf"],
+    ["a modular unit code", "Edexcel/IGCSE/Mathematics A/Modular/2025/June/4WM1H_01_que_20250515.pdf"],
+    ["a modular folder", "Edexcel/IGCSE/Mathematics A/Modular/2025/June/Paper 1H QP.pdf"],
+    ["a modular folder under the linear code", "Edexcel/IGCSE/Mathematics A (4MA1)/Modular/2025/June/Unit 1 QP.pdf"],
+    ["a modular award code", "Edexcel/IGCSE/Mathematics A (4XMAF)/2025/June/Unit 1F QP.pdf"],
+    ["units at International GCSE are modular", "Edexcel/IGCSE/Mathematics A/2025/June/Unit 1H QP.pdf"],
+    ["double award science", "Edexcel IGCSE/Science Double Award/Physics/2023/June/1P.pdf"],
+    ["a phone picture", "IMG_2045.pdf"],
+  ])("the subject: %s", (_, path) => {
+    expect(at(path)[0]).toBeNull();
+  });
+
+  it("keeps the linear paper that lies in a modular folder", () => {
+    expect(at("IGCSE/Mathematics A/Modular/4MA1_1H_que_20240516.pdf")[0]).toBe("4MA1");
+  });
+
+  it("the year and the session, when a name has more than one", () => {
+    expect(at("4PH1/2019 - 2024/June/Paper 1P.pdf").slice(1, 3)).toEqual([null, "May/Jun"]);
+    expect(at("4PH1/2023-24/January/Paper 1P.pdf").slice(1, 3)).toEqual([null, "Jan"]);
+    expect(at("4PH1/2023/Jan & June/Paper 1P.pdf").slice(1, 3)).toEqual([2023, null]);
+    expect(at("4PH1/2022/June19 Paper 1P.pdf").slice(1, 3)).toEqual([null, "May/Jun"]); // a day or another year
+    expect(at("4MA1/2023 Winter/Paper 1H.pdf").slice(1, 3)).toEqual([2023, null]); // January or November
+  });
+
+  it("the paper, when it isn't clear which", () => {
+    expect(at("4MA1/June 2023/Paper 1H and 2H.pdf")[4]).toBeNull();
+    expect(at("4PM1/2023/June/Papers 1-2.pdf")[4]).toBeNull();
+    expect(at("IAL/Physics/2023/Oct/Paper 1.pdf")[4]).toBeNull(); // which of the six units?
+    expect(at("IAL/Mathematics/2023 Jan/P1 & P2 QP.pdf")[4]).toBeNull();
+    expect(at("Markscheme-Unit2(WSP01)-January2023.pdf")[4]).toBeNull(); // says two different things
+    expect(at("4EA1 1 May 2024.pdf")[4]).toBeNull(); // a day
+  });
+
+  it("a question paper and its mark scheme in one file, and papers nobody sat", () => {
+    expect(at("4PH1/2023/June/Paper 1P QP+MS.pdf")[3]).toBe("other");
+    expect(at("4PH1 June 2023 Specimen Paper 1P.pdf")[3]).toBe("other");
+  });
+});

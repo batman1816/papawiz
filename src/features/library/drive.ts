@@ -3,8 +3,19 @@
  * Uses Google's own simple folder page, so no key or Google project is needed. Only Drive ids ever go into a web address.
  */
 export type DriveFile = { id: string; name: string; folders: string[] };
-export type DriveListing = { name: string; files: DriveFile[]; complete: boolean };
-type Entry = { id: string; name: string; folder: boolean };
+/** A folder that still has to be read, and the names above it. */
+export type Pending = { id: string; path: string[] };
+export type DriveListing = {
+  name: string;
+  files: DriveFile[];
+  /** Every folder was read in this one look. */
+  complete: boolean;
+  /** Names of files that can't be shown because they aren't PDFs (zip, Word). */
+  others?: string[];
+  /** The folders there was no time for: give them to the next look as `from`. */
+  rest?: Pending[];
+};
+type Entry = { id: string; name: string; folder: boolean; pdf: boolean };
 
 export const DRIVE_ID = /^[A-Za-z0-9_-]{10,100}$/;
 
@@ -38,7 +49,10 @@ const decode = (s: string) =>
     .replace(/&amp;/g, "&")
     .trim();
 
-/** The entries on Google's embedded folder page. */
+/**
+ * The entries on Google's embedded folder page. It has no pages to turn: a folder of 5,000 files came back whole (tried on
+ * 26 Dec 2026, it takes Google about 6 seconds).
+ */
 export function parseFolderPage(html: string): { name: string; entries: Entry[] } {
   const name = decode(/<title>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "") || "Google Drive folder";
   const entries: Entry[] = [];
@@ -46,65 +60,104 @@ export function parseFolderPage(html: string): { name: string; entries: Entry[] 
     const href = /href="([^"]+)"/.exec(part)?.[1];
     const title = /class="flip-entry-title"[^>]*>([\s\S]*?)<\/div>/.exec(part)?.[1];
     const link = href ? parseDriveLink(decode(href)) : null;
-    if (link && title) entries.push({ id: link.id, name: decode(title), folder: link.type === "folder" });
+    if (!link || !title) continue;
+    const name = decode(title);
+    // the icon knows the type of a file that lost its ".pdf" when it was renamed
+    entries.push({ id: link.id, name, folder: link.type === "folder", pdf: /\.pdf$/i.test(name) || /\/type\/application\/pdf"/.test(part) });
   }
   return { name, entries };
 }
 
 export class DriveError extends Error {}
+/** Worth another try. */
+class BusyError extends DriveError {}
 
 const NOT_SHARED = "Google won't let us open that. in Drive press share, choose \"anyone with the link\", then try again.";
 
-async function page(url: string, fetcher: typeof fetch): Promise<string> {
+async function page(url: string, fetcher: typeof fetch, timeoutMs = 12_000): Promise<string> {
   let res: Response;
   try {
-    res = await fetcher(url, { cache: "no-store", signal: AbortSignal.timeout(12_000), headers: { "accept-language": "en" } });
+    res = await fetcher(url, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs), headers: { "accept-language": "en" } });
   } catch {
-    throw new DriveError("Google Drive didn't answer. try again in a minute.");
+    throw new BusyError("Google Drive didn't answer. try again in a minute.");
   }
   if (res.status === 404 || res.status === 403 || res.status === 401 || /accounts\.google\.com/.test(res.url)) throw new DriveError(NOT_SHARED);
-  if (!res.ok) throw new DriveError("Google Drive is busy right now. try again in a minute.");
+  if (!res.ok) throw new BusyError("Google Drive is busy right now. try again in a minute.");
   return res.text();
 }
 
-export async function listFolder(folderId: string, opts: { fetcher?: typeof fetch; budgetMs?: number; maxFolders?: number } = {}): Promise<DriveListing> {
+const AT_ONCE = 8;
+const MAX_DEPTH = 15;
+
+/**
+ * Reads a folder and everything below it, 8 pages at a time. What doesn't fit in the time comes back as `rest`.
+ * A page that fails is tried three times; if it still fails the listing is not complete.
+ */
+export async function listFolder(
+  folderId: string,
+  opts: { fetcher?: typeof fetch; budgetMs?: number; maxFolders?: number; from?: readonly Pending[]; pauseMs?: number } = {},
+): Promise<DriveListing> {
   if (!DRIVE_ID.test(folderId)) throw new DriveError("that isn't a Google Drive folder link.");
   const fetcher = opts.fetcher ?? fetch;
   const deadline = Date.now() + (opts.budgetMs ?? 40_000);
-  const maxFolders = opts.maxFolders ?? 400;
-  const read = async (id: string) => parseFolderPage(await page(`https://drive.google.com/embeddedfolderview?id=${id}#list`, fetcher));
-
-  const root = await read(folderId);
-  const files: DriveFile[] = [];
-  const seen = new Set([folderId]);
-  let queue: Array<{ id: string; path: string[] }> = [];
-  const take = (entries: Entry[], path: string[]) => {
-    for (const e of entries) {
-      if (!e.folder) {
-        if (/\.pdf$/i.test(e.name)) files.push({ id: e.id, name: e.name, folders: path });
-      } else if (!seen.has(e.id) && path.length < 7) {
-        seen.add(e.id);
-        queue.push({ id: e.id, path: [...path, e.name] });
+  const maxFolders = opts.maxFolders ?? 5000;
+  const read = async (id: string) => {
+    for (let tries = 1; ; tries++) {
+      try {
+        const html = await page(`https://drive.google.com/embeddedfolderview?id=${id}#list`, fetcher, Math.max(1000, Math.min(25_000, deadline + 8000 - Date.now())));
+        // an empty folder still has the frame of a folder page; a sign-in or "unusual traffic" page must not look like one
+        if (!/class="flip-/.test(html)) throw new BusyError("Google Drive didn't show that folder. try again in a minute.");
+        return parseFolderPage(html);
+      } catch (e) {
+        if (!(e instanceof BusyError) || tries === 3 || Date.now() > deadline) throw e;
+        await new Promise((r) => setTimeout(r, (opts.pauseMs ?? 1000) * 3 ** (tries - 1)));
       }
     }
   };
-  take(root.entries, [root.name]);
 
-  let complete = true;
-  while (queue.length > 0) {
-    if (Date.now() > deadline || seen.size > maxFolders) {
-      complete = false;
-      break;
+  const root = await read(folderId);
+  const files: DriveFile[] = [];
+  const others: string[] = [];
+  // The newest is read first, so one branch is finished before the next one starts. That keeps `rest` short.
+  const queue: Pending[] = [...(opts.from ?? [])];
+  const seen = new Set([folderId, ...queue.map((q) => q.id)]);
+  let missed = false;
+  const take = (entries: Entry[], path: string[]) => {
+    for (const e of entries) {
+      if (e.folder) {
+        if (seen.has(e.id)) continue;
+        seen.add(e.id);
+        if (path.length < MAX_DEPTH) queue.push({ id: e.id, path: [...path, e.name] });
+        else missed = true;
+      } else if (e.pdf) files.push({ id: e.id, name: e.name, folders: path });
+      else others.push(e.name);
     }
-    const batch = queue.slice(0, 8);
-    queue = queue.slice(8);
-    const pages = await Promise.all(batch.map((b) => read(b.id).then((p) => ({ b, p })).catch(() => null)));
-    for (const r of pages) {
-      if (r) take(r.p.entries, r.b.path);
-      else complete = false;
-    }
-  }
-  return { name: root.name, files, complete };
+  };
+  if (!queue.length) take(root.entries, [root.name]);
+
+  let running = 0;
+  let started = 0;
+  await new Promise<void>((done) => {
+    const next = () => {
+      while (running < AT_ONCE && queue.length > 0 && started < maxFolders && Date.now() < deadline) {
+        const b = queue.pop()!;
+        running++;
+        started++;
+        read(b.id)
+          .then((p) => take(p.entries, b.path))
+          .catch(() => {
+            missed = true;
+          })
+          .finally(() => {
+            running--;
+            next();
+          });
+      }
+      if (running === 0) done();
+    };
+    next();
+  });
+  return { name: root.name, files, complete: !missed && queue.length === 0 && !opts.from?.length, others, rest: queue };
 }
 
 /** The name of one shared file. */
