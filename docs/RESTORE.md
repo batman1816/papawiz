@@ -7,6 +7,7 @@ How to go back, newest first. Every version of the site stays on Vercel, so goin
 
 | Name | When (UTC) | Commit | Vercel deployment | What it was |
 |---|---|---|---|---|
+| grade-boundaries | 2026-12-26 14:19 | aed0622 | dpl_Amsd7883MUMa9Uxk3V117tbnN9NJ | Official grade boundaries of both boards, for one paper or all papers together; past paper PDFs load from a cache |
 | viewer-step-5 | 2026-12-26 09:15 | 03930dc | dpl_Ev9Mjkj5xjoW97VLipb5qPDaBwfr | Paper viewer step 5: draw and write on papers and mark schemes, download the PDF with it |
 | viewer-step-4 | 2026-12-26 04:26 | 6cbe29b | dpl_8GC9D8DFNzN7TFFnsUk7E8g5H1fb | Paper viewer step 4: mock exams with a timer the server owns; editors can set time and total marks |
 | viewer-step-3 | 2026-12-26 04:10 | 1b12ffe | dpl_CZnDUqEYNQBRSuFCt5T8zwG3jyhV | Paper viewer step 3: grade boundaries with "your mark", done, bookmark, report a problem; editors read reports and type in boundaries |
@@ -34,6 +35,12 @@ Changes to existing data are listed here with the way back:
 
 | When | Change | Undo |
 |---|---|---|
+| 2026-12-26 | 7,709 official grade boundary tables added (`docs/grade-boundaries.md`). The table was empty before. | `delete from public.grade_boundaries;` |
+| 2026-12-26 | Bangla (Edexcel IGCSE) has its real code 4BA0. It was 4BN1, which is Bangladesh Studies. | `supabase/data-fixes/2026-12-26_bangla_code_undo.sql` |
+| 2026-12-26 | Total marks of 11 papers corrected to the official maximum. | `supabase/data-fixes/2026-12-26_total_marks_undo.sql` |
+| 2026-12-26 | Time added to the 15 papers that had none, read from their own front pages. | `supabase/data-fixes/2026-12-26_durations_undo.sql` |
+| 2026-12-26 | Bangla paper 1, question 6: 26 marks instead of 78 (9 questions: the student picks one of three tasks). | `supabase/data-fixes/2026-12-26_bengali_undo.sql` |
+| 2026-12-26 | A topic added to 194 live questions that had none. | `supabase/data-fixes/2026-12-26_topics_undo.sql` |
 | 2026-12-25 19:33 | Six new tables for the paper viewer (migration 051: paper times and marks, grade boundaries, done and bookmarks, mocks, drawings, paper reports). Nothing that existed was changed. | `supabase/undo/20261226000051_paper_viewer.sql`. It deletes what students saved in the viewer. |
 | 2026-12-25 | Edge function `sync-drive` and the pg_cron job `sync-drive` (every 10 minutes): new PDFs in the shared Drive folders show up by themselves. No tables added or changed. | `select cron.unschedule('sync-drive');` |
 | 2026-12-25 | 8 approved "questions" that were really badly split papers (74 to 80 marks) moved back to the review queue. The list is saved in `app_settings` key `restore.bad_splits_dec25`. | Same query as below with that key. |

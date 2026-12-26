@@ -2,17 +2,21 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import { gradeFor, type Boundary } from "./grades";
+import { gradeFor, gradeTables, type Boundary } from "./grades";
 import { Choices } from "./ToolPanel";
 
-const list = (papers: string[]) => (papers.length < 2 ? papers.join("") : `${papers.slice(0, -1).join(", ")} and ${papers.at(-1)}`);
+const choice = (b: Boundary) => (b.papers ? b.papers.join(" + ") : "all papers");
 
 /** The official boundaries, and where a mark lands. */
-export function Grades({ boundaries, thresholds }: { boundaries: Boundary[]; thresholds: string | null }) {
-  const [at, setAt] = useState(0);
+export function Grades({ boundaries, paperKey, thresholds }: { boundaries: Boundary[]; paperKey: string; thresholds: string | null }) {
+  const { paper, together, scaled, guide } = gradeTables(boundaries, paperKey);
+  const [picked, setPicked] = useState<"paper" | "together">("paper");
+  const [set, setSet] = useState(0);
   /** What was typed for each table: a mark for one paper means nothing for all papers together. */
-  const [marks, setMarks] = useState<Record<number, string>>({});
-  const b = boundaries[at];
+  const [marks, setMarks] = useState<Record<string, string>>({});
+  const combined = together[set] ?? together[0];
+  const scope = !paper ? "together" : combined ? picked : "paper";
+  const b = scope === "paper" ? paper : combined;
   if (!b) {
     return (
       <>
@@ -22,30 +26,47 @@ export function Grades({ boundaries, thresholds }: { boundaries: Boundary[]; thr
       </>
     );
   }
+  const id = scope === "paper" ? "paper" : `set-${set}`;
   return (
     <div className="grid gap-4">
-      {boundaries.length > 1 ? (
+      {paper && combined ? (
         <Choices
-          name="boundaries" legend="which boundaries" hideLegend value={at} onChange={setAt}
-          options={boundaries.map((x, i) => ({ value: i, text: x.scope === "paper" ? "this paper" : `all papers${x.option ? ` · ${x.option}` : ""}` }))}
+          name="boundaries" legend="which boundaries" hideLegend value={scope} onChange={setPicked}
+          options={[{ value: "paper", text: "this paper" }, { value: "together", text: "all papers together" }]}
         />
       ) : null}
-      <Table key={at} b={b} mark={marks[at] ?? ""} onMark={(mark) => setMarks({ ...marks, [at]: mark })} />
+      {scope === "together" && together.length > 1 ? (
+        <label className="grid gap-1.5 text-white/70">
+          which papers did you sit?
+          <select value={set} onChange={(e) => setSet(Number(e.target.value))} className="h-11 w-full rounded-xl border border-line-strong bg-surface-2 px-3 font-mono text-base text-white focus:border-white focus:outline-none focus:ring-4 focus:ring-white/15">
+            {together.map((x, i) => <option key={i} value={i}>{choice(x)}</option>)}
+          </select>
+        </label>
+      ) : null}
+      <Table
+        key={id} b={b} mark={marks[id] ?? ""} onMark={(mark) => setMarks({ ...marks, [id]: mark })}
+        title={scope === "paper" ? "for this paper only" : together.length > 1 || !b.papers ? "for all papers together" : `for papers ${choice(b)}`}
+        note={scope === "paper"
+          ? (guide ? "pearson's guide for one paper. the real grade comes from all your papers together." : null)
+          : (scaled ? "the board scales each paper before adding them up, so your raw marks won't add up to this. go paper by paper instead." : null)}
+        canType={scope === "paper" || !scaled}
+      />
     </div>
   );
 }
 
-function Table({ b, mark, onMark }: { b: Boundary; mark: string; onMark: (mark: string) => void }) {
+function Table({ b, mark, onMark, title, note, canType }: { b: Boundary; mark: string; onMark: (mark: string) => void; title: string; note: string | null; canType: boolean }) {
   const combined = b.scope === "combined";
-  const typed = /^\d{1,4}$/.test(mark) ? Number(mark) : null;
+  const typed = canType && /^\d{1,4}$/.test(mark) ? Number(mark) : null;
   const tooHigh = typed !== null && typed > b.max_mark;
   const got = typed === null || tooHigh ? null : gradeFor(b.grades, typed);
   return (
     <>
       <div className="flex items-baseline justify-between gap-4">
-        <p className="text-white/70">{combined ? `for all papers together${b.option ? `, option ${b.option}` : ""}${b.papers ? ` (${list(b.papers)})` : ""}` : "for this paper only"}</p>
+        <p className="text-white/70">{title}</p>
         <p className="shrink-0 font-mono text-xs text-c1">max mark {b.max_mark}</p>
       </div>
+      {note ? <p className="text-white/70">{note}</p> : null}
       <table className="w-full border-separate border-spacing-0">
         <thead className="sr-only"><tr><th>grade</th><th>lowest mark</th><th>percent</th></tr></thead>
         <tbody>
@@ -62,7 +83,7 @@ function Table({ b, mark, onMark }: { b: Boundary; mark: string; onMark: (mark: 
         </tbody>
       </table>
       {/* stays in view when a short screen has to scroll the table */}
-      <div className="sticky bottom-0 -mx-4 -mb-4 border-t border-white/10 bg-surface-2 px-4 pb-3 pt-3">
+      {canType ? <div className="sticky bottom-0 -mx-4 -mb-4 border-t border-white/10 bg-surface-2 px-4 pb-3 pt-3">
         <label htmlFor="your-mark" className="font-semibold">{combined ? "your marks for all papers, added up" : "your mark"}</label>
         <div className="mt-1.5 flex items-center gap-2 font-mono text-base">
           <input
@@ -74,7 +95,7 @@ function Table({ b, mark, onMark }: { b: Boundary; mark: string; onMark: (mark: 
         <p id="your-grade" role="status" className={cn("mt-2 min-h-5", tooHigh ? "text-danger" : "text-white/85")}>
           {tooHigh ? `the max is ${b.max_mark}. nice try.` : got ? <GradeLine {...got} /> : null}
         </p>
-      </div>
+      </div> : null}
     </>
   );
 }

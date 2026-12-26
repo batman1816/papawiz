@@ -10,7 +10,7 @@ const syllabus = (code: string, title: string, questions: number, years: number[
 });
 const catalog: CatalogBoard[] = [
   { id: "e", slug: "edexcel", name: "Pearson Edexcel", short_name: "Edexcel", qualifications: [
-    { id: "ig", slug: "international-gcse", name: "Pearson Edexcel International GCSE", level: null, syllabuses: [syllabus("4PH1", "Physics", 3, [2020, 2024]), syllabus("4BN1", "Bangla", 0, null)] },
+    { id: "ig", slug: "international-gcse", name: "Pearson Edexcel International GCSE", level: null, syllabuses: [syllabus("4PH1", "Physics", 3, [2020, 2024]), syllabus("4BA0", "Bangla", 0, null)] },
   ] },
   { id: "c", slug: "cambridge", name: "Cambridge International", short_name: "Cambridge", qualifications: [
     { id: "g", slug: "igcse", name: "Cambridge IGCSE", level: null, syllabuses: [syllabus("0625", "Physics", 5)] },

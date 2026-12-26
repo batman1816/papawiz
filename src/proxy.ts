@@ -3,7 +3,7 @@ import { contentSecurityPolicy } from "@/lib/csp";
 import { updateSession } from "@/lib/supabase/proxy";
 
 /** Routes that return PDFs: the page policy is not put on them, only the headers from next.config.ts. */
-const OWN_PDF = /^\/(papers\/[^/]+\/pdf|account\/branding\/preview|past-papers\/file\/[^/]+\/pdf)$/;
+const OWN_PDF = /^\/(papers\/[^/]+\/pdf|account\/branding\/preview)$/;
 
 export async function proxy(request: NextRequest) {
   if (OWN_PDF.test(request.nextUrl.pathname)) return await updateSession(request);
@@ -19,7 +19,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Everything except static files, images and the generated icons.
-    "/((?!_next/static|_next/image|pdfjs/|favicon.ico|icon.svg|apple-icon|opengraph-image|twitter-image|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)",
+    // Everything except static files, images, the generated icons and the past paper PDFs: those are cached on the CDN,
+    // and the session cookie must not be refreshed onto them (their route reads the session itself when it needs it).
+    "/((?!past-papers/file/[^/]+/pdf$|_next/static|_next/image|pdfjs/|favicon.ico|icon.svg|apple-icon|opengraph-image|twitter-image|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)",
   ],
 };

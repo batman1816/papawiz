@@ -1,5 +1,5 @@
 @board edexcel
-@code 4BN1
+@code 4BA0
 @title Pearson Edexcel International GCSE (9-1) Bangla specification
 @edition Issue 3, June 2019 (first examination June 2019; the cover lists the qualification code 4BA0)
 @url https://qualifications.pearson.com/content/dam/pdf/International GCSE/Bangla/2017/Specification and Sample Assessment Material/international-gcse-bangla-specification.pdf

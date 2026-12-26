@@ -65,7 +65,7 @@ export function Bar({ paper, schemeOpen, onScheme, me, onSave, spots, reading, s
           </ToolPanel>
           {paper.key ? (
             <ToolPanel id="grades-panel" label="grade boundaries" open={panel === "grades"} onClose={() => setPanel(null)} button={<ToolButton icon="grades" label="grades" word={WORD} tip="grade boundaries" className={MID} {...opens("grades")} />}>
-              <Grades boundaries={paper.boundaries} thresholds={paper.thresholds} />
+              <Grades boundaries={paper.boundaries} paperKey={paper.key} thresholds={paper.thresholds} />
             </ToolPanel>
           ) : null}
           {onMock ? <ToolButton icon="mock" label="mock" word={WORD} tip="do it as a real exam" aria-pressed={undefined} aria-haspopup="dialog" onClick={onMock} className={MID} /> : null}
