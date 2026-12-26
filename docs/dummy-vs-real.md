@@ -8,6 +8,7 @@ Kept up to date by Claude at the end of every step (owner's rule, 26 Dec 2026). 
 | Past papers (PDFs) | 0 papers, the section is empty | the Google Drive folder link is added; new files then appear by themselves | owner sends the link, Claude adds it |
 | Payment | no bKash number set, so nobody can pay; approving a payment is done by hand | the number is set in the admin settings and one real payment was tried | owner |
 | Emails (confirm, reset password) | sent by Supabase's own test sender, which only allows a few an hour | an email sender is connected | owner makes the account, Claude connects it |
+| Hosting | Vercel's free plan, which is for non-commercial use only | a paid plan (about $20 a month) or another host, before the first paying student | owner decides, Claude never buys anything |
 | Permission of the exam boards | not asked (drafts: `permission-requests.md`) | written answer from Cambridge and Pearson | owner |
 
 ## Empty or partly filled
@@ -21,7 +22,7 @@ Kept up to date by Claude at the end of every step (owner's rule, 26 Dec 2026). 
 | Drawing on a paper (annotate) | greyed out, only staff see the button | viewer step 5 | Claude |
 
 ## Made up on purpose
-- The small "try it" demo on the home page uses 1 mini bank of our own sample questions. The numbers above it are counted from the real database.
+- The small "try it" demo on the home page uses a mini bank of our own sample questions. The numbers above it are counted from the real database.
 - The preview of a school's own branding uses a sample paper.
 - 3 of the 6 accounts are test robots (one editor, two students). Remove them before launch.
 
