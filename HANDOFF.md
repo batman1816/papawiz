@@ -137,3 +137,7 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
 - **At the end of every step give the owner the list of what is still dummy** (`docs/dummy-vs-real.md`, update it first).
 - The owner said on 25 Dec not to restart by yourself after a session ends. Wait for their message.
 - Old landing drafts of 19 Dec that were never used are kept on `claude/site-{chapters,demo,hero,quality}`.
+- **Paused by the owner on 26 Dec, 14:30 UTC.** Main work continues when they write. Live = `aed0622` (`main` has only docs and tools on top).
+  Two helpers were still working on their own branches: `claude/sorting` (sorts the 9,210 unchecked questions, `tools/quality/`) and
+  `claude/drive-source` (file names, importer and examiner reports from the owner's Drive). Next: review and merge both, deploy.
+  Needs the owner first: the Drive link, an OK for accepting the clean questions, an OK for any new migration.
