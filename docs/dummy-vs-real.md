@@ -2,14 +2,22 @@
 
 Kept up to date by Claude at the end of every step (owner's rule, 26 Dec 2026). Numbers are from the database on 26 Dec 2026.
 
-## Has to become real before students pay
+## Needed now
 | What | Now | Real when | Who |
 |---|---|---|---|
 | Past papers (PDFs) | 0 papers, the section is empty | the Google Drive folder link is added; new files then appear by themselves | owner sends the link, Claude adds it |
-| Payment | no bKash number set, so nobody can pay; approving a payment is done by hand | the number is set in the admin settings and one real payment was tried | owner |
 | Emails (confirm, reset password) | sent by Supabase's own test sender, which only allows a few an hour | an email sender is connected | owner makes the account, Claude connects it |
-| Hosting | Vercel's free plan, which is for non-commercial use only | a paid plan (about $20 a month) or another host, before the first paying student | owner decides, Claude never buys anything |
-| Permission of the exam boards | not asked (drafts: `permission-requests.md`) | written answer from Cambridge and Pearson | owner |
+
+## Only when students pay (owner, 26 Dec: "we wont be charging students any time soon")
+| What | Now | Real when | Who |
+|---|---|---|---|
+| Payment | no bKash number set, so nobody can pay; the pricing page still shows the prices | the number is set in the admin settings and one real payment was tried | owner |
+| Hosting | Vercel's free plan, for "personal or non-commercial use" only (their terms, section 4) | a paid plan or another host before the first payment | owner decides, Claude never buys anything |
+
+## Decided by the owner
+- 26 Dec: Cambridge and Pearson are not asked for permission, because the papers are also on their official sites. Claude told the owner
+  that both boards' rules still don't allow other sites to republish them (`past-paper-rules.md`). If a board complains: switch
+  `library.show_originals` off, which hides every PDF at once. The drafted letters stay in `permission-requests.md`.
 
 ## Empty or partly filled
 | What | Now | Real when | Who |
