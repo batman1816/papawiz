@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { missingDetails, parsePaperName } from "../parse-name";
 
+/** The codes in `syllabuses` on 26 Dec 2026. */
+const CATALOGUE = new Set((
+  "0417 0450 0452 0455 0478 0500 0580 0606 0610 0620 0625 1123 2210 2281 3204 4024 4037 5014 5054 5070 5090 7094 7115 7707 " +
+  "8291 9084 9609 9618 9700 9701 9702 9706 9708 9709 9990 4AC1 4BA0 4BI1 4BS1 4CH1 4CM1 4EA1 4EB1 4EC1 4ET1 4HB1 4IT1 4MA1 4MB1 4PH1 4PM1 " +
+  "YAC11 YBI11 YBS11 YCH11 YEC11 YFR01 YIT11 YLA11 YMA01 YPH11 YPS01 YSP01").split(" "));
+
 const p = (name: string, folders: string[] = []) => {
-  const r = parsePaperName(name, folders);
+  const r = parsePaperName(name, folders, CATALOGUE);
   return [r.code, r.year, r.series, r.kind, r.paper, r.variant];
 };
 
@@ -83,6 +89,8 @@ describe("collections as people really keep them", () => {
     ["Cambridge IGCSE/Physics (0625)/s23/qp_42.pdf", ["0625", 2023, "May/Jun", "question_paper", "4", "2"]],
     ["CAIE/A Level/Mathematics/2023/Winter/Paper 12 MS.pdf", ["9709", 2023, "Oct/Nov", "mark_scheme", "1", "2"]],
     ["CIE O Level/Mathematics/2022/Nov/Paper 22 mark scheme.pdf", ["4024", 2022, "Oct/Nov", "mark_scheme", "2", "2"]],
+    ["Edexcel IGCSE/Bangla/2023/June/Paper 1.pdf", ["4BA0", 2023, "May/Jun", "question_paper", "1", null]],
+    ["Cambridge O Level/Bangladesh Studies/2023/June/Paper 12.pdf", ["7094", 2023, "May/Jun", "question_paper", "1", "2"]],
     // reports and grade boundaries: for one paper, or for the whole session
     ["IGCSE/Physics (4PH1)/2023/June/Paper 1P/Examiner Report.pdf", ["4PH1", 2023, "May/Jun", "examiner_report", "1P", null]],
     ["IGCSE/Physics (4PH1)/2023/June/Examiner Report.pdf", ["4PH1", 2023, "May/Jun", "examiner_report", null, null]],
@@ -108,6 +116,12 @@ describe("what must stay unread", () => {
     ["no such board and level here", "Edexcel O Level/Physics/2023/June/Paper 1P.pdf"],
     ["both levels in one folder name", "IGCSE and IAL/Physics/2023/June/Unit 1.pdf"],
     ["a subject we don't have", "Edexcel IGCSE/Geography/2023/June/Paper 1.pdf"],
+    ["Bangladesh Studies is not Bangla", "Edexcel IGCSE/Bangladesh Studies/2023/June/Paper 1.pdf"],
+    ["nor is its Bangla version", "Edexcel IGCSE/Bangladesh Studies (Bangla)/2023/June/Paper 1.pdf"],
+    ["the code of Bangladesh Studies in a Bangla folder", "Edexcel IGCSE/Bangla/4BN1_01_que_20230519.pdf"],
+    ["a code we don't have, next to a subject we do have", "Edexcel IGCSE/Physics/4PH0_1P_que_20210519.pdf"],
+    ["a Cambridge code we don't have", "Cambridge IGCSE/Physics/0972_s23_qp_42.pdf"],
+    ["a subject and another one we can't place", "Edexcel IGCSE/Maths and Physics/2023/June/Paper 1.pdf"],
     ["another subject with maths in its name", "CAIE/A Level/Further Mathematics/2023/Oct Nov/Paper 12.pdf"],
     ["Cambridge 9-1 has codes of its own", "Cambridge IGCSE/Physics (9-1)/2023/May June/Paper 42 QP.pdf"],
     ["years when another specification had this name", "IAL/Physics/2019/June/Unit 1 QP.pdf"],

@@ -23,12 +23,9 @@ export type SyncResult = {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Pearson's code for Bangla is 4BA0. Our subject list has it as 4BN1, a code that Pearson doesn't use. */
-export const OUR_CODE: Record<string, string> = { "4BA0": "4BN1" };
-
 export function details(name: string, folders: readonly string[], codes: ReadonlyMap<string, string>): Details {
-  const p = parsePaperName(name, folders);
-  return { kind: p.kind, syllabus_id: (p.code && (codes.get(p.code) ?? codes.get(OUR_CODE[p.code] ?? ""))) || null, year: p.year, series: p.series, paper_number: p.paper, variant: p.variant };
+  const p = parsePaperName(name, folders, codes);
+  return { kind: p.kind, syllabus_id: (p.code && codes.get(p.code)) || null, year: p.year, series: p.series, paper_number: p.paper, variant: p.variant };
 }
 
 /** What has to change so our list matches the folder. Only new and changed files are written. */

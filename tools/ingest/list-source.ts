@@ -7,7 +7,6 @@ import { readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { type DriveListing, listFolder, parseDriveLink } from "../../src/features/library/drive.ts";
 import { OTHER_SPEC, parsePaperName } from "../../src/features/library/parse-name.ts";
-import { OUR_CODE } from "../../src/features/library/sync.ts";
 
 function local(root: string): DriveListing {
   const files: DriveListing["files"] = [];
@@ -32,6 +31,6 @@ const listing = link ? await listFolder(link.id, { budgetMs: 20 * 60_000 }) : lo
 const files = listing.files.map((f) => {
   const p = parsePaperName(f.name, f.folders);
   const otherSpec = !p.code && [f.name, ...f.folders].some((s) => OTHER_SPEC.test(s.replace(/[_-]/g, " ")));
-  return { id: f.id, name: f.name, path: [...f.folders, f.name].join("/"), ...p, code: (p.code && OUR_CODE[p.code]) ?? p.code, otherSpec };
+  return { id: f.id, name: f.name, path: [...f.folders, f.name].join("/"), ...p, otherSpec };
 });
 process.stdout.write(JSON.stringify({ drive: !!link, name: listing.name, complete: listing.complete, others: listing.others ?? [], files }));

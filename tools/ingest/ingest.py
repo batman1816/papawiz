@@ -336,10 +336,11 @@ def main(argv=None) -> int:
                 rec.update(status="skipped", reason="syllabus not in catalog")
                 return rec
             payload["syllabus_version_id"] = vid
-            if a.source:
+            force = a.replace if a.source else a.redo
+            if a.source or state.get(key, {}).get("status") != "ingested":     # the state file can be lost, or a syllabus code changed
                 there = drive_source.bank_paper(sb, job, vid)
                 diff = drive_source.differs(there[1], payload) if there else None
-                if there and not (diff and a.replace):
+                if there and not (force and (diff or not a.source)):
                     old = {k: v for k, v in state.get(key, {}).items() if k in ("assets", "questions", "approved", "needs_review", "crop_bytes")}
                     rec.update(old, status="ingested", exam_paper_id=there[0], outcome="differs" if diff else "same", differs=diff)
                     return rec
@@ -410,7 +411,7 @@ def main(argv=None) -> int:
         extra = f"q={rec.get('questions')} ok={rec.get('approved')} rev={rec.get('needs_review')} " \
                 f"crops={rec.get('crop_bytes', 0) / 1e6:.2f}MB" if rec["status"] in ("ingested", "dry") else rec.get("reason", "")
         if outcome:
-            extra = {"same": "already in the bank", "differs": f"in the bank with other content, not changed: {rec.get('differs')} (--replace takes the Drive version)"
+            extra = {"same": "already in the bank", "differs": f"in the bank with other content, not changed: {rec.get('differs')} ({'--replace' if a.source else '--redo'} puts this version there)"
                      }.get(outcome) or f"{reason} (the one in the bank stays)"
         log(f"[{done_n[0]}/{len(todo)}] {job['key']} {outcome or rec['status']} {extra} {rec.get('secs')}s")
         write_status()

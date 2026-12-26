@@ -39,10 +39,10 @@ describe("what a look at a Drive folder changes", () => {
     expect(planSync(two, [], codes)).toMatchObject({ copies: 0, added: 2 });
   });
 
-  it("finds Bangla under Pearson's code and under ours", () => {
-    const bangla = new Map([["4BN1", "bangla"]]);
+  it("a code we don't have stays without a subject, whatever its folder is called", () => {
+    const bangla = new Map([["4BA0", "bangla"]]);
     expect(details("4ba0-01-que-20240702.pdf", [], bangla).syllabus_id).toBe("bangla");
-    expect(details("4BN1 01 June 2024.pdf", [], bangla).syllabus_id).toBe("bangla");
+    expect(planSync({ ...listing([]), files: [{ id: "x", name: "4bn1-01-que-20240702.pdf", folders: ["Edexcel IGCSE", "Bangla"] }] }, [], bangla)).toMatchObject({ save: [{ syllabus_id: null }], unsure: ["4bn1-01-que-20240702.pdf"] });
   });
 
   it("knows a hiccup from a clean-up", () => {

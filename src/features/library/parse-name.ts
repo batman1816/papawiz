@@ -172,7 +172,10 @@ function codeIn(s: string): Found | null {
 // ---------------------------------------------------------------------------------------------
 // The subject, from its name. Only when no name in the path has a code, and only together with the board and the level.
 
-/** `null`: not enough (Mathematics A or B?) or not a subject of ours. Specific names stand first: what is found is taken out before the next. */
+/**
+ * `null`: not enough (Mathematics A or B?) or not a subject of ours. Specific names stand first: what is found is taken out before
+ * the next. "Bangla" is not in "Bangladesh Studies", which is another subject.
+ */
 type SubjectName = [name: RegExp, code: string | null];
 const lettered = (subject: string, a: string, b: string) => new RegExp(`\\b${subject} (?:spec(?:ification)? )?${a}\\b(?! (?:and |or )?(?:${b}|level)\\b)`);
 const FURTHER_PURE: SubjectName = [/\bfurther pure(?: mathematics)?\b/, "4PM1"];
@@ -195,7 +198,7 @@ const sciences = (biology: string, chemistry: string, physics: string): SubjectN
 
 const EDEXCEL_IGCSE: SubjectName[] = [
   FURTHER_PURE, ...LETTERED, [MATHS, null], HUMAN_BIOLOGY, ...sciences("4BI1", "4CH1", "4PH1"), [ECONOMICS, "4EC1"], [/\bbusiness\b/, "4BS1"],
-  [ACCOUNTING, "4AC1"], COMMERCE, [/\benglish lit(?:erature)?\b/, "4ET1"], [ENGLISH, null], [ICT, "4IT1"], [BENGALI, "4BA0"],
+  [ACCOUNTING, "4AC1"], COMMERCE, [/\benglish lit(?:erature)?\b/, "4ET1"], [ENGLISH, null], [ICT, "4IT1"], [/\bbangladesh\b/, null], [BENGALI, "4BA0"],
 ];
 const EDEXCEL_IAL: SubjectName[] = [
   [/\bcore mathematics\b/, null], [/\b(?:further |pure )*mathematics\b|\bfurther pure\b|\bmechanics\b|\bstatistics\b|\bdecision\b/, "YMA01"],
@@ -253,8 +256,8 @@ function subjectIn(s: string, names: readonly SubjectName[]): { code: string | n
     if (without !== rest) found.add(code);
     rest = without;
   }
-  found.delete(null);
-  return found.size > 0 ? { code: only(found) } : null;
+  if (found.size === 0 || (found.size === 1 && found.has(null))) return null; // a folder further up may say more
+  return { code: only(found) };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -325,7 +328,16 @@ function caiePaperOf(raw: string, s: string): { paper: string | null; variant: s
 const CAIE_KIND: Record<string, FileKind> = { qp: "question_paper", ms: "mark_scheme", in: "insert", sf: "insert", pm: "insert", er: "examiner_report", gt: "grade_thresholds" };
 const CAIE_SERIES: Record<string, Series> = { s: "May/Jun", w: "Oct/Nov", m: "Feb/Mar" };
 
-export function parsePaperName(fileName: string, folders: readonly string[] = []): ParsedName {
+/**
+ * `catalogue`: the codes we have. Any other code in a name is somebody's subject but not ours, so it comes back as null, and the
+ * subject's name isn't tried instead of it. Left out: the code as it stands there, for a report.
+ */
+export function parsePaperName(fileName: string, folders: readonly string[] = [], catalogue?: { has(code: string): boolean }): ParsedName {
+  const p = readName(fileName, folders);
+  return p.code && catalogue && !catalogue.has(p.code) ? { ...p, code: null } : p;
+}
+
+function readName(fileName: string, folders: readonly string[]): ParsedName {
   const base = tidyName(fileName);
 
   // Cambridge: 0580_s23_qp_42. Two letters we don't know (ci, the instructions for a practical) are not a paper.

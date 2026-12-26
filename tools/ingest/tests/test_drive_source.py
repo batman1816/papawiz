@@ -146,9 +146,9 @@ def fake_build(job, qp, ms, ins, fetched):
 
 
 class Run(unittest.TestCase):
-    def run_it(self, d, *extra):
+    def run_it(self, d, *extra, source=True):
         FakeBank.written = []
-        args = ["run", "--source", f"{d}/papers", "--manifest", f"{d}/m.json", "--state", f"{d}/state.jsonl", "--pdf-dir", f"{d}/pdf",
+        args = ["run", *(["--source", f"{d}/papers"] if source else []), "--manifest", f"{d}/m.json", "--state", f"{d}/state.jsonl", "--pdf-dir", f"{d}/pdf",
                 "--log-dir", f"{d}/logs", "--catalog", f"{d}/cat.json", "--workers", "1", *extra]
         out = io.StringIO()
         with mock.patch.object(sbclient, "Supabase", FakeBank), mock.patch.object(build, "build_paper", fake_build), contextlib.redirect_stdout(out):
@@ -179,6 +179,18 @@ class Run(unittest.TestCase):
             self.assertIn("not changed: other text in question 1", log)
             self.assertEqual(self.run_it(d, "--replace")[0], ["0625/2023/May/Jun/4/2"])
             self.assertTrue(os.path.exists(f"{d}/papers/0625_s23_qp_42.pdf"))     # the owner's files stay
+
+            # the index, with a state file that doesn't know the paper: it is in the bank, so its questions stay
+            os.remove(f"{d}/state.jsonl")
+
+            def get(self, url, attempts=8):
+                with open(f"{d}/x.pdf", "w") as fh:
+                    fh.write(TEXT)
+                return fh.name
+            with mock.patch.object(fetch.Fetcher, "get", get):
+                self.assertEqual(self.run_it(d, source=False)[0], [])
+                self.assertIn("start: 0 jobs", self.run_it(d, source=False)[1])
+                self.assertEqual(self.run_it(d, "--redo", source=False)[0], ["0625/2023/May/Jun/4/2"])
 
 
 class Download(unittest.TestCase):
