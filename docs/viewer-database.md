@@ -1,6 +1,6 @@
 # Paper viewer: what the database would keep
 
-**Status: live since 25 December 2026, with your OK. Viewer step 3 uses the parts for grades, done, bookmarks and reports; mocks and drawings wait for steps 4 and 5.**
+**Status: live since 25 December 2026, with your OK. Viewer step 3 uses the parts for grades, done, bookmarks and reports, step 4 the mocks; drawings wait for step 5.**
 File: `supabase/migrations/20261226000051_paper_viewer.sql`. It has only been tested on a throwaway copy.
 
 It adds six new tables. **No existing table, function or paper changes.**

@@ -54,6 +54,14 @@ const bare = (s: string | null) => (s ?? "").replace(/\s/g, "").toUpperCase();
 
 /** The paper itself, whatever file it is in. The same text the database makes (`paper_key_of`). */
 export const paperKey = (code: string, year: number, series: string, paper: string, variant: string | null) => [code.toUpperCase(), year, series, bare(paper), bare(variant)].join("|");
+/** A key in words, and the list it is in: "0625 paper 42, May / June 2023". */
+export function keyPlace(key: string): { name: string; href: string } {
+  const [code = "", year = "", series = "", paper = "", variant = ""] = key.split("|");
+  return {
+    name: `${code} ${paperName(code, paper, variant || null).replace(/^P/, "p")}, ${sessionName(series)} ${year}`,
+    href: `/past-papers/${encodeURIComponent(code)}?year=${year}#s-${year}-${series}`,
+  };
+}
 export const sessionKey = (code: string, year: number, series: string) => [code.toUpperCase(), year, series].join("|");
 
 export type SubjectItem = { id: string; code: string; subject: string; qualId: string; qual: string; board: string; files: number };

@@ -182,6 +182,28 @@ export async function saveGradesAction(_prev: ActionState, form: FormData): Prom
   return { message: `saved: ${grades.map((g) => `${g.grade} ${g.min}`).join(", ")}, out of ${max}.` };
 }
 
+const number = (max: number, what: string) => z.string().trim().regex(/^(|[1-9]\d{0,3})$/, `type the ${what} as a number, or leave it empty.`).transform((v) => (v ? Number(v) : null)).refine((n) => n === null || n <= max, `the ${what} can't be more than ${max}.`);
+const factsSchema = z.object({ id: uuid, minutes: number(600, "minutes"), marks: number(1000, "total marks") });
+
+/** The time and total marks of one paper, for mocks. Empty: use what the question bank knows. */
+export async function saveFactsAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const db = await editor();
+  if (!db) return { error: NOT_YOU };
+  const parsed = factsSchema.safeParse({ id: form.get("id"), minutes: form.get("minutes"), marks: form.get("marks") });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "check the numbers and try again." };
+  const { id, minutes, marks } = parsed.data;
+  const [{ data: file }, catalog] = await Promise.all([db.from("library_files").select("syllabus_id, year, series, paper_number, variant").eq("id", id).maybeSingle(), getCatalog()]);
+  const code = allSyllabuses(catalog).find((s) => s.id === file?.syllabus_id)?.code;
+  if (!file || !code || !file.year || !file.series || !file.paper_number) return { error: "fill in and save this paper's details first." };
+  const key = paperKey(code, file.year, file.series, file.paper_number, file.variant);
+  const { error } = minutes || marks
+    ? await db.from("paper_facts").upsert({ paper_key: key, duration_minutes: minutes, total_marks: marks }, { onConflict: "paper_key" })
+    : await db.from("paper_facts").delete().eq("paper_key", key);
+  if (error) return { error: friendlyDbError(error, "couldn't save those. try again.") };
+  revalidatePath("/admin/papers");
+  return { message: minutes || marks ? "saved." : "cleared. mocks use what the question bank knows." };
+}
+
 export async function removeGradesAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const db = await editor();
   if (!db) return { error: NOT_YOU };

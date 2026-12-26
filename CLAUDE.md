@@ -27,5 +27,9 @@
 - Bulk work (crawl, download, upload, extract) = background scripts with logs; never read PDFs into context, only sample outputs.
 - Routine subtasks go to Agent with the lightest model (haiku, else sonnet); keep Opus for architecture, generator, auth, billing, hard bugs.
 - Keep sessions focused (backend / corpus pipeline / app UI) and start from `HANDOFF.md`.
-- Owner, 2026-12-25: if a usage limit stops the work, start again where it left off without asking. For long work, set an hourly
-  scheduled task in the main session, and delete it once the work is live and reported.
+- Owner, 2026-12-25 (newer than the older rule to start again by itself): don't restart by yourself after a session ends. Save
+  everything and wait for the owner's message. No scheduled restarts.
+
+## Say what is dummy (owner, 2026-12-26)
+- At the end of every step or task, end the report with a short list of what on the site is still dummy, empty or untested and
+  has to become real, and who has to do it (owner or Claude). Keep the full list in `docs/dummy-vs-real.md` and update it first.

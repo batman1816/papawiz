@@ -72,14 +72,14 @@ function Table({ b, mark, onMark }: { b: Boundary; mark: string; onMark: (mark: 
           <span className="text-white/60">/ {b.max_mark}</span>
         </div>
         <p id="your-grade" role="status" className={cn("mt-2 min-h-5", tooHigh ? "text-danger" : "text-white/85")}>
-          {tooHigh ? `the max is ${b.max_mark}. nice try.` : got ? <Result {...got} /> : null}
+          {tooHigh ? `the max is ${b.max_mark}. nice try.` : got ? <GradeLine {...got} /> : null}
         </p>
       </div>
     </>
   );
 }
 
-function Result({ grade, next }: ReturnType<typeof gradeFor>) {
+export function GradeLine({ grade, next }: ReturnType<typeof gradeFor>) {
   const away = next ? `${next.more} more ${next.more === 1 ? "mark" : "marks"} for ${next.grade}.` : "";
   if (!next) return <><b>{grade}</b>. top grade. go tell your mum.</>;
   if (!grade) return <>under the lowest grade here. {away}</>;

@@ -4,7 +4,7 @@ import { crumbsFor, levelName, viewerPaper, type FileRow, type PaperView } from 
 const physics = { code: "0625", subject: "Physics", qual: "Cambridge IGCSE" };
 const qp: FileRow = { id: "qp", file_name: "0625_s23_qp_42.pdf", kind: "question_paper", syllabus_id: "s", year: 2023, series: "May/Jun", paper_number: "4", variant: "2" };
 const ms: FileRow = { ...qp, id: "ms", file_name: "0625_s23_ms_42.pdf", kind: "mark_scheme" };
-const view = (o: Partial<PaperView> = {}): PaperView => ({ file: qp, question_paper: qp, mark_scheme: ms, paper_key: "0625|2023|May/Jun|4|2", code: "0625", subject: "Physics", level: "Cambridge IGCSE", boundaries: [], me: null, ...o });
+const view = (o: Partial<PaperView> = {}): PaperView => ({ file: qp, question_paper: qp, mark_scheme: ms, paper_key: "0625|2023|May/Jun|4|2", code: "0625", subject: "Physics", level: "Cambridge IGCSE", duration_minutes: 75, total_marks: 80, boundaries: [], me: null, ...o });
 
 describe("the viewer's paper", () => {
   it("puts the mark scheme beside the paper, whichever of the two was opened", () => {
@@ -29,8 +29,8 @@ describe("the viewer's paper", () => {
 
   it("tells a visitor from a student who saved nothing", () => {
     expect(viewerPaper(view()).me).toBeNull();
-    expect(viewerPaper(view({ me: { done_at: null, bookmarked_at: null } })).me).toEqual({ done: false, saved: false });
-    expect(viewerPaper(view({ me: { done_at: "2026-12-26T04:00:00Z", bookmarked_at: null } })).me).toEqual({ done: true, saved: false });
+    expect(viewerPaper(view({ me: { done_at: null, bookmarked_at: null, mock: null } })).me).toEqual({ done: false, saved: false });
+    expect(viewerPaper(view({ me: { done_at: "2026-12-26T04:00:00Z", bookmarked_at: null, mock: null } })).me).toEqual({ done: true, saved: false });
   });
 
   it("makes a clickable way back", () => {

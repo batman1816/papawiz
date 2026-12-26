@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchSubjects, mergeYears, paperKey, paperName, sessionKey } from "../merge";
+import { keyPlace, matchSubjects, mergeYears, paperKey, paperName, sessionKey } from "../merge";
 
 const file = (id: string, kind: "question_paper" | "mark_scheme" | "grade_thresholds", year: number, series: string, paper: string | null, variant: string | null = "2") => ({ id, kind, year, series, paper_number: paper, variant, file_name: `${id}.pdf` });
 
@@ -41,5 +41,10 @@ describe("one list of papers", () => {
     expect(paperKey("4ma1", 2024, "Jan", " 1h ", "r")).toBe("4MA1|2024|Jan|1H|R");
     expect(paperKey("WMA11", 2022, "Oct/Nov", "WMA11", null)).toBe("WMA11|2022|Oct/Nov|WMA11|");
     expect(sessionKey("0625", 2023, "May/Jun")).toBe("0625|2023|May/Jun");
+  });
+
+  it("turns a key back into words and a way to its list", () => {
+    expect(keyPlace("0625|2023|May/Jun|4|2")).toEqual({ name: "0625 paper 42, May / June 2023", href: "/past-papers/0625?year=2023#s-2023-May/Jun" });
+    expect(keyPlace("4MA1|2024|Jan|1H|").name).toBe("4MA1 paper 1H, January 2024");
   });
 });

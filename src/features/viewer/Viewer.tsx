@@ -6,7 +6,13 @@ import { flushSync } from "react-dom";
 import { cn } from "@/lib/cn";
 import { saveProgressAction, type Saved } from "./actions";
 import { Bar } from "./Bar";
+import { Dialog } from "./Dialog";
 import { Divider } from "./Divider";
+import type { Mock } from "./mock";
+import { finishMockAction, startMockAction, type MockAnswer } from "./mock-actions";
+import { MockResult } from "./MockResult";
+import { MockRun } from "./MockRun";
+import { MockSetup, type Facts } from "./MockSetup";
 import type { Me, ViewerPaper } from "./paper";
 import { PdfPane, type PdfPaneHandle } from "./pdf/PdfPane";
 import { printPdf } from "./print";
@@ -15,7 +21,7 @@ import { splitBasis } from "./split";
 import { useFullscreen } from "./useFullscreen";
 import { useShortcuts } from "./useShortcuts";
 
-type Message = { text: string; bad?: boolean; signIn?: boolean };
+type Message = { text: string; bad?: boolean; signIn?: boolean; /** A button that brings back the end of the mock. */ result?: boolean };
 
 /**
  * The paper is the page: one bar, and the PDF in all the space that is left. The mark scheme opens beside it; under
@@ -28,7 +34,18 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
   const schemePane = useRef<PdfPaneHandle>(null);
   const full = useFullscreen(root);
   const split = useSplit();
-  const [open, setOpen] = useState(paper.startOnScheme);
+  const exam = paper.key !== null && doc.kind === "question_paper";
+  const here = paper.mock?.key === paper.key;
+  /** The mock that runs on this paper: only the paper and the time are left on screen. */
+  const [running, setRunning] = useState<Mock | null>(exam && here ? paper.mock : null);
+  const [elsewhere, setElsewhere] = useState<Mock | null>(paper.mock && !here && paper.mock.end > paper.mock.now ? paper.mock : null);
+  const [last, setLast] = useState(paper.lastMock);
+  const [starting, setStarting] = useState(false);
+  const [mockWindow, setMockWindow] = useState<{ show: "setup" | "result"; problem?: string } | null>(null);
+  /** Someone with this paper's booklet in a second tab gets no mark scheme there either. */
+  const locked = running !== null || (!exam && here && paper.mock !== null && paper.mock.end > paper.mock.now);
+  const [wantsScheme, setOpen] = useState(paper.startOnScheme);
+  const open = wantsScheme && !locked;
   const [starts] = useState(() => ({
     paper: (!paper.startOnScheme && startPage) || 1,
     scheme: (paper.startOnScheme && startPage) || (scheme ? schemePage(scheme.id) : 1),
@@ -44,6 +61,7 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
   const signInHref = `/login?next=${encodeURIComponent(`/past-papers/file/${spot.doc.id}?page=${spot.page}`)}`;
 
   function showScheme(to: boolean) {
+    if (locked) return setMessage({ text: "the mark scheme is locked until your mock ends." });
     if (!scheme) return setMessage({ text: "no mark scheme for this paper yet" });
     const focused = document.activeElement;
     flushSync(() => {
@@ -54,7 +72,29 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
     if (focused && focused !== document.body && !focused.getClientRects().length) (to ? schemePane : paperPane).current?.focus();
   }
 
-  useShortcuts({ f: full.toggle, m: doc.kind === "mark_scheme" ? undefined : () => showScheme(!open) });
+  const quiet = running !== null || starting;
+  useShortcuts({ f: quiet ? undefined : full.toggle, m: quiet || doc.kind === "mark_scheme" ? undefined : () => showScheme(!open) });
+
+  async function startMock(facts: Facts) {
+    setMockWindow(null);
+    setMessage(null);
+    setOpen(false);
+    setStarting(true);
+    const entering = full.enter(); // first: the browser only allows it right after the click
+    const answer = await startMockAction({ key: paper.key!, ...facts }).catch((): MockAnswer => ({ ok: false, message: "couldn't start it. check your internet and try again." }));
+    await entering;
+    setStarting(false);
+    if (answer.ok) return setRunning(answer.mock);
+    await full.leave();
+    setMockWindow({ show: "setup", problem: answer.message });
+  }
+
+  function mockEnded(mock: Mock) {
+    setRunning(null);
+    setLast(mock);
+    setMockWindow({ show: "result" });
+    void full.leave();
+  }
 
   /** Shows at once, and goes back with a message when it couldn't be saved. */
   async function save(change: Partial<Me>) {
@@ -73,12 +113,46 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
   }
 
   return (
-    <div ref={root} className={cn("flex min-h-0 flex-1 flex-col bg-black", full.on && "fixed inset-0 z-50")}>
-      <Bar paper={paper} schemeOpen={open} onScheme={showScheme} me={me} onSave={save} spots={spots} reading={spot.doc.id} signInHref={signInHref} fullscreen={full.on} onFullscreen={full.toggle} onPrint={print} />
+    <div ref={root} className={cn("flex min-h-0 flex-1 flex-col bg-black", (full.on || quiet) && "fixed inset-0 z-50")}>
+      {running ? (
+        <MockRun key={running.id} name={paper.name} session={[paper.session, paper.year].filter(Boolean).join(" ")} mock={running} full={full} signInHref={signInHref} onEnd={mockEnded} />
+      ) : starting ? (
+        <p role="status" className="flex h-16 shrink-0 items-center border-b border-white/10 px-4 font-semibold">starting your mock…</p>
+      ) : (
+        <Bar
+          paper={paper} schemeOpen={open} onScheme={showScheme} me={me} onSave={save} spots={spots} reading={spot.doc.id} signInHref={signInHref}
+          fullscreen={full.on} onFullscreen={full.toggle} onPrint={print} onMock={exam ? () => setMockWindow({ show: "setup" }) : undefined}
+        />
+      )}
+      {exam ? (
+        <Dialog open={mockWindow !== null} onClose={() => setMockWindow(null)} labelledBy="mock-title">
+          {mockWindow?.show === "result" && last ? (
+            <MockResult
+              key={last.id} mock={last} paper={paper} done={me.done} signInHref={signInHref} onMarked={setLast} onDone={() => save({ done: !me.done })} onClose={() => setMockWindow(null)}
+              onScheme={() => {
+                setMockWindow(null);
+                showScheme(true);
+                if (last.mark === null) setMessage({ text: "all marked?", result: true });
+              }}
+            />
+          ) : (
+            <MockSetup
+              paper={paper} last={last} elsewhere={elsewhere} problem={mockWindow?.problem ?? null} canFullscreen={full.can} signInHref={signInHref} onStart={startMock} onLast={() => setMockWindow({ show: "result" })}
+              onEndElsewhere={async () => {
+                const answer = await finishMockAction({ id: elsewhere!.id, reason: "finished" }).catch((): MockAnswer => ({ ok: false, message: "couldn't end it. check your internet and try again." }));
+                if (!answer.ok) return answer.message;
+                setElsewhere(null);
+                return null;
+              }}
+            />
+          )}
+        </Dialog>
+      ) : null}
       {message ? (
         <div role={message.bad ? "alert" : "status"} className={cn("flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-surface-2 px-4 py-1.5 text-sm", message.bad ? "text-danger" : "text-white")}>
           <p>{message.text}</p>
           <span className="flex shrink-0 items-center gap-1">
+            {message.result ? <button type="button" onClick={() => { setMessage(null); setMockWindow({ show: "result" }); }} className="h-11 px-2 font-semibold text-white underline underline-offset-4">enter your mark</button> : null}
             {message.signIn ? <Link href={signInHref} className="inline-flex h-11 items-center px-2 font-semibold text-white underline underline-offset-4">sign in</Link> : null}
             <button type="button" onClick={() => setMessage(null)} className="h-11 px-2 font-semibold text-white">close</button>
           </span>

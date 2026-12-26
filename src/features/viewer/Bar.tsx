@@ -34,9 +34,11 @@ type Props = SchemeProps & {
   fullscreen: boolean;
   onFullscreen: () => void;
   onPrint: (src: string) => void;
+  /** Left out where a mock makes no sense, like a booklet. */
+  onMock?: () => void;
 };
 
-export function Bar({ paper, schemeOpen, onScheme, me, onSave, spots, reading, signInHref, fullscreen, onFullscreen, onPrint }: Props) {
+export function Bar({ paper, schemeOpen, onScheme, me, onSave, spots, reading, signInHref, fullscreen, onFullscreen, onPrint, onMock }: Props) {
   const [panel, setPanel] = useState<"report" | "grades" | null>(null);
   /** For a button that opens a window under it. */
   const opens = (name: "report" | "grades") => ({ on: panel === name, "aria-pressed": undefined, "aria-expanded": panel === name, "aria-controls": `${name}-panel`, onClick: () => setPanel(panel === name ? null : name) });
@@ -63,7 +65,7 @@ export function Bar({ paper, schemeOpen, onScheme, me, onSave, spots, reading, s
               <Grades boundaries={paper.boundaries} thresholds={paper.thresholds} />
             </ToolPanel>
           ) : null}
-          {paper.staff ? <ToolButton icon="mock" label="mock" word={WORD} off className={MID} tip="mock: coming in step 4" /> : null}
+          {onMock ? <ToolButton icon="mock" label="mock" word={WORD} tip="do it as a real exam" aria-pressed={undefined} aria-haspopup="dialog" onClick={onMock} className={MID} /> : null}
           {paper.key ? <ToolButton icon={me.done ? "doneOn" : "done"} label="done" word={WORD} on={me.done} tip={me.done ? "done. take the win" : "mark as done"} onClick={() => onSave({ done: !me.done })} className={MID} /> : null}
           {paper.staff ? <ToolButton icon="annotate" label="annotate" off className={MID} tip="annotate: coming in step 5" /> : null}
           <MarkScheme paper={paper} schemeOpen={schemeOpen} onScheme={onScheme} />
@@ -77,6 +79,7 @@ export function Bar({ paper, schemeOpen, onScheme, me, onSave, spots, reading, s
                 <MenuButton icon="grades" onClick={() => setPanel("grades")} className="@[640px]:hidden">grades</MenuButton>
               </>
             ) : null}
+            {onMock ? <MenuButton icon="mock" onClick={onMock} className="@[640px]:hidden">mock</MenuButton> : null}
             <MenuButton icon="report" onClick={() => setPanel("report")} className="@[840px]:hidden [&>svg]:text-danger">report a problem</MenuButton>
             <MenuButton icon={fullscreen ? "shrink" : "fullscreen"} onClick={onFullscreen} className="@[840px]:hidden">{fullscreen ? "leave full screen" : "full screen"}</MenuButton>
             <DocItems doc={paper.doc} named={schemeOpen} onPrint={onPrint} className={schemeOpen ? "@max-[768px]:hidden" : undefined} />

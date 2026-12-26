@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent } from "react";
 export function useShortcuts(keys: Record<string, (() => void) | undefined>) {
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.querySelector("dialog[open]")) return; // the page behind it is asleep
     if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable=true]")) return;
     const run = keys[e.key.toLowerCase()];
     if (!run) return;

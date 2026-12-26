@@ -1,6 +1,7 @@
 import { paperName, sessionName, shortLevel } from "@/features/library/merge";
 import { KIND_LABEL, type FileKind } from "@/features/library/parse-name";
 import type { Boundary } from "./grades";
+import { toMock, type Mock, type MockRow } from "./mock";
 
 /** What the viewer needs to know about one paper. Pure, so it can be tested. */
 export type FileRow = {
@@ -17,9 +18,11 @@ export type PaperView = {
   code: string | null;
   subject: string | null;
   level: string | null;
+  duration_minutes: number | null;
+  total_marks: number | null;
   boundaries: Boundary[];
-  /** Null for visitors. */
-  me: { done_at: string | null; bookmarked_at: string | null } | null;
+  /** Null for visitors. `mock` is the one that is running, which can be on another paper. */
+  me: { done_at: string | null; bookmarked_at: string | null; mock: MockRow | null } | null;
 };
 export type Me = { done: boolean; saved: boolean };
 export type Crumb = { text: string; href: string };
@@ -42,6 +45,13 @@ export type ViewerPaper = {
   boundaries: Boundary[];
   /** The board's own PDF of grade boundaries for this session. */
   thresholds: string | null;
+  /** Time and total marks. Null: nobody knows, so the student is asked. */
+  minutes: number | null;
+  marks: number | null;
+  /** The mock that is running, on this paper or another one. */
+  mock: Mock | null;
+  /** The newest mock on this paper that is over. */
+  lastMock: Mock | null;
   /** Null: not signed in. */
   me: Me | null;
   /** Editors also see the tools that are still being built. */
@@ -69,7 +79,7 @@ export function crumbsFor(s: Subject, year: number | null, series: string | null
 
 const docOf = (f: FileRow): Doc => ({ id: f.id, kind: f.kind, label: KIND_LABEL[f.kind], src: `/past-papers/file/${f.id}/pdf` });
 
-export function viewerPaper(view: PaperView, { staff = false, thresholds = null }: { staff?: boolean; thresholds?: string | null } = {}): ViewerPaper {
+export function viewerPaper(view: PaperView, { staff = false, thresholds = null, lastMock = null }: { staff?: boolean; thresholds?: string | null; lastMock?: MockRow | null } = {}): ViewerPaper {
   const { file, me } = view;
   const subject: Subject = view.code && view.subject ? { code: view.code, subject: view.subject, qual: view.level ?? "" } : null;
   const questions = file.kind === "mark_scheme" ? view.question_paper : null;
@@ -86,6 +96,10 @@ export function viewerPaper(view: PaperView, { staff = false, thresholds = null 
     key: view.paper_key,
     boundaries: view.boundaries,
     thresholds,
+    minutes: view.duration_minutes,
+    marks: view.total_marks,
+    mock: me?.mock ? toMock(me.mock) : null,
+    lastMock: lastMock && toMock(lastMock),
     me: me && { done: me.done_at !== null, saved: me.bookmarked_at !== null },
     staff,
   };
