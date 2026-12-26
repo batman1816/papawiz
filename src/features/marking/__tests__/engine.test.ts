@@ -39,6 +39,12 @@ class FakeStore implements MarkingStore {
     if (!this.premium) throw new StoreError("this is a premium feature", "42501");
     return SOURCE;
   }
+  notesAnswer: () => unknown = () => {
+    throw new StoreError("Could not find the function public.marking_notes(p_submission)", "PGRST202"); // as long as the migration isn't there
+  };
+  async notes() {
+    return this.notesAnswer();
+  }
   async activeModel() {
     return "vision-1";
   }
@@ -174,6 +180,28 @@ describe("marking a whole check", () => {
     expect(store.creditsLeft).toBe(7); // one grade request covered everything: 3 credits
     expect(store.deleted).toBe(true);
     expect(store.row.photosDeletedAt).not.toBeNull();
+  });
+
+  it("gives the marker the examiner report's note when there is one, and the same marks come out", async () => {
+    const run = async (answer?: () => unknown) => {
+      const store = new FakeStore(6);
+      if (answer) store.notesAnswer = answer;
+      const d = deps(store, happy);
+      await startMarking(d, "s1");
+      expect((await runAll(d)).at(-1)!.state).toBe("done");
+      return { mark: d.calls[2]!, result: parseResult(store.row.result)! };
+    };
+    const without = await run(); // the function isn't in the database: an error
+    const empty = await run(() => ({}));
+    expect(without.result.promptVersion).toBe("mark-2");
+    expect(empty.mark).toEqual(without.mark);
+
+    const noted = await run(() => ({ "3": "Many candidates did not say why it expands." }));
+    expect(noted.mark.user).toContain("<<<EXAMINER REPORT NOTE 3");
+    expect(noted.mark.user).toContain("did not say why it expands");
+    expect(noted.mark.user).not.toContain("EXAMINER REPORT NOTE 2");
+    expect(noted.result.promptVersion).toBe("mark-2-notes-1");
+    expect(noted.result.items).toEqual(without.result.items);
   });
 
   it("says nothing alarming when the photos cannot be deleted right now (the hourly job does it)", async () => {

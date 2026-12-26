@@ -11,9 +11,11 @@ import {
   buildReadPrompt,
   buildResult,
   countSteps,
+  hasNotes,
   nextStep,
   parseMarkReply,
   parseMarkingSource,
+  parseNotes,
   parseReadReply,
   parseReading,
   type AskUsage,
@@ -268,7 +270,9 @@ export async function markStep(deps: MarkingDeps, id: string): Promise<MarkingPr
 
   if (step.kind === "mark") {
     const { placed } = assignAnswers(items, reading.answers);
-    const jobs = step.keys.map((k) => items.find((i) => i.key === k)!).map((item) => ({ item, answer: answerText(placed.get(item.key) ?? []) }));
+    // a help for the wording only: marking works the same without them
+    const notes = parseNotes(await store.notes(id).catch(() => null));
+    const jobs = step.keys.map((k) => items.find((i) => i.key === k)!).map((item) => ({ item, answer: answerText(placed.get(item.key) ?? []), note: notes.get(item.key) }));
     const res = await askJson(
       provider,
       (problem) => buildMarkPrompt(jobs, problem),
@@ -276,7 +280,7 @@ export async function markStep(deps: MarkingDeps, id: string): Promise<MarkingPr
       { maxTokens: MARK_MAX_TOKENS, now, deadline },
     );
     if (!res.ok) return stepFailed(res.kind, res.usage, res.message);
-    reading = addUsage({ ...reading, marked: { ...reading.marked, ...res.value } }, res.usage);
+    reading = addUsage({ ...reading, marked: { ...reading.marked, ...res.value }, ...(hasNotes(jobs) && { noted: true }) }, res.usage);
     try {
       await store.save(id, { reading });
     } catch {
