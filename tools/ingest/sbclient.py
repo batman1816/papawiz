@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import urllib.parse
 
 import requests
 
@@ -100,6 +101,13 @@ class Supabase:
         if r.status_code >= 300:
             raise SupabaseError(r.status_code, r.text, f"rpc {name}")
         return r.json() if r.text else None
+
+    def select(self, table: str, params: dict) -> list:
+        """Rows of a table (at most 1,000), with PostgREST filters as parameters."""
+        r = self._request_simple("GET", f"{self.url}/rest/v1/{table}?{urllib.parse.urlencode(params)}", f"select {table}")
+        if r.status_code >= 300:
+            raise SupabaseError(r.status_code, r.text, f"select {table}")
+        return r.json()
 
     def _request_simple(self, method: str, url: str, what: str, data=None, ctype: str | None = None,
                         extra: dict | None = None, retries: int = 6, timeout: int = 180):

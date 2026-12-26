@@ -25,7 +25,7 @@ because the downloaded PDFs are untrusted:
 - **Order:** priority list from the brief. `--recent-first` does every syllabus's 2023-2025 papers
   before the 2021-2022 ones.
 - **Credentials:** read from `$S/../sb/env.sh` and `$S/../sb/secrets.env`, and never printed.
-- **Files:** `manifest.py` (jobs), `fetch.py`, `pdfmodel.py`, `segment.py` (questions, parts, marks),
+- **Files:** `manifest.py` (jobs), `drive_source.py` and `list-source.ts` (the owner's Drive), `fetch.py`, `pdfmodel.py`, `segment.py` (questions, parts, marks),
   `crop.py`, `markscheme.py`, `build.py` (payload and heuristics), `sbclient.py`, `ingest.py`.
 
 ## Scrambled-font papers (OCR fallback)
@@ -38,6 +38,25 @@ Re-run for papers skipped as "layout not recognised" (`--retry-skipped` takes op
 
     $PY -I tools/ingest/ingest.py run --recent-first --retry-skipped \
         --log-file $S/ocr.log --status-file $S/status_ocr.txt > $S/ocr.stdout 2>&1 < /dev/null &
+
+## The owner's Google Drive as the first source (`--source`)
+Takes a public Drive folder link, or a folder on this computer with the same files. Only papers with a file in it are
+done; that file is used first, and the index stays the fallback for what Drive lacks or won't hand out. Names are read by
+the site's own code (`list-source.ts` runs `src/features/library/parse-name.ts` with Node 22.18 or newer), so a paper that
+shows on the site is a paper the importer understands.
+
+    $PY -I tools/ingest/ingest.py plan --source <link> --out $S/drive                 # what it can and can't use, downloads nothing
+    $PY -I tools/ingest/ingest.py run --source <link> --dry-run --out $S/drive        # builds everything, uploads nothing
+    $PY -I tools/ingest/ingest.py run --source <link> --recent-first                  # the real run
+
+- **Report:** printed, and complete in `<out>/source-report.json`: names that don't say enough, other specifications (modular,
+  double award), mark schemes without a question paper, second copies, two different files for one paper, zips.
+- **Already in the bank:** the paper is built and compared (question numbers, marks, text, mark scheme there or not). The same: nothing
+  is written. Different: it is reported and left alone, unless `--replace` is given. Replacing deletes the paper's questions and makes
+  new ones, so approvals by hand, topics and mark scheme pictures start again (run the topic tagger and `ms_crops.py --missing`
+  after it). Papers used in someone's own paper are never replaced.
+- **Again and again:** the state file remembers which files were looked at; a second run only does new or changed ones.
+- **Cambridge:** one variant per paper, like everywhere else (`--all-variants` takes them all; mind the storage limit).
 
 ## Source Booklets (owner's folder)
 Edexcel IAL Accounting, Business and Economics and IGCSE English papers wait for a booklet. Put the PDFs in a

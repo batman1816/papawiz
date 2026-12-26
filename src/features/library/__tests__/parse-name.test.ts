@@ -59,6 +59,7 @@ describe("collections as people really keep them", () => {
     ["IAL/Further Maths/WST01-01-pef-20240307.pdf", ["YMA01", 2024, "Jan", "examiner_report", "WST01", null]],
     ["YLA1/2023/June/yla1-02-que-20230516.pdf", ["YLA11", 2023, "May/Jun", "question_paper", "2", null]],
     ["Edexcel IGCSE/Bangla/4ba0-01-que-20240702.pdf", ["4BA0", 2024, "May/Jun", "question_paper", "1", null]],
+    ["0580_w21_qp_02.pdf", ["0580", 2021, "Oct/Nov", "question_paper", "2", null]],
     ["0580_s23_er.pdf", ["0580", 2023, "May/Jun", "examiner_report", null, null]],
     ["0580_s23_ci_42.pdf", ["0580", 2023, "May/Jun", "other", "4", "2"]],
     // a mark scheme that came out late stays with the session of its folder

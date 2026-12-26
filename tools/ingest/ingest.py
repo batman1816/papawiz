@@ -5,6 +5,7 @@ Run with an isolated interpreter (downloaded PDFs are untrusted data), e.g.
   python -I tools/ingest/ingest.py run --only 0580/2023/May/Jun/4/2
   python -I tools/ingest/ingest.py run --dry-run --only 0580/2023/May/Jun/4/2 --out /tmp/x
   python -I tools/ingest/ingest.py run                 # everything, resumable
+  python -I tools/ingest/ingest.py run --source <Google Drive folder link or local folder> --dry-run --out /tmp/x
   python -I tools/ingest/ingest.py status
 
 State is an append-only JSONL file (one line per finished job); a job whose latest line is
@@ -29,6 +30,7 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import booklets  # noqa: E402
+import drive_source  # noqa: E402
 import manifest  # noqa: E402
 
 SCRATCH = os.environ.get("PAPAWIZ_SCRATCH", "/tmp/claude-0/s/711542353282/scratchpad")
@@ -157,6 +159,13 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="no upload/RPC; write payload + crops to --out")
     ap.add_argument("--booklets", default=None, metavar="FOLDER",
                     help="only import papers whose Source Booklet PDF is in this folder (and use it as the insert)")
+    ap.add_argument("--source", default=None, metavar="DRIVE LINK OR FOLDER",
+                    help="only papers with a file in this Google Drive folder (or local copy), and that file first; "
+                         "with plan: only the report of what it can and can't use")
+    ap.add_argument("--all-variants", action="store_true", help="with --source: every Cambridge variant, not one per paper")
+    ap.add_argument("--replace", action="store_true",
+                    help="with --source: put the Drive version over papers that are in the bank with other content "
+                         "(their questions get new ids; checks, topics and mark scheme pictures start again)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--recent-first", action="store_true",
@@ -168,6 +177,11 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     jobs, skipped = manifest.build_jobs(a.manifest)
+    if a.source:
+        jobs, rep = drive_source.jobs_from(drive_source.read(a.source), jobs, a.all_variants)
+        if a.out:
+            os.makedirs(a.out, exist_ok=True)
+        drive_source.report(rep, os.path.join(a.out, "source-report.json") if a.out else None)
     if a.syllabus:
         jobs = [j for j in jobs if j["syllabus"] in set(a.syllabus)]
     if a.only:
@@ -193,12 +207,19 @@ def main(argv=None) -> int:
         booklets.report(matched, unmatched, lacking)
         jobs = [j for j in jobs if j["key"] in matched]
         for j in jobs:
-            j["ins"] = {"filename": os.path.basename(matched[j["key"]]), "url": None, "local": matched[j["key"]]}
+            j["ins"] = {"filename": os.path.basename(matched[j["key"]]), "url": None, "local": matched[j["key"]], "booklet": True}
 
     todo = []
     for j in jobs:
         st = state.get(j["key"], {}).get("status")
         old = state.get(j["key"], {})
+        if a.source and not a.redo:
+            seen = old.get("source") == drive_source.file_ids(j)      # looked at with these very files
+            if st in ("ingested", "skipped") and seen and not (a.replace and old.get("differs")):
+                continue
+            if not (st == "failed" and seen):
+                todo.append(j)
+                continue
         # records written since the OCR fallback existed carry ocr_v: those skips are final, not retried again
         retry_sk = (st == "skipped" and a.retry_skipped and not old.get("ocr_v")
                     and a.retry_skipped in (old.get("reason") or ""))
@@ -265,7 +286,15 @@ def main(argv=None) -> int:
                     name = f"booklet-{uuid.uuid4().hex}.pdf"
                     paths[key] = shutil.copyfile(row["local"], os.path.join(a.pdf_dir, name))
                 else:
-                    paths[key] = fetcher.get(row["url"])
+                    try:
+                        paths[key] = fetcher.get(row["url"])
+                    except FetchError as e:
+                        if not row.get("fallback"):
+                            raise
+                        log(f"  {job['key']}: {key} not readable in Drive ({e}); using the index")
+                        row = row["fallback"]
+                        job["ins" if key == "in" else key] = row
+                        paths[key] = fetcher.get(row["url"])
                 fetched[key] = now()
             except FetchError as e:
                 if key == "qp":
@@ -307,6 +336,13 @@ def main(argv=None) -> int:
                 rec.update(status="skipped", reason="syllabus not in catalog")
                 return rec
             payload["syllabus_version_id"] = vid
+            if a.source:
+                there = drive_source.bank_paper(sb, job, vid)
+                diff = drive_source.differs(there[1], payload) if there else None
+                if there and not (diff and a.replace):
+                    old = {k: v for k, v in state.get(key, {}).items() if k in ("assets", "questions", "approved", "needs_review", "crop_bytes")}
+                    rec.update(old, status="ingested", exam_paper_id=there[0], outcome="differs" if diff else "same", differs=diff)
+                    return rec
             uploaded = []
             try:
                 names = []
@@ -338,6 +374,9 @@ def main(argv=None) -> int:
                 except Exception:  # noqa: BLE001
                     pass
             rec.update(status="ingested", exam_paper_id=(r or {}).get("exam_paper_id"), assets=uploaded, **stats)
+            if a.source:           # ms_crops.py finds the mark scheme here, because the paper may not be in the index
+                rec["job"] = {k: job[k] for k in ("key", "board", "level", "subject", "syllabus", "year", "series", "paper_number", "variant")} | {
+                    "ms": job["ms"] and {k: job["ms"].get(k) for k in ("filename", "url", "local")}}
             return rec
         finally:
             cleanup(paths)
@@ -354,15 +393,26 @@ def main(argv=None) -> int:
 
     def on_done(job, t0, rec):
         rec["ocr_v"] = 1
-        if not (a.dry_run and a.booklets):      # a booklet trial must not hide which papers are waiting
+        outcome = rec.pop("outcome", None)
+        if a.source:
+            rec["source"] = drive_source.file_ids(job)
+            prev = state.get(job["key"], {})
+            if prev.get("status") == "ingested" and rec["status"] in ("failed", "skipped"):
+                # whatever is wrong with the Drive file, the paper is still in the bank; a failure is tried again
+                outcome, reason = rec["status"], rec.get("reason", "")
+                rec = {**prev, "ts": rec["ts"], "secs": rec.get("secs"), "source": rec["source"] if outcome == "skipped" else None}
+        if not (a.dry_run and (a.booklets or a.source)):      # a trial must not hide which papers are waiting
             append_state(a.state, rec, slock)
         state[job["key"]] = rec
-        counters[rec["status"]] += 1
-        counters["crop_bytes"] += rec.get("crop_bytes", 0)
+        counters[outcome or rec["status"]] += 1
+        counters["crop_bytes"] += 0 if outcome else rec.get("crop_bytes", 0)
         done_n[0] += 1
         extra = f"q={rec.get('questions')} ok={rec.get('approved')} rev={rec.get('needs_review')} " \
                 f"crops={rec.get('crop_bytes', 0) / 1e6:.2f}MB" if rec["status"] in ("ingested", "dry") else rec.get("reason", "")
-        log(f"[{done_n[0]}/{len(todo)}] {job['key']} {rec['status']} {extra} {rec.get('secs')}s")
+        if outcome:
+            extra = {"same": "already in the bank", "differs": f"in the bank with other content, not changed: {rec.get('differs')} (--replace takes the Drive version)"
+                     }.get(outcome) or f"{reason} (the one in the bank stays)"
+        log(f"[{done_n[0]}/{len(todo)}] {job['key']} {outcome or rec['status']} {extra} {rec.get('secs')}s")
         write_status()
 
     def pipeline(job):

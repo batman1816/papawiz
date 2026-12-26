@@ -24,7 +24,7 @@ export type SyncResult = {
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Pearson's code for Bangla is 4BA0. Our subject list has it as 4BN1, a code that Pearson doesn't use. */
-const OUR_CODE: Record<string, string> = { "4BA0": "4BN1" };
+export const OUR_CODE: Record<string, string> = { "4BA0": "4BN1" };
 
 export function details(name: string, folders: readonly string[], codes: ReadonlyMap<string, string>): Details {
   const p = parsePaperName(name, folders);

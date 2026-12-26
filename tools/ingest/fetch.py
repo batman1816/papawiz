@@ -6,13 +6,17 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import threading
 import time
+from urllib.parse import urlsplit
 
 import requests
 
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"}
 ALLOWED_HOST = "papers.xtremepape.rs"
+DRIVE_HOST = "drive.usercontent.google.com"       # the owner's own files (drive_source.py)
+GOOGLE = re.compile(r"(^|\.)(googleusercontent|google)\.com$")
 MIN_GAP = 0.4          # seconds between request starts
 MAX_PARALLEL = 2
 MAX_BYTES = 60 * 1024 * 1024
@@ -74,8 +78,10 @@ class Fetcher:
     def get(self, url: str, attempts: int = 8) -> str:
         """Downloads url to the destination directory and returns the local path."""
         host = url.split("/")[2] if "://" in url else ""
-        if host != ALLOWED_HOST:
+        if host not in (ALLOWED_HOST, DRIVE_HOST):
             raise FetchError(f"refusing host {host!r}")
+        if host == DRIVE_HOST:
+            attempts = min(attempts, 3)            # there is a second source for most papers
         out = self.path_for(url)
         if os.path.exists(out):
             if cached_ok(out):
@@ -89,6 +95,10 @@ class Fetcher:
                 try:
                     r = self.s.get(url, timeout=120, stream=True)
                     status = r.status_code
+                    end = urlsplit(r.url).hostname or ""
+                    if host == DRIVE_HOST and not GOOGLE.search(end):
+                        r.close()
+                        raise FetchError(f"Drive sent us to {end!r}")
                     ctype = r.headers.get("content-type", "")
                     data = b""
                     declared = None

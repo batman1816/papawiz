@@ -135,7 +135,7 @@ const AWARD = /\b[XY](AC11|BI11|BS11|CH11|EC11|FR01|IT11|LA11?|PH11|PS01|SP01|MA
 /** Anything that looks like an Edexcel code, ours or not. */
 const EDEXCEL_CODE = /\b(?:[WXY][A-Z]{2}\d{1,2}|[1-9][A-Z]{2}\d)\b/gi;
 /** Other specifications under the same subject names: the modular International GCSE (units 4WM1H, awards 4XMAF) and double award science. */
-const OTHER_SPEC = /\bmodular\b|\b4[WX][A-Z]{1,3}\d?[A-Z]?\b|\b(?:double|single) award\b/i;
+export const OTHER_SPEC = /\bmodular\b|\b4[WX][A-Z]{1,3}\d?[A-Z]?\b|\b(?:double|single) award\b/i;
 
 type Found = { code: string | null; paper: string | null; variant: string | null };
 const NOTHING: Found = { code: null, paper: null, variant: null };
@@ -331,7 +331,8 @@ export function parsePaperName(fileName: string, folders: readonly string[] = []
   // Cambridge: 0580_s23_qp_42. Two letters we don't know (ci, the instructions for a practical) are not a paper.
   const c = /(?:^|[^0-9])(\d{4})[ _-]([swm])(\d{2})[ _-]([a-z]{2})(?:[ _-]?(\d)(\d)?)?(?![a-z0-9])/i.exec(base);
   if (c) {
-    return { code: c[1]!, year: fullYear(c[3]!), series: CAIE_SERIES[c[2]!.toLowerCase()]!, kind: CAIE_KIND[c[4]!.toLowerCase()] ?? "other", paper: c[5] ?? null, variant: c[6] ?? null };
+    const [paper, variant] = c[5] === "0" ? [c[6] ?? null, null] : [c[5] ?? null, c[6] ?? null]; // "qp_02": paper 2, the only one
+    return { code: c[1]!, year: fullYear(c[3]!), series: CAIE_SERIES[c[2]!.toLowerCase()]!, kind: CAIE_KIND[c[4]!.toLowerCase()] ?? "other", paper, variant };
   }
 
   // Nearest folder first: "WBS11 / 2024 / January / paper.pdf".
