@@ -36,9 +36,12 @@ type Props = SchemeProps & {
   onPrint: (src: string) => void;
   /** Left out where a mock makes no sense, like a booklet. */
   onMock?: () => void;
+  /** Left out for files that can't be drawn on. */
+  onAnnotate?: () => void;
+  annotating: boolean;
 };
 
-export function Bar({ paper, schemeOpen, onScheme, me, onSave, spots, reading, signInHref, fullscreen, onFullscreen, onPrint, onMock }: Props) {
+export function Bar({ paper, schemeOpen, onScheme, me, onSave, spots, reading, signInHref, fullscreen, onFullscreen, onPrint, onMock, onAnnotate, annotating }: Props) {
   const [panel, setPanel] = useState<"report" | "grades" | null>(null);
   /** For a button that opens a window under it. */
   const opens = (name: "report" | "grades") => ({ on: panel === name, "aria-pressed": undefined, "aria-expanded": panel === name, "aria-controls": `${name}-panel`, onClick: () => setPanel(panel === name ? null : name) });
@@ -67,7 +70,7 @@ export function Bar({ paper, schemeOpen, onScheme, me, onSave, spots, reading, s
           ) : null}
           {onMock ? <ToolButton icon="mock" label="mock" word={WORD} tip="do it as a real exam" aria-pressed={undefined} aria-haspopup="dialog" onClick={onMock} className={MID} /> : null}
           {paper.key ? <ToolButton icon={me.done ? "doneOn" : "done"} label="done" word={WORD} on={me.done} tip={me.done ? "done. take the win" : "mark as done"} onClick={() => onSave({ done: !me.done })} className={MID} /> : null}
-          {paper.staff ? <ToolButton icon="annotate" label="annotate" off className={MID} tip="annotate: coming in step 5" /> : null}
+          {onAnnotate ? <ToolButton icon="annotate" label="annotate" on={annotating} tip={annotating ? "stop drawing" : "draw on it"} onClick={onAnnotate} className={MID} /> : null}
           <MarkScheme paper={paper} schemeOpen={schemeOpen} onScheme={onScheme} />
           {paper.key ? <ToolButton icon={me.saved ? "bookmarkOn" : "bookmark"} label="bookmark" on={me.saved} tip={me.saved ? "saved" : "save for later"} onClick={() => onSave({ saved: !me.saved })} className={WIDE} /> : null}
           <ToolButton icon={fullscreen ? "shrink" : "fullscreen"} label={fullscreen ? "leave full screen" : "full screen"} tip={fullscreen ? "leave full screen (F)" : "full screen (F)"} on={fullscreen} onClick={onFullscreen} className={WIDE} />
@@ -79,6 +82,7 @@ export function Bar({ paper, schemeOpen, onScheme, me, onSave, spots, reading, s
                 <MenuButton icon="grades" onClick={() => setPanel("grades")} className="@[640px]:hidden">grades</MenuButton>
               </>
             ) : null}
+            {onAnnotate ? <MenuButton icon="annotate" on={annotating} onClick={onAnnotate} className="@[640px]:hidden">annotate</MenuButton> : null}
             {onMock ? <MenuButton icon="mock" onClick={onMock} className="@[640px]:hidden">mock</MenuButton> : null}
             <MenuButton icon="report" onClick={() => setPanel("report")} className="@[840px]:hidden [&>svg]:text-danger">report a problem</MenuButton>
             <MenuButton icon={fullscreen ? "shrink" : "fullscreen"} onClick={onFullscreen} className="@[840px]:hidden">{fullscreen ? "leave full screen" : "full screen"}</MenuButton>

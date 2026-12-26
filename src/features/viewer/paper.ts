@@ -54,8 +54,6 @@ export type ViewerPaper = {
   lastMock: Mock | null;
   /** Null: not signed in. */
   me: Me | null;
-  /** Editors also see the tools that are still being built. */
-  staff: boolean;
 };
 type Subject = { code: string; subject: string; qual: string } | null;
 
@@ -77,9 +75,12 @@ export function crumbsFor(s: Subject, year: number | null, series: string | null
   return crumbs;
 }
 
+/** Where drawings on a file belong. Null: it can't be drawn on. */
+export const sideOf = (kind: FileKind) => (kind === "question_paper" ? "qp" : kind === "mark_scheme" ? "ms" : null);
+
 const docOf = (f: FileRow): Doc => ({ id: f.id, kind: f.kind, label: KIND_LABEL[f.kind], src: `/past-papers/file/${f.id}/pdf` });
 
-export function viewerPaper(view: PaperView, { staff = false, thresholds = null, lastMock = null }: { staff?: boolean; thresholds?: string | null; lastMock?: MockRow | null } = {}): ViewerPaper {
+export function viewerPaper(view: PaperView, { thresholds = null, lastMock = null }: { thresholds?: string | null; lastMock?: MockRow | null } = {}): ViewerPaper {
   const { file, me } = view;
   const subject: Subject = view.code && view.subject ? { code: view.code, subject: view.subject, qual: view.level ?? "" } : null;
   const questions = file.kind === "mark_scheme" ? view.question_paper : null;
@@ -101,6 +102,5 @@ export function viewerPaper(view: PaperView, { staff = false, thresholds = null,
     mock: me?.mock ? toMock(me.mock) : null,
     lastMock: lastMock && toMock(lastMock),
     me: me && { done: me.done_at !== null, saved: me.bookmarked_at !== null },
-    staff,
   };
 }

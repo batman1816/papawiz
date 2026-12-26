@@ -103,28 +103,36 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
   checks each row of `library_folders` every 10, 30 or 60 minutes by size. Result per folder, with file names it couldn't read:
   `app_settings` key `library.sync`. When the owner sends a link: `insert into library_folders (drive_id, name)`, then check that key.
   A file without a readable subject, year and session stays hidden from students.
-- Paper viewer: brief `docs/viewer-brief.md` (wins), plan `docs/viewer-plan.md`. **Steps 1 to 4 are live and wait for the owner's
-  check. Stop after every step.** The viewer shows a pair: `doc` (the question paper) and `scheme`; a link to the mark scheme opens the
+- Paper viewer: brief `docs/viewer-brief.md` (wins), plan `docs/viewer-plan.md`. **All five steps are live and wait for the owner's
+  check.** The viewer shows a pair: `doc` (the question paper) and `scheme`; a link to the mark scheme opens the
   same pair with it open. Both panes stay mounted, a hidden pane loads nothing until it is first shown. `split.ts` and `Divider.tsx` are
   the line, `remembered.ts` is what the device keeps. Migration 051 (six tables and their functions, for steps 3 to 5) is live since
-  25 Dec with the owner's OK; step 5 still has to use its part (annotations) (`docs/viewer-database.md`).
+  25 Dec with the owner's OK (`docs/viewer-database.md`). Any other database change for the viewer needs a new OK.
 - **Viewer step 3 is live since 26 Dec** (grades, done, bookmark, report). 
   - `Bar.tsx` opens the windows (`ToolPanel.tsx`), `Viewer.tsx` holds done/saved with roll-back, `actions.ts` saves. Files without a paper key
-    (booklets, unread names) get no grades, done or bookmark button. Editors see annotate greyed out, students don't see it.
+    (booklets, unread names) get no grades, done, bookmark or annotate button.
   - **There are no real grade boundaries in the database yet.** They belong to one paper (or to all papers together), exactly as the board
     published them; never invent any. Editors type them in on `/admin/papers`, in a question paper's edit box. Reading the boards' own
     lists automatically was offered to the owner on 26 Dec, not built.
   - Problem reports: `/admin/reports`, "past papers" part.
   - Browser checks: `tools/checks/viewer.js` (step 2) and `viewer-tools.js` (step 3), `login.js` renews the sign-in. They read settings and
     bot passwords from files next to them that are not in git. Each run leaves one closed test report ("test: cannot read question 3").
-- **Viewer step 4 (mock exams) is live since 26 Dec.** Step 5, annotate, is next, only after the owner's go.
+- **Viewer step 4 (mock exams) is live since 26 Dec.**
   - `mock.ts` is the clock and the texts, `mock-actions.ts` talks to the database, `MockSetup.tsx` / `MockRun.tsx` / `MockResult.tsx` are before,
     during and after, `Dialog.tsx` is the window. While one runs, `MockRun` replaces the bar, and the mark scheme, `M` and `F` are locked.
   - The server owns the time (`mock_attempts.started_at`). The page asks it again after a refresh, after sleep and when the device's two clocks disagree.
   - A refresh drops full screen (the browser does that), so the 10-second "go back" window shows then too. No full screen (iPhone): runs without it.
   - Editors set time and total marks on `/admin/papers`, in the question paper's edit box (`paper_facts`).
-  - Step 5 has to put annotate into `MockRun` as well: the brief allows it during a mock.
   - Browser check: `tools/checks/viewer-mock.js` (one mock really runs out, about 80 seconds).
+- **Viewer step 5 (annotate) is live since 26 Dec.** Everything is in `src/features/viewer/ink/`.
+  - `marks.ts` is the maths (points from the top left of the page as shown, in PDF points), `store.ts` is what is on screen, saved and undone,
+    `backend.ts` talks to `paper_annotations` straight from the browser, `useInk.ts` holds the mode, tool and keys, `InkPage.tsx` is the layer on
+    a page, `Toolbar.tsx` the pill, `export.ts` the PDF with the drawings on it (a locked PDF becomes pictures of its pages).
+  - Two tabs, or no internet: nothing is lost, both versions are put together (`merge`). Unsaved drawings wait in `localStorage` under the account's id.
+  - Fingers draw until a stylus is used once; from then on fingers scroll. Two fingers always zoom and move.
+  - Print still prints the original. To print drawings, download the PDF with them.
+  - Limits are in migration 051: 200 kB a page, 60 drawn pages a paper, 4 MB a student, 80 MB for the whole site.
+  - Browser check: `tools/checks/viewer-annotate.js` (needs `redbox.py` next to it and two sample PDFs, one locked, one turned and cropped).
 - **At the end of every step give the owner the list of what is still dummy** (`docs/dummy-vs-real.md`, update it first).
 - The owner said on 25 Dec not to restart by yourself after a session ends. Wait for their message.
 - Old landing drafts of 19 Dec that were never used are kept on `claude/site-{chapters,demo,hero,quality}`.

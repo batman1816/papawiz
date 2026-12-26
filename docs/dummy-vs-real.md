@@ -15,6 +15,7 @@ Kept up to date by Claude at the end of every step (owner's rule, 26 Dec 2026). 
 | Hosting | Vercel's free plan, for "personal or non-commercial use" only (their terms, section 4) | a paid plan or another host before the first payment | owner decides, Claude never buys anything |
 
 ## Decided by the owner
+- 26 Dec: the site is still in testing, so prices and everything else stay visible as they are.
 - 26 Dec: Cambridge and Pearson are not asked for permission, because the papers are also on their official sites. Claude told the owner
   that both boards' rules still don't allow other sites to republish them (`past-paper-rules.md`). If a board complains: switch
   `library.show_originals` off, which hides every PDF at once. The drafted letters stay in `permission-requests.md`.
@@ -27,7 +28,6 @@ Kept up to date by Claude at the end of every step (owner's rule, 26 Dec 2026). 
 | Question bank | 16,239 checked questions are live, 9,210 wait for a check | reviewed in the admin panel | owner, Claude can sort them first |
 | Bengali paper 1 | 3,204 questions carry 60 marks each, which looks wrong | checked against the papers | Claude |
 | Questions without a topic | about 190 | tagged | Claude |
-| Drawing on a paper (annotate) | greyed out, only staff see the button | viewer step 5 | Claude |
 
 ## Made up on purpose
 - The small "try it" demo on the home page uses a mini bank of our own sample questions. The numbers above it are counted from the real database.
@@ -35,7 +35,9 @@ Kept up to date by Claude at the end of every step (owner's rule, 26 Dec 2026). 
 - 3 of the 6 accounts are test robots (one editor, two students). Remove them before launch.
 
 ## Works, but not tested for real
-- iPhone and Safari (only imitated), a real reset email, a premium student who really paid.
+- iPhone, iPad and Apple Pencil (only imitated), a real reset email, a premium student who really paid.
 - AI: free models with daily limits, and photo marking is often down. Fine for testing, not for many paying students.
-- Web address: the free `papawiz.vercel.app`. An own domain costs money, so only the owner can decide that.
+- Web address: the free `papawiz.vercel.app`. The owner said on 26 Dec that the site moves to an own domain before launch. Then change
+  `NEXT_PUBLIC_SITE_URL`, the sign-in addresses in Supabase and the Google sign-in settings with it.
+- Drawings: room for 80 MB from all students together on the free database plan. Fine for testing, look at it again before many students come.
 - Leaked-password protection in Supabase is off.

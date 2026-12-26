@@ -8,16 +8,22 @@ import { saveProgressAction, type Saved } from "./actions";
 import { Bar } from "./Bar";
 import { Dialog } from "./Dialog";
 import { Divider } from "./Divider";
+import { download, drawnPdf } from "./ink/export";
+import { InkPage } from "./ink/InkPage";
+import type { PageId, Side } from "./ink/store";
+import { FingerHint, Toolbar } from "./ink/Toolbar";
+import { useInk } from "./ink/useInk";
 import type { Mock } from "./mock";
 import { finishMockAction, startMockAction, type MockAnswer } from "./mock-actions";
 import { MockResult } from "./MockResult";
 import { MockRun } from "./MockRun";
 import { MockSetup, type Facts } from "./MockSetup";
-import type { Me, ViewerPaper } from "./paper";
+import { sideOf, type Me, type ViewerPaper } from "./paper";
 import { PdfPane, type PdfPaneHandle } from "./pdf/PdfPane";
 import { printPdf } from "./print";
 import { keepSchemePage, schemePage, useSplit } from "./remembered";
 import { splitBasis } from "./split";
+import { ToolButton } from "./ToolButton";
 import { useFullscreen } from "./useFullscreen";
 import { useShortcuts } from "./useShortcuts";
 
@@ -72,6 +78,47 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
     if (focused && focused !== document.body && !focused.getClientRects().length) (to ? schemePane : paperPane).current?.focus();
   }
 
+  /** Brings a page into view that undo just changed, unless it can be seen already. */
+  function travel(id: PageId) {
+    const [side, page] = [id.slice(0, 2) as Side, Number(id.slice(3))];
+    const onScheme = side === "ms" && doc.kind !== "mark_scheme";
+    if (onScheme !== open && (onScheme || !paperPane.current || !root.current!.querySelector("#paper-pane")!.getClientRects().length)) showScheme(onScheme);
+    const pane = root.current!.querySelector(onScheme ? "#scheme-pane" : "#paper-pane")!;
+    const [box, seen] = [pane.querySelector(`[data-page="${page}"]`)?.getBoundingClientRect(), pane.getBoundingClientRect()];
+    if (!box || box.bottom < seen.top + 60 || box.top > seen.bottom - 60) (onScheme ? schemePane : paperPane).current?.goTo(page);
+  }
+  const ink = useInk(paper, root, { onTravel: travel });
+  const [making, setMaking] = useState(false);
+  /** The page "clear" and "download" are about: the one the reader is on. */
+  const side = sideOf(spot.doc.kind);
+  const canDraw = paper.key !== null && sideOf(doc.kind) !== null;
+
+  function annotate() {
+    if (!paper.me) return setMessage({ text: "sign in to draw on papers. your drawings are kept.", signIn: true });
+    setMessage(null);
+    ink.turn(!ink.on);
+  }
+
+  async function downloadDrawn() {
+    if (!ink.store || !side) return;
+    const { store } = ink;
+    setMessage(null);
+    setMaking(true);
+    try {
+      const drawings = new Map(store.drawnPages(side).map((page) => [page, store.marks(`${side}:${page}`)]));
+      download(await drawnPdf(spot.doc.src, drawings), `${paper.subject} ${paper.name} ${spot.doc.label} with my notes.pdf`.toLowerCase().replace(/[^a-z0-9.()]+/g, "-"));
+    } catch {
+      setMessage({ text: "couldn't make that PDF. check your internet and try again.", bad: true });
+    }
+    setMaking(false);
+  }
+
+  const overlay = (kind: typeof doc.kind) => {
+    const { store } = ink;
+    const on = sideOf(kind);
+    return store && on ? (page: { page: number; width: number; height: number; scale: number }) => <InkPage ink={ink} store={store} side={on} {...page} /> : undefined;
+  };
+
   const quiet = running !== null || starting;
   useShortcuts({ f: quiet ? undefined : full.toggle, m: quiet || doc.kind === "mark_scheme" ? undefined : () => showScheme(!open) });
 
@@ -84,7 +131,10 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
     const answer = await startMockAction({ key: paper.key!, ...facts }).catch((): MockAnswer => ({ ok: false, message: "couldn't start it. check your internet and try again." }));
     await entering;
     setStarting(false);
-    if (answer.ok) return setRunning(answer.mock);
+    if (answer.ok) {
+      ink.store?.forget(); // undo must not reach back to what was drawn on the mark scheme
+      return setRunning(answer.mock);
+    }
     await full.leave();
     setMockWindow({ show: "setup", problem: answer.message });
   }
@@ -115,13 +165,16 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
   return (
     <div ref={root} className={cn("flex min-h-0 flex-1 flex-col bg-black", (full.on || quiet) && "fixed inset-0 z-50")}>
       {running ? (
-        <MockRun key={running.id} name={paper.name} session={[paper.session, paper.year].filter(Boolean).join(" ")} mock={running} full={full} signInHref={signInHref} onEnd={mockEnded} />
+        <MockRun key={running.id} name={paper.name} session={[paper.session, paper.year].filter(Boolean).join(" ")} mock={running} full={full} signInHref={signInHref} onEnd={mockEnded}>
+          <ToolButton icon="annotate" label="annotate" on={ink.on} tip={ink.on ? "stop drawing" : "draw on it"} onClick={annotate} />
+        </MockRun>
       ) : starting ? (
         <p role="status" className="flex h-16 shrink-0 items-center border-b border-white/10 px-4 font-semibold">starting your mock…</p>
       ) : (
         <Bar
           paper={paper} schemeOpen={open} onScheme={showScheme} me={me} onSave={save} spots={spots} reading={spot.doc.id} signInHref={signInHref}
           fullscreen={full.on} onFullscreen={full.toggle} onPrint={print} onMock={exam ? () => setMockWindow({ show: "setup" }) : undefined}
+          onAnnotate={canDraw ? annotate : undefined} annotating={ink.on}
         />
       )}
       {exam ? (
@@ -148,6 +201,12 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
           )}
         </Dialog>
       ) : null}
+      {ink.state.problem ? (
+        <div role="alert" className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-surface-2 px-4 py-1.5 text-sm text-danger">
+          <p className="py-2">{ink.state.problem.message}</p>
+          {ink.state.problem.signIn ? <Link href={signInHref} className="inline-flex h-11 shrink-0 items-center px-2 font-semibold text-white underline underline-offset-4">sign in</Link> : null}
+        </div>
+      ) : null}
       {message ? (
         <div role={message.bad ? "alert" : "status"} className={cn("flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-surface-2 px-4 py-1.5 text-sm", message.bad ? "text-danger" : "text-white")}>
           <p>{message.text}</p>
@@ -158,22 +217,28 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
           </span>
         </div>
       ) : null}
-      <div className="@container/panes flex min-h-0 flex-1">
+      <div className="@container/panes relative flex min-h-0 flex-1">
         <div id="paper-pane" onPointerDownCapture={() => setReading("paper")} onFocusCapture={() => setReading("paper")} className={cn("relative min-w-0", open && "@max-[768px]/panes:hidden")} style={{ flex: open ? `0 0 ${splitBasis(split)}` : "1 1 0%" }}>
-          <PdfPane ref={paperPane} src={doc.src} label={doc.label} initialPage={starts.paper} onPage={(page) => setPages((p) => ({ ...p, paper: page }))} />
+          <PdfPane ref={paperPane} src={doc.src} label={doc.label} initialPage={starts.paper} overlay={overlay(doc.kind)} onPage={(page) => setPages((p) => ({ ...p, paper: page }))} />
         </div>
         {scheme ? (
           <>
             <Divider split={split} controls="paper-pane" className={open ? "@max-[768px]/panes:hidden" : "hidden"} />
             <div id="scheme-pane" onPointerDownCapture={() => setReading("scheme")} onFocusCapture={() => setReading("scheme")} className={cn("relative min-w-0 flex-1 duration-150 motion-safe:transition-opacity motion-safe:starting:opacity-0", !open && "hidden")}>
               <PdfPane
-                ref={schemePane} src={scheme.src} label={scheme.label} initialPage={starts.scheme}
+                ref={schemePane} src={scheme.src} label={scheme.label} initialPage={starts.scheme} overlay={overlay(scheme.kind)}
                 onPage={(page) => {
                   keepSchemePage(scheme.id, page);
                   setPages((p) => ({ ...p, scheme: page }));
                 }}
               />
             </div>
+          </>
+        ) : null}
+        {ink.on && ink.store && side ? (
+          <>
+            <Toolbar ink={ink} store={ink.store} side={side} page={spot.page} making={making} onDownload={downloadDrawn} split={open} />
+            <FingerHint gone={ink.state.canUndo} />
           </>
         ) : null}
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { Dialog, DialogTitle } from "./Dialog";
@@ -21,13 +21,15 @@ type Props = {
   full: ReturnType<typeof useFullscreen>;
   signInHref: string;
   onEnd: (ended: Mock) => void;
+  /** The one tool that stays: annotate. */
+  children?: ReactNode;
 };
 
 /**
- * The bar while a mock runs: the paper's name, the time left and "finish", nothing else. The server keeps the start time, so
+ * The bar while a mock runs: the paper's name, the time left, annotate and "finish", nothing else. The server keeps the start time, so
  * a refresh, a sleeping laptop or a wrong clock changes nothing: this only shows the time, and the server has the last word.
  */
-export function MockRun({ name, session, mock, full, signInHref, onEnd }: Props) {
+export function MockRun({ name, session, mock, full, signInHref, onEnd, children }: Props) {
   const sync = useRef<Sync | null>(null);
   /** When we last asked the server for its time, and if it answered. */
   const asked = useRef({ at: -Infinity, ok: false });
@@ -87,14 +89,15 @@ export function MockRun({ name, session, mock, full, signInHref, onEnd }: Props)
   const short = left <= LAST_MINUTES * 60;
   return (
     <div className="@container relative z-30 shrink-0 border-b border-white/10 bg-black">
-      <div className="flex h-16 items-center gap-3 px-3 sm:px-4">
+      <div className="flex h-16 items-center gap-3 px-3 @max-[380px]:gap-2 sm:px-4">
         <h1 className="min-w-0 flex-1 truncate font-sans text-[15px] font-semibold leading-5 tracking-normal text-white">
           {name}<span className="font-normal text-white/60 @max-[640px]:sr-only"> · {session.toLowerCase()}</span>
         </h1>
         <p role="timer" aria-label="time left" className={cn("shrink-0 whitespace-nowrap font-mono text-xl font-semibold tabular-nums", short ? "text-c1" : "text-white")}>
           {clockText(left)}<span className="ml-2 font-sans text-xs font-medium tracking-normal text-white/60 @max-[640px]:sr-only">left</span>
         </p>
-        <Button variant="secondary" onClick={() => setAsking(true)} className="ml-1 sm:ml-3">finish</Button>
+        {children}
+        <Button variant="secondary" onClick={() => setAsking(true)} className="@max-[380px]:px-3">finish</Button>
         {/* the clock itself is silent for screen readers; this speaks up near the end */}
         <p aria-live="polite" className="sr-only">{short && left > 0 ? (minutes === 1 ? "one minute left" : `${minutes} minutes left`) : ""}</p>
       </div>
