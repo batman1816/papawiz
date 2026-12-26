@@ -26,6 +26,10 @@ export default function PrivacyPage() {
           (so we can avoid repeats when you ask).
         </li>
         <li>
+          <strong>Past papers:</strong> which past papers you tick as done or save for later, and the problems you
+          report in a paper. Our team sees the report, not who sent it.
+        </li>
+        <li>
           <strong>Premium requests:</strong> plan, payment method, transaction ID, the number or account you paid from,
           the amount and any note you add.
         </li>

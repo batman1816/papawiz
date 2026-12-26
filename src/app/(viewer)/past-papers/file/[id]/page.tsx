@@ -4,8 +4,9 @@ import { ButtonLink } from "@/components/ui/button";
 import { Notice } from "@/components/ui/misc";
 import { getViewerPaper } from "@/features/viewer/data";
 import { Viewer } from "@/features/viewer/Viewer";
+import { first, type SearchParams } from "@/lib/search-params";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: SearchParams };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const paper = await getViewerPaper((await params).id);
@@ -16,8 +17,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** One original paper, as it is. The database only answers for files this reader may see. */
-export default async function PaperFilePage({ params }: Props) {
-  const { id } = await params;
+export default async function PaperFilePage({ params, searchParams }: Props) {
+  const [{ id }, { page }] = await Promise.all([params, searchParams]);
   const paper = await getViewerPaper(id);
   if (paper === null) notFound();
   if (paper === "failed") {
@@ -28,5 +29,5 @@ export default async function PaperFilePage({ params }: Props) {
       </div>
     );
   }
-  return <Viewer key={id} paper={paper} />;
+  return <Viewer key={id} paper={paper} startPage={/^[1-9]\d{0,2}$/.test(first(page) ?? "") ? Number(first(page)) : undefined} />;
 }

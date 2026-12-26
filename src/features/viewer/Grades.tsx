@@ -7,9 +7,11 @@ import { Choices } from "./ToolPanel";
 
 const list = (papers: string[]) => (papers.length < 2 ? papers.join("") : `${papers.slice(0, -1).join(", ")} and ${papers.at(-1)}`);
 
-/** The official boundaries, and where a mark lands. `marks` holds what was typed for each table, so closing the window keeps it. */
-export function Grades({ boundaries, thresholds, marks, onMark }: { boundaries: Boundary[]; thresholds: string | null; marks: Record<number, string>; onMark: (table: number, mark: string) => void }) {
+/** The official boundaries, and where a mark lands. */
+export function Grades({ boundaries, thresholds }: { boundaries: Boundary[]; thresholds: string | null }) {
   const [at, setAt] = useState(0);
+  /** What was typed for each table: a mark for one paper means nothing for all papers together. */
+  const [marks, setMarks] = useState<Record<number, string>>({});
   const b = boundaries[at];
   if (!b) {
     return (
@@ -28,7 +30,7 @@ export function Grades({ boundaries, thresholds, marks, onMark }: { boundaries: 
           options={boundaries.map((x, i) => ({ value: i, text: x.scope === "paper" ? "this paper" : `all papers${x.option ? ` · ${x.option}` : ""}` }))}
         />
       ) : null}
-      <Table key={at} b={b} mark={marks[at] ?? ""} onMark={(mark) => onMark(at, mark)} />
+      <Table key={at} b={b} mark={marks[at] ?? ""} onMark={(mark) => setMarks({ ...marks, [at]: mark })} />
     </div>
   );
 }
@@ -51,15 +53,16 @@ function Table({ b, mark, onMark }: { b: Boundary; mark: string; onMark: (mark: 
             const on = got?.grade === g.grade;
             return (
               <tr key={g.grade} className={cn("*:border-t *:border-white/10 first:*:border-t-0 *:py-1.5", on && "*:bg-white *:text-black")}>
-                <th scope="row" className="rounded-l-lg pl-3 text-left font-display text-base font-extrabold">{g.grade}{on ? <span className="sr-only"> (your grade)</span> : null}</th>
+                <th scope="row" className={cn("pl-3 text-left font-display text-base font-extrabold", on && "rounded-l-lg")}>{g.grade}{on ? <span className="sr-only"> (your grade)</span> : null}</th>
                 <td className="text-right font-mono tabular-nums">{g.min}</td>
-                <td className={cn("w-16 rounded-r-lg pr-3 text-right font-mono tabular-nums", !on && "text-white/60")}>{Math.round((g.min / b.max_mark) * 100)}%</td>
+                <td className={cn("w-16 pr-3 text-right font-mono tabular-nums", on ? "rounded-r-lg" : "text-white/60")}>{Math.round((g.min / b.max_mark) * 100)}%</td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <div>
+      {/* stays in view when a short screen has to scroll the table */}
+      <div className="sticky bottom-0 -mx-4 -mb-4 border-t border-white/10 bg-surface-2 px-4 pb-3 pt-3">
         <label htmlFor="your-mark" className="font-semibold">{combined ? "your marks for all papers, added up" : "your mark"}</label>
         <div className="mt-1.5 flex items-center gap-2 font-mono text-base">
           <input

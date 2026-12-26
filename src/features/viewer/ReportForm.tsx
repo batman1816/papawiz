@@ -13,14 +13,31 @@ import { Choices } from "./ToolPanel";
 export type Spot = { doc: Doc; page: number };
 
 /** "something is wrong with this PDF". The paper and the page go along by themselves. */
-export function ReportForm({ spots, start, hasScheme, signIn, onClose }: { spots: Spot[]; start: string; hasScheme: boolean; /** The way to sign in, for visitors. */ signIn: string | null; onClose: () => void }) {
-  const [file, setFile] = useState(start);
+export function ReportForm({ spots, reading, hasScheme, signedIn, signInHref, open, onClose }: {
+  spots: Spot[];
+  /** The PDF the reader was last busy with. */
+  reading: string;
+  hasScheme: boolean;
+  signedIn: boolean;
+  signInHref: string;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [note, setNote] = useState("");
   const [result, setResult] = useState<Saved | null>(null);
   const [sending, send] = useTransition();
-  const spot = spots.find((s) => s.doc.id === file) ?? spots[0]!;
+  const spot = spots.find((s) => s.doc.id === (picked ?? reading)) ?? spots[0]!;
   const problems = (Object.keys(PROBLEMS) as Problem[]).filter((p) => p !== "wrong_mark_scheme" || hasScheme);
+
+  if (!open && result?.ok) {
+    // sent and closed: the next one starts empty
+    setResult(null);
+    setPicked(null);
+    setProblem(null);
+    setNote("");
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -32,12 +49,12 @@ export function ReportForm({ spots, start, hasScheme, signIn, onClose }: { spots
     });
   }
 
-  if (signIn) {
+  if (!signedIn) {
     return (
       <>
         <p className="font-semibold">sign in to report a problem</p>
         <p className="mt-1 text-white/70">you come straight back to this page.</p>
-        <Link href={signIn} className={buttonClass("white", "md", "mt-3")}>sign in</Link>
+        <Link href={signInHref} className={buttonClass("white", "md", "mt-3")}>sign in</Link>
       </>
     );
   }
@@ -53,18 +70,18 @@ export function ReportForm({ spots, start, hasScheme, signIn, onClose }: { spots
   return (
     <form onSubmit={submit} className="grid gap-4">
       {spots.length > 1 ? (
-        <Choices name="report-file" legend="where is the problem?" options={spots.map((s) => ({ value: s.doc.id, text: `${s.doc.label}, page ${s.page}` }))} value={spot.doc.id} onChange={setFile} />
+        <Choices name="report-file" legend="where is the problem?" options={spots.map((s) => ({ value: s.doc.id, text: `${s.doc.label}, page ${s.page}` }))} value={spot.doc.id} onChange={setPicked} />
       ) : (
         <p className="text-white/70">something wrong with the {spot.doc.label}, <span className="whitespace-nowrap">page {spot.page}</span>?</p>
       )}
-      <Choices name="report-problem" legend="what's wrong" hideLegend options={problems.map((p) => ({ value: p, text: PROBLEMS[p] }))} value={problem} onChange={setProblem} />
+      <Choices name="report-problem" legend="what's wrong" hideLegend options={problems.map((p) => ({ value: p, text: PROBLEMS[p] }))} value={problem} onChange={(p) => { setProblem(p); setResult(null); }} />
       <div>
         <label htmlFor="report-note" className="text-white/70">{problem === "other" ? "what's wrong?" : "anything to add? (optional)"}</label>
         <Textarea id="report-note" rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} className="mt-1.5 min-h-16" />
       </div>
       {result ? (
         <p role="alert" className="text-danger">
-          {result.message} {result.signIn ? <Link href="/login" className="font-semibold underline underline-offset-4">sign in</Link> : null}
+          {result.message} {result.signIn ? <Link href={signInHref} className="font-semibold underline underline-offset-4">sign in</Link> : null}
         </p>
       ) : null}
       <Button type="submit" variant="white" disabled={sending}>{sending ? "sending…" : "send report"}</Button>

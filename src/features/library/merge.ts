@@ -50,6 +50,12 @@ export function paperName(code: string, paper: string | null, variant: string | 
 const SESSION_WORDS: Record<string, string> = { Jan: "January", "Feb/Mar": "February / March", "May/Jun": "May / June", "Oct/Nov": "October / November" };
 export const sessionName = (series: string) => SESSION_WORDS[series] ?? series;
 
+const bare = (s: string | null) => (s ?? "").replace(/\s/g, "").toUpperCase();
+
+/** The paper itself, whatever file it is in. The same text the database makes (`paper_key_of`). */
+export const paperKey = (code: string, year: number, series: string, paper: string, variant: string | null) => [code.toUpperCase(), year, series, bare(paper), bare(variant)].join("|");
+export const sessionKey = (code: string, year: number, series: string) => [code.toUpperCase(), year, series].join("|");
+
 export type SubjectItem = { id: string; code: string; subject: string; qualId: string; qual: string; board: string; files: number };
 
 /** Every word must be found somewhere in the name, code, level or board. */

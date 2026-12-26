@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { DisclosureMenu } from "@/components/site/DisclosureMenu";
 import { cn } from "@/lib/cn";
 import { Crumbs } from "./Crumbs";
@@ -20,13 +23,23 @@ const WORD = "hidden @[1120px]:inline";
 const MID = "@max-[640px]:hidden";
 const WIDE = "@max-[840px]:hidden";
 
-/** Tools that arrive with a later step. Editors see them switched off, students don't see them at all. */
-
 type SchemeProps = { paper: ViewerPaper; schemeOpen: boolean; onScheme: (open: boolean) => void };
-type Props = SchemeProps & { fullscreen: boolean; onFullscreen: () => void; onPrint: (src: string) => void };
+type Props = SchemeProps & {
+  me: Me;
+  onSave: (change: Partial<Me>) => void;
+  /** The PDFs that are open, and the one the reader was last busy with. */
+  spots: Spot[];
+  reading: string;
+  signInHref: string;
+  fullscreen: boolean;
+  onFullscreen: () => void;
+  onPrint: (src: string) => void;
+};
 
-export function Bar({ paper, schemeOpen, onScheme, fullscreen, onFullscreen, onPrint }: Props) {
-  const later = paper.staff ? LATER : [];
+export function Bar({ paper, schemeOpen, onScheme, me, onSave, spots, reading, signInHref, fullscreen, onFullscreen, onPrint }: Props) {
+  const [panel, setPanel] = useState<"report" | "grades" | null>(null);
+  /** For a button that opens a window under it. */
+  const opens = (name: "report" | "grades") => ({ on: panel === name, "aria-pressed": undefined, "aria-expanded": panel === name, "aria-controls": `${name}-panel`, onClick: () => setPanel(panel === name ? null : name) });
   return (
     <div className="@container relative z-30 shrink-0 border-b border-white/10 bg-black">
       <div className="flex h-16 items-center gap-3 px-3 sm:px-4">
@@ -42,13 +55,29 @@ export function Bar({ paper, schemeOpen, onScheme, fullscreen, onFullscreen, onP
           </h1>
         </div>
         <div role="toolbar" aria-label="Paper tools" className="flex shrink-0 items-center gap-1.5">
-          {later.map((t) => (
-            <ToolButton key={t.label} icon={t.icon} label={t.label} word={t.word} off className={cn(t.at, t.icon === "report" && "[&>svg]:text-danger")} tip={`${t.label}: coming in step ${t.step}`} />
-          ))}
+          <ToolPanel id="report-panel" label="report a problem" open={panel === "report"} onClose={() => setPanel(null)} button={<ToolButton icon="report" label="report" word={WORD} tip="something wrong with it?" className={cn(WIDE, "[&>svg]:text-danger")} {...opens("report")} />}>
+            <ReportForm spots={spots} reading={reading} hasScheme={paper.scheme !== null || paper.doc.kind === "mark_scheme"} signedIn={paper.me !== null} signInHref={signInHref} open={panel === "report"} onClose={() => setPanel(null)} />
+          </ToolPanel>
+          {paper.key ? (
+            <ToolPanel id="grades-panel" label="grade boundaries" open={panel === "grades"} onClose={() => setPanel(null)} button={<ToolButton icon="grades" label="grades" word={WORD} tip="grade boundaries" className={MID} {...opens("grades")} />}>
+              <Grades boundaries={paper.boundaries} thresholds={paper.thresholds} />
+            </ToolPanel>
+          ) : null}
+          {paper.staff ? <ToolButton icon="mock" label="mock" word={WORD} off className={MID} tip="mock: coming in step 4" /> : null}
+          {paper.key ? <ToolButton icon={me.done ? "doneOn" : "done"} label="done" word={WORD} on={me.done} tip={me.done ? "done. take the win" : "mark as done"} onClick={() => onSave({ done: !me.done })} className={MID} /> : null}
+          {paper.staff ? <ToolButton icon="annotate" label="annotate" off className={MID} tip="annotate: coming in step 5" /> : null}
           <MarkScheme paper={paper} schemeOpen={schemeOpen} onScheme={onScheme} />
-          {paper.staff ? <ToolButton icon="bookmark" label="bookmark" off className={WIDE} tip="bookmark: coming in step 3" /> : null}
+          {paper.key ? <ToolButton icon={me.saved ? "bookmarkOn" : "bookmark"} label="bookmark" on={me.saved} tip={me.saved ? "saved" : "save for later"} onClick={() => onSave({ saved: !me.saved })} className={WIDE} /> : null}
           <ToolButton icon={fullscreen ? "shrink" : "fullscreen"} label={fullscreen ? "leave full screen" : "full screen"} tip={fullscreen ? "leave full screen (F)" : "full screen (F)"} on={fullscreen} onClick={onFullscreen} className={WIDE} />
           <DisclosureMenu label="More" summaryClassName={toolClass()} summary={<><Icon name="more" /><Tip>more</Tip></>} panelClassName="w-60">
+            {paper.key ? (
+              <>
+                <MenuButton icon={me.done ? "doneOn" : "done"} on={me.done} onClick={() => onSave({ done: !me.done })} className="@[640px]:hidden">done</MenuButton>
+                <MenuButton icon={me.saved ? "bookmarkOn" : "bookmark"} on={me.saved} onClick={() => onSave({ saved: !me.saved })} className="@[840px]:hidden">bookmark</MenuButton>
+                <MenuButton icon="grades" onClick={() => setPanel("grades")} className="@[640px]:hidden">grades</MenuButton>
+              </>
+            ) : null}
+            <MenuButton icon="report" onClick={() => setPanel("report")} className="@[840px]:hidden [&>svg]:text-danger">report a problem</MenuButton>
             <MenuButton icon={fullscreen ? "shrink" : "fullscreen"} onClick={onFullscreen} className="@[840px]:hidden">{fullscreen ? "leave full screen" : "full screen"}</MenuButton>
             <DocItems doc={paper.doc} named={schemeOpen} onPrint={onPrint} className={schemeOpen ? "@max-[768px]:hidden" : undefined} />
             {schemeOpen && paper.scheme ? <DocItems doc={paper.scheme} named onPrint={onPrint} /> : null}
@@ -61,11 +90,13 @@ export function Bar({ paper, schemeOpen, onScheme, fullscreen, onFullscreen, onP
 
 const item = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium text-white hover:bg-white/10";
 
-function MenuButton({ icon, className, ...rest }: { icon: IconName; className?: string; onClick: () => void; children: string }) {
+/** `on` is for the ones that switch something on and off. */
+function MenuButton({ icon, on, onClick, className, children }: { icon: IconName; on?: boolean; onClick: () => void; className?: string; children: string }) {
   return (
-    <button type="button" data-close className={cn(item, className)} onClick={rest.onClick}>
+    <button type="button" data-close aria-pressed={on} onClick={onClick} className={cn(item, "[--tick:#000]", className)}>
       <Icon name={icon} />
-      {rest.children}
+      {children}
+      {on ? <span aria-hidden="true" className="ml-auto font-mono text-xs text-white/60">on</span> : null}
     </button>
   );
 }

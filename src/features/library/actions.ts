@@ -2,12 +2,14 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
+import { parseGrades } from "@/features/viewer/grades";
 import { friendlyDbError, type ActionState } from "@/lib/action-state";
 import { getAccount, isStaff } from "@/lib/auth";
 import { getCatalog } from "@/lib/public-data";
 import { createClient } from "@/lib/supabase/server";
 import { allSyllabuses } from "./data";
 import { DriveError, fileName, listFolder, parseDriveLink } from "./drive";
+import { paperKey, sessionKey } from "./merge";
 import { missingDetails, SERIES } from "./parse-name";
 import { details, syncFolder } from "./sync";
 
@@ -143,6 +145,52 @@ export async function saveFileAction(_prev: ActionState, form: FormData): Promis
   const missing = missingDetails(row);
   if (missing.length) return { message: `saved. still needs: ${missing.join(", ")}.` };
   return { message: row.hidden ? "saved. hidden from students." : "saved. students can see it." };
+}
+
+const gradesSchema = z.object({
+  id: uuid,
+  scope: z.enum(["paper", "combined"]),
+  max: z.string().trim().regex(/^[1-9]\d{0,3}$/, "type the max mark, like 80.").transform(Number).refine((n) => n <= 2000, "that max mark is too high."),
+  grades: z.string().max(600, "that's too long. just the grades and their lowest marks."),
+  option: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{0,8}$/, "the option code should look like BX."),
+  papers: z.string().trim().toUpperCase().max(200).transform((v) => [...new Set(v.split(/[\s,;]+/).filter(Boolean))]),
+});
+
+/** Official grade boundaries, typed in from the board's own list: for one paper, or for all papers of the subject together. */
+export async function saveGradesAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const db = await editor();
+  if (!db) return { error: NOT_YOU };
+  const text = (k: string) => String(form.get(k) ?? "");
+  const parsed = gradesSchema.safeParse({ id: text("id"), scope: text("scope"), max: text("max"), grades: text("grades"), option: text("option"), papers: text("papers") });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "check the numbers and try again." };
+  const { id, scope, max, option, papers } = parsed.data;
+  const grades = parseGrades(parsed.data.grades, max);
+  if (typeof grades === "string") return { error: grades };
+  const [{ data: file }, catalog] = await Promise.all([db.from("library_files").select("syllabus_id, year, series, paper_number, variant").eq("id", id).maybeSingle(), getCatalog()]);
+  const code = allSyllabuses(catalog).find((s) => s.id === file?.syllabus_id)?.code;
+  if (!file || !code || !file.year || !file.series || !file.paper_number) return { error: "fill in and save this paper's details first." };
+  const combined = scope === "combined";
+  const row = {
+    scope, max_mark: max, grades,
+    applies_to: combined ? sessionKey(code, file.year, file.series) : paperKey(code, file.year, file.series, file.paper_number, file.variant),
+    option_code: combined ? option : "",
+    papers: combined && papers.length ? papers : null,
+  };
+  const { error } = await db.from("grade_boundaries").upsert(row, { onConflict: "applies_to,option_code" });
+  if (error) return { error: friendlyDbError(error, "couldn't save those. check the numbers and try again.") };
+  revalidatePath("/admin/papers");
+  return { message: `saved: ${grades.map((g) => `${g.grade} ${g.min}`).join(", ")}, out of ${max}.` };
+}
+
+export async function removeGradesAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const db = await editor();
+  if (!db) return { error: NOT_YOU };
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success) return { error: "those are gone. refresh the page." };
+  const { error } = await db.from("grade_boundaries").delete().eq("id", id.data);
+  if (error) return { error: friendlyDbError(error) };
+  revalidatePath("/admin/papers");
+  return { message: "removed." };
 }
 
 export async function removeFileAction(_prev: ActionState, form: FormData): Promise<ActionState> {

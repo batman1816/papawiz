@@ -6,7 +6,8 @@ import { ActionForm } from "@/features/admin/ActionForm";
 import { AdminHeader } from "@/features/admin/AdminHeader";
 import { addDriveAction, removeFileAction, removeFolderAction, saveFileAction, setLibraryOpenAction, syncFolderAction } from "@/features/library/actions";
 import { allSyllabuses } from "@/features/library/data";
-import { paperName, sessionName, shortLevel } from "@/features/library/merge";
+import { GradesEditor, type SavedBoundary } from "@/features/library/GradesEditor";
+import { paperKey, paperName, sessionKey, sessionName, shortLevel } from "@/features/library/merge";
 import { KIND_LABEL, missingDetails, SERIES, type FileKind } from "@/features/library/parse-name";
 import { UploadPdfs } from "@/features/library/UploadPdfs";
 import { isStaff, requireStaff } from "@/lib/auth";
@@ -55,6 +56,15 @@ export default async function AdminPapersPage({ searchParams }: { searchParams: 
 
   const syllabuses = allSyllabuses(catalog);
   const byId = new Map(syllabuses.map((s) => [s.id, s]));
+  const keysOf = (r: Row): string[] => {
+    const code = r.syllabus_id ? byId.get(r.syllabus_id)?.code : undefined;
+    if (r.kind !== "question_paper" || !code || !r.year || !r.series || !r.paper_number) return [];
+    return [paperKey(code, r.year, r.series, r.paper_number, r.variant), sessionKey(code, r.year, r.series)];
+  };
+  const keys = [...new Set(((rows.data ?? []) as Row[]).flatMap(keysOf))];
+  const boundaries = keys.length
+    ? (((await supabase.from("grade_boundaries").select("id, applies_to, scope, option:option_code, papers, max_mark, grades").in("applies_to", keys).order("scope", { ascending: false }).order("option_code")).data ?? []) as SavedBoundary[])
+    : [];
   const failed = Boolean(folders.error || total.error || todo.error || rows.error);
   const pages = Math.ceil((rows.count ?? 0) / PAGE);
   const href = (over: Record<string, string>) => `/admin/papers?${new URLSearchParams({ show, ...(q ? { q } : {}), ...over })}#list`;
@@ -151,7 +161,7 @@ export default async function AdminPapersPage({ searchParams }: { searchParams: 
                 <p className="mt-4 rounded-2xl bg-white/[0.04] px-5 py-8 text-center text-white/70">{show === "todo" && !q ? "all sorted. every paper has its details." : "nothing matches."}</p>
               ) : (
                 <ul className="mt-4 space-y-2">
-                  {(rows.data as Row[]).map((r) => <FileItem key={r.id} r={r} canEdit={canEdit} syllabuses={syllabuses} subject={r.syllabus_id ? byId.get(r.syllabus_id) : undefined} />)}
+                  {(rows.data as Row[]).map((r) => <FileItem key={r.id} r={r} canEdit={canEdit} syllabuses={syllabuses} subject={r.syllabus_id ? byId.get(r.syllabus_id) : undefined} boundaries={keysOf(r).length ? boundaries.filter((b) => keysOf(r).includes(b.applies_to)) : null} />)}
                 </ul>
               )}
               {pages > 1 ? (
@@ -169,7 +179,16 @@ export default async function AdminPapersPage({ searchParams }: { searchParams: 
   );
 }
 
-function FileItem({ r, canEdit, syllabuses, subject }: { r: Row; canEdit: boolean; syllabuses: ReturnType<typeof allSyllabuses>; subject?: { code: string; subject: string } }) {
+type ItemProps = {
+  r: Row;
+  canEdit: boolean;
+  syllabuses: ReturnType<typeof allSyllabuses>;
+  subject?: { code: string; subject: string };
+  /** Null: this file cannot have any. */
+  boundaries: SavedBoundary[] | null;
+};
+
+function FileItem({ r, canEdit, syllabuses, subject, boundaries }: ItemProps) {
   const missing = missingDetails(r);
   const id = (k: string) => `${k}-${r.id}`;
   return (
@@ -225,6 +244,7 @@ function FileItem({ r, canEdit, syllabuses, subject }: { r: Row; canEdit: boolea
               <ButtonLink href={`/past-papers/file/${r.id}`} prefetch={false} variant="secondary">open PDF</ButtonLink>
             </div>
           </ActionForm>
+          {boundaries ? <GradesEditor fileId={r.id} saved={boundaries} canEdit={canEdit} /> : null}
           <ActionForm action={removeFileAction} className="mt-3">
             <input type="hidden" name="id" value={r.id} />
             <SubmitButton variant="ghost" size="sm" disabled={!canEdit}>remove from site</SubmitButton>

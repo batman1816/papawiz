@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/cn";
+import { saveProgressAction, type Saved } from "./actions";
 import { Bar } from "./Bar";
 import { Divider } from "./Divider";
-import type { ViewerPaper } from "./paper";
+import type { Me, ViewerPaper } from "./paper";
 import { PdfPane, type PdfPaneHandle } from "./pdf/PdfPane";
 import { printPdf } from "./print";
 import { keepSchemePage, schemePage, useSplit } from "./remembered";
@@ -13,13 +15,13 @@ import { splitBasis } from "./split";
 import { useFullscreen } from "./useFullscreen";
 import { useShortcuts } from "./useShortcuts";
 
-type Message = { text: string; bad?: boolean };
+type Message = { text: string; bad?: boolean; signIn?: boolean };
 
 /**
  * The paper is the page: one bar, and the PDF in all the space that is left. The mark scheme opens beside it; under
  * 768px there is room for one, so opening it swaps them. Both stay mounted and hidden, which keeps their place and zoom.
  */
-export function Viewer({ paper }: { paper: ViewerPaper }) {
+export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the address, for the PDF it names. */ startPage?: number }) {
   const { doc, scheme } = paper;
   const root = useRef<HTMLDivElement>(null);
   const paperPane = useRef<PdfPaneHandle>(null);
@@ -27,18 +29,43 @@ export function Viewer({ paper }: { paper: ViewerPaper }) {
   const full = useFullscreen(root);
   const split = useSplit();
   const [open, setOpen] = useState(paper.startOnScheme);
-  const [startPage] = useState(() => (scheme ? schemePage(scheme.id) : 1));
+  const [starts] = useState(() => ({
+    paper: (!paper.startOnScheme && startPage) || 1,
+    scheme: (paper.startOnScheme && startPage) || (scheme ? schemePage(scheme.id) : 1),
+  }));
+  const [pages, setPages] = useState(starts);
+  /** The one the reader last opened or touched. */
+  const [reading, setReading] = useState<"paper" | "scheme">(paper.startOnScheme ? "scheme" : "paper");
+  const [me, setMe] = useState<Me>(paper.me ?? { done: false, saved: false });
   const [message, setMessage] = useState<Message | null>(null);
+
+  const spots = [{ doc, page: pages.paper }, ...(open && scheme ? [{ doc: scheme, page: pages.scheme }] : [])];
+  const spot = (reading === "scheme" && spots[1]) || spots[0]!;
+  const signInHref = `/login?next=${encodeURIComponent(`/past-papers/file/${spot.doc.id}?page=${spot.page}`)}`;
 
   function showScheme(to: boolean) {
     if (!scheme) return setMessage({ text: "no mark scheme for this paper yet" });
     const focused = document.activeElement;
-    flushSync(() => setOpen(to));
+    flushSync(() => {
+      setOpen(to);
+      setReading(to ? "scheme" : "paper");
+    });
     // the pane someone was scrolling with the keyboard is gone: carry on in the other one
     if (focused && focused !== document.body && !focused.getClientRects().length) (to ? schemePane : paperPane).current?.focus();
   }
 
   useShortcuts({ f: full.toggle, m: doc.kind === "mark_scheme" ? undefined : () => showScheme(!open) });
+
+  /** Shows at once, and goes back with a message when it couldn't be saved. */
+  async function save(change: Partial<Me>) {
+    if (!paper.me || !paper.key) return setMessage({ text: "done" in change ? "sign in to tick off papers." : "sign in to save papers for later.", signIn: true });
+    setMessage(null);
+    setMe((now) => ({ ...now, ...change }));
+    const result = await saveProgressAction({ key: paper.key, ...change }).catch((): Saved => ({ ok: false, message: "couldn't save that. check your internet and try again." }));
+    if (result.ok) return;
+    setMe((now) => ({ ...now, ...("done" in change ? { done: !change.done } : { saved: !change.saved }) }));
+    setMessage({ text: result.message, bad: true, signIn: result.signIn });
+  }
 
   async function print(src: string) {
     setMessage(null);
@@ -47,22 +74,31 @@ export function Viewer({ paper }: { paper: ViewerPaper }) {
 
   return (
     <div ref={root} className={cn("flex min-h-0 flex-1 flex-col bg-black", full.on && "fixed inset-0 z-50")}>
-      <Bar paper={paper} schemeOpen={open} onScheme={showScheme} fullscreen={full.on} onFullscreen={full.toggle} onPrint={print} />
+      <Bar paper={paper} schemeOpen={open} onScheme={showScheme} me={me} onSave={save} spots={spots} reading={spot.doc.id} signInHref={signInHref} fullscreen={full.on} onFullscreen={full.toggle} onPrint={print} />
       {message ? (
-        <p role={message.bad ? "alert" : "status"} className={cn("flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-surface-2 px-4 py-1.5 text-sm", message.bad ? "text-danger" : "text-white")}>
-          {message.text}
-          <button type="button" onClick={() => setMessage(null)} className="h-11 px-2 font-semibold text-white">close</button>
-        </p>
+        <div role={message.bad ? "alert" : "status"} className={cn("flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-surface-2 px-4 py-1.5 text-sm", message.bad ? "text-danger" : "text-white")}>
+          <p>{message.text}</p>
+          <span className="flex shrink-0 items-center gap-1">
+            {message.signIn ? <Link href={signInHref} className="inline-flex h-11 items-center px-2 font-semibold text-white underline underline-offset-4">sign in</Link> : null}
+            <button type="button" onClick={() => setMessage(null)} className="h-11 px-2 font-semibold text-white">close</button>
+          </span>
+        </div>
       ) : null}
       <div className="@container/panes flex min-h-0 flex-1">
-        <div id="paper-pane" className={cn("relative min-w-0", open && "@max-[768px]/panes:hidden")} style={{ flex: open ? `0 0 ${splitBasis(split)}` : "1 1 0%" }}>
-          <PdfPane ref={paperPane} src={doc.src} label={doc.label} />
+        <div id="paper-pane" onPointerDownCapture={() => setReading("paper")} onFocusCapture={() => setReading("paper")} className={cn("relative min-w-0", open && "@max-[768px]/panes:hidden")} style={{ flex: open ? `0 0 ${splitBasis(split)}` : "1 1 0%" }}>
+          <PdfPane ref={paperPane} src={doc.src} label={doc.label} initialPage={starts.paper} onPage={(page) => setPages((p) => ({ ...p, paper: page }))} />
         </div>
         {scheme ? (
           <>
             <Divider split={split} controls="paper-pane" className={open ? "@max-[768px]/panes:hidden" : "hidden"} />
-            <div id="scheme-pane" className={cn("relative min-w-0 flex-1 duration-150 motion-safe:transition-opacity motion-safe:starting:opacity-0", !open && "hidden")}>
-              <PdfPane ref={schemePane} src={scheme.src} label={scheme.label} initialPage={startPage} onPage={(page) => keepSchemePage(scheme.id, page)} />
+            <div id="scheme-pane" onPointerDownCapture={() => setReading("scheme")} onFocusCapture={() => setReading("scheme")} className={cn("relative min-w-0 flex-1 duration-150 motion-safe:transition-opacity motion-safe:starting:opacity-0", !open && "hidden")}>
+              <PdfPane
+                ref={schemePane} src={scheme.src} label={scheme.label} initialPage={starts.scheme}
+                onPage={(page) => {
+                  keepSchemePage(scheme.id, page);
+                  setPages((p) => ({ ...p, scheme: page }));
+                }}
+              />
             </div>
           </>
         ) : null}

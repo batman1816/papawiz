@@ -7,7 +7,9 @@ import { Head } from "@/features/generator/Head";
 import { getPaperFiles, getSubjects } from "@/features/library/data";
 import { mergeYears, shortLevel } from "@/features/library/merge";
 import { PaperBrowser } from "@/features/library/PaperBrowser";
+import { getUser } from "@/lib/auth";
 import { first, type SearchParams } from "@/lib/search-params";
+import { createClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ code: string }>; searchParams: SearchParams };
 
@@ -15,6 +17,14 @@ const find = cache(async (code: string) => {
   const subjects = await getSubjects();
   return { failed: subjects === null, subject: subjects?.find((s) => s.code.toLowerCase() === decodeURIComponent(code).toLowerCase()) ?? null };
 });
+
+/** The papers this student ticked and saved. Not worth an error page: without them the list still works. */
+async function getMarks(syllabusId: string): Promise<{ done: string[]; bookmarked: string[] }> {
+  const none = { done: [], bookmarked: [] };
+  if (!(await getUser())) return none;
+  const { data } = await (await createClient()).rpc("my_papers", { p_syllabus: syllabusId });
+  return data ?? none;
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { subject: s } = await find((await params).code);
@@ -31,7 +41,7 @@ export default async function SubjectPapersPage({ params, searchParams }: Props)
   const [{ code }, sp] = await Promise.all([params, searchParams]);
   const { subject, failed } = await find(code);
   if (!subject && !failed) notFound();
-  const files = subject ? await getPaperFiles(subject.id) : null;
+  const [files, marks] = subject ? await Promise.all([getPaperFiles(subject.id), getMarks(subject.id)]) : [null, null];
   const years = mergeYears(files ?? []);
   const wanted = Number(first(sp.year));
 
@@ -48,7 +58,7 @@ export default async function SubjectPapersPage({ params, searchParams }: Props)
       {!subject || !files ? (
         <Notice tone="danger" role="alert">we couldn&apos;t load these papers just now. refresh in a minute.</Notice>
       ) : (
-        <PaperBrowser code={subject.code} years={years} initialYear={years.some((y) => y.year === wanted) ? wanted : (years[0]?.year ?? 0)} />
+        <PaperBrowser code={subject.code} years={years} initialYear={years.some((y) => y.year === wanted) ? wanted : (years[0]?.year ?? 0)} done={marks?.done ?? []} saved={marks?.bookmarked ?? []} />
       )}
       <p className="mt-10 max-w-2xl text-sm text-white/55">
         papawiz is independent and not endorsed by any exam board.

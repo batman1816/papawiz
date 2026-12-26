@@ -17,6 +17,9 @@ export function ToolPanel({ button, id, label, open, onClose, children }: Props)
   const wrap = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState(0);
+  // once opened it stays mounted and hidden: a click on the paper closes it, and must not lose what was typed
+  const [used, setUsed] = useState(open);
+  if (open && !used) setUsed(true);
 
   const trigger = () => {
     const own = wrap.current!.firstElementChild!;
@@ -54,10 +57,11 @@ export function ToolPanel({ button, id, label, open, onClose, children }: Props)
   return (
     <div ref={wrap} className="contents">
       {button}
-      {open ? (
+      {used ? (
         <div
           ref={panel}
           id={id}
+          hidden={!open}
           role="dialog"
           aria-label={label}
           tabIndex={-1}

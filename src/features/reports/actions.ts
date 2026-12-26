@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import type { ActionState } from "@/lib/action-state";
 import { getAccount, getUser, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -65,6 +66,18 @@ export async function resolveReportsAction(_prev: ActionState, form: FormData): 
   revalidatePath("/admin/reports");
   revalidatePath("/admin/review");
   return { message: DONE[parsed.data.action] };
+}
+
+/** Closes the reports about one PDF. */
+export async function resolvePaperReportsAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const g = await staffGuard();
+  if (!g.ok) return g.state;
+  const parsed = z.object({ ids: z.array(z.string().uuid()).min(1).max(200), action: z.enum(["fixed", "dismissed"]) }).safeParse({ ids: form.getAll("id"), action: form.get("action") });
+  if (!parsed.success) return { error: "check the form and try again." };
+  const { error } = await g.supabase.rpc("paper_reports_resolve", { p_ids: parsed.data.ids, p_action: parsed.data.action });
+  if (error) return { error: reportErrorText(error, "couldn't save that. try again.") };
+  revalidatePath("/admin/reports");
+  return { message: parsed.data.action === "fixed" ? "marked as fixed." : "dismissed." };
 }
 
 /** Fix a question's marks (part by part). The audit log records the before and after. */

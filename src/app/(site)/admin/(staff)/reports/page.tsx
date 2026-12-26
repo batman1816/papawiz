@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge, Notice } from "@/components/ui/misc";
 import { AdminHeader } from "@/features/admin/AdminHeader";
 import { CropPicture } from "@/features/reports/CropPicture";
+import { PaperReports, type PaperReport } from "@/features/reports/PaperReports";
 import { AiReportActions, QuestionReportActions } from "@/features/reports/ReportActions";
 import { assetUrl, splitAssets } from "@/features/reports/assets";
 import { parseQueue } from "@/features/reports/queue";
@@ -19,24 +20,29 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
   const canAct = isStaff(account, ["reviewer", "content_editor", "admin"]);
   const page = Math.max(1, Math.min(500, Number.parseInt((await searchParams).page ?? "1", 10) || 1));
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("reports_queue", { p_limit: PAGE, p_offset: (page - 1) * PAGE });
+  const [{ data, error }, papers] = await Promise.all([
+    supabase.rpc("reports_queue", { p_limit: PAGE, p_offset: (page - 1) * PAGE }),
+    supabase.from("paper_reports").select("id, file_id, file_name, page, reason, note, created_at", { count: "exact" }).eq("status", "open").order("created_at", { ascending: false }).limit(100),
+  ]);
   const queue = parseQueue(data);
   const pages = Math.max(1, Math.ceil(queue.total_questions / PAGE));
 
   return (
     <>
       <AdminHeader section="reports" title="reports">
-        problems people found in questions, worst first. you see how many people reported, never who. a past-paper question that two different people report goes back to the review queue by itself.
+        problems people found in past papers and questions. you see how many people reported, never who. a past-paper question that two different people report goes back to the review queue by itself.
         {!canAct ? " your role can look but not decide." : ""}
       </AdminHeader>
 
-      {error ? (
+      {error || papers.error ? (
         <Notice tone="danger" role="alert" className="mt-8">
           couldn&apos;t load the reports just now. refresh in a minute.
         </Notice>
       ) : null}
 
-      <section aria-labelledby="rq-title" className="mt-8">
+      <PaperReports reports={(papers.data ?? []) as PaperReport[]} total={papers.count ?? 0} canAct={canAct} />
+
+      <section aria-labelledby="rq-title" className="mt-12">
         <h2 id="rq-title" className="flex items-center gap-3 font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">
           questions <span className="label rounded-full bg-c3 px-2.5 py-1 text-black">{queue.total_questions}</span>
         </h2>
