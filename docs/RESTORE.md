@@ -7,6 +7,7 @@ How to go back, newest first. Every version of the site stays on Vercel, so goin
 
 | Name | When (UTC) | Commit | Vercel deployment | What it was |
 |---|---|---|---|---|
+| viewer-step-5 | 2026-12-26 09:15 | 03930dc | dpl_Ev9Mjkj5xjoW97VLipb5qPDaBwfr | Paper viewer step 5: draw and write on papers and mark schemes, download the PDF with it |
 | viewer-step-4 | 2026-12-26 04:26 | 6cbe29b | dpl_8GC9D8DFNzN7TFFnsUk7E8g5H1fb | Paper viewer step 4: mock exams with a timer the server owns; editors can set time and total marks |
 | viewer-step-3 | 2026-12-26 04:10 | 1b12ffe | dpl_CZnDUqEYNQBRSuFCt5T8zwG3jyhV | Paper viewer step 3: grade boundaries with "your mark", done, bookmark, report a problem; editors read reports and type in boundaries |
 | viewer-step-2 | 2026-12-25 19:44 | b8f5cf4 | dpl_9jUW322aMkMyPdKaGhAJv4UWcb1g | Paper viewer step 2: the mark scheme opens beside the paper, with a switch on phones |
