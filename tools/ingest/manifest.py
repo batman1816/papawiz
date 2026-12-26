@@ -14,7 +14,7 @@ CAM_SERIES = {"Feb/Mar": ("Feb/Mar", 3), "May/Jun": ("May/Jun", 6), "Oct/Nov": (
 EDX_SERIES = {"Jan": ("Jan", 1), "Mar": ("Feb/Mar", 3), "May": ("May/Jun", 6), "Jun": ("May/Jun", 6),
               "Oct": ("Oct/Nov", 11), "Nov": ("Oct/Nov", 11)}
 
-EDX_IGCSE = {"Accounting": "4AC1", "Bangla": "4BN1", "Biology": "4BI1", "Business Studies": "4BS1",
+EDX_IGCSE = {"Accounting": "4AC1", "Bangla": "4BA0", "Biology": "4BI1", "Business Studies": "4BS1",
              "Chemistry": "4CH1", "Commerce": "4CM1", "Economics": "4EC1", "English Language A": "4EA1",
              "English Language B": "4EB1", "English Literature": "4ET1", "Further Pure Mathematics": "4PM1",
              "Human Biology": "4HB1", "ICT": "4IT1", "Mathematics A": "4MA1", "Mathematics B": "4MB1",
@@ -27,7 +27,7 @@ EDX_IAL = {"Accounting": "YAC11", "Biology": "YBI11", "Business": "YBS11", "Chem
 PRIORITY = (
     "4024 5054 5070 5090 4037 7707 2281 7115 2210 1123 7094 3204 5014 "
     "0580 0625 0620 0610 0606 0452 0455 0450 0478 0417 0500 "
-    "4MA1 4PH1 4CH1 4BI1 4PM1 4MB1 4AC1 4EC1 4BS1 4HB1 4IT1 4CM1 4EA1 4EB1 4ET1 4BN1 "
+    "4MA1 4PH1 4CH1 4BI1 4PM1 4MB1 4AC1 4EC1 4BS1 4HB1 4IT1 4CM1 4EA1 4EB1 4ET1 4BA0 "
     "9709 9702 9701 9700 9706 9708 9609 9618 9084 9990 8291 "
     "YMA01 YPH11 YCH11 YBI11 YAC11 YEC11 YBS11 YIT11 YLA11 YPS01 YFR01 YSP01"
 ).split()
