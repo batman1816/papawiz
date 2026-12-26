@@ -103,24 +103,19 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
   checks each row of `library_folders` every 10, 30 or 60 minutes by size. Result per folder, with file names it couldn't read:
   `app_settings` key `library.sync`. When the owner sends a link: `insert into library_folders (drive_id, name)`, then check that key.
   A file without a readable subject, year and session stays hidden from students.
-- Paper viewer: brief `docs/viewer-brief.md` (wins), plan `docs/viewer-plan.md`. **Steps 1 and 2 are live and wait for the owner's
+- Paper viewer: brief `docs/viewer-brief.md` (wins), plan `docs/viewer-plan.md`. **Steps 1 to 3 are live and wait for the owner's
   check. Stop after every step.** The viewer shows a pair: `doc` (the question paper) and `scheme`; a link to the mark scheme opens the
   same pair with it open. Both panes stay mounted, a hidden pane loads nothing until it is first shown. `split.ts` and `Divider.tsx` are
   the line, `remembered.ts` is what the device keeps. Migration 051 (six tables and their functions, for steps 3 to 5) is live since
-  25 Dec with the owner's OK; nothing on the site uses it yet (`docs/viewer-database.md`).
-- **PAUSED on 25 Dec at the owner's request. Do not restart by yourself: wait for the owner's message in the morning.** This replaces the
-  earlier "carry on after a usage limit". No scheduled task or background job of ours is left; only the website's own database timers run.
-- **Viewer step 3 is half built on branch `claude/viewer-step-3`** (owner said "Build step 3 now"). It does not build yet, nothing is live,
-  and no database change is needed. To go on: `git switch claude/viewer-step-3`, finish, merge into `main`, deploy, then stop for the owner's check.
-  - Written, never run: `grades.ts` (which grade a mark gets, reading pasted grades), `actions.ts` (save done/bookmark, send a report), `Grades.tsx`,
-    `ReportForm.tsx`, `ToolPanel.tsx` (the window under a button), new icons, `paper.ts` and `data.ts` (now one call to `paper_view`).
-  - Left in the viewer: `Bar.tsx` (the `LATER` list was taken out but is still used; put in report, grades, done, bookmark, and the same items in
-    "more" when the bar is narrow; mock and annotate stay greyed for staff), `Viewer.tsx` (which window is open, done/saved with
-    roll-back and a message, page numbers of both panes, which pane was touched last, sign-in link back to the same paper and page), `?page=` in
-    `page.tsx`. Files without a paper key get no grades, done or bookmark button.
-  - Left elsewhere: a check beside done papers and a "saved" row in `PaperBrowser.tsx` (`my_papers` function, a `paperKey` helper in
-    `merge.ts`), paper reports on `/admin/reports` (`paper_reports_resolve`), a grade boundaries box in the paper's edit box on `/admin/papers`,
-    one line about ticks and reports on the privacy page, unit tests (`paper.test.ts` must follow the new `viewerPaper(view)`), browser check.
-  - `tools/checks/viewer.js` on that branch is the browser check of step 2, `login.js` renews its sign-in. Both read their settings from
-    files next to them that are not in git; a new container needs new bot passwords.
+  25 Dec with the owner's OK; steps 4 and 5 still have to use their part (`docs/viewer-database.md`).
+- **Viewer step 3 is live since 26 Dec** (grades, done, bookmark, report). Steps 1 to 3 wait for the owner's check; step 4 is mock, step 5 annotate.
+  - `Bar.tsx` opens the windows (`ToolPanel.tsx`), `Viewer.tsx` holds done/saved with roll-back, `actions.ts` saves. Files without a paper key
+    (booklets, unread names) get no grades, done or bookmark button. Editors see mock and annotate greyed out, students don't see them.
+  - **There are no real grade boundaries in the database yet.** They belong to one paper (or to all papers together), exactly as the board
+    published them; never invent any. Editors type them in on `/admin/papers`, in a question paper's edit box. Reading the boards' own
+    lists automatically was offered to the owner on 26 Dec, not built.
+  - Problem reports: `/admin/reports`, "past papers" part.
+  - Browser checks: `tools/checks/viewer.js` (step 2) and `viewer-tools.js` (step 3), `login.js` renews the sign-in. They read settings and
+    bot passwords from files next to them that are not in git. Each run leaves one closed test report ("test: cannot read question 3").
+- The owner said on 25 Dec not to restart by yourself after a session ends. Wait for their message.
 - Old landing drafts of 19 Dec that were never used are kept on `claude/site-{chapters,demo,hero,quality}`.
