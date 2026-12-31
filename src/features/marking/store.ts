@@ -41,6 +41,8 @@ export interface MarkingStore {
   get(id: string): Promise<SubmissionRow>;
   /** The questions with mark schemes (rpc marking_source). */
   source(id: string): Promise<unknown>;
+  /** What the examiner report says, by the key of the question (rpc marking_notes). Fails where the notes aren't set up. */
+  notes(id: string): Promise<unknown>;
   activeModel(): Promise<string | null>;
   /** How many page photos are in storage. */
   photoCount(id: string): Promise<number>;
@@ -138,6 +140,12 @@ export function supabaseMarkingStore(supabase: SupabaseClient, userId: string): 
 
     async source(id) {
       const { data, error } = await supabase.rpc("marking_source", { p_submission: id });
+      if (error) fail(error);
+      return data;
+    },
+
+    async notes(id) {
+      const { data, error } = await supabase.rpc("marking_notes", { p_submission: id });
       if (error) fail(error);
       return data;
     },

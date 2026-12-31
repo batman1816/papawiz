@@ -25,6 +25,8 @@ LICENCE = {
 }
 LICENCE_NOTES = ("Past paper imported at the platform owner's instruction from a public index; "
                  "redistribution rights not verified.")
+DRIVE_NOTES = ("Past paper imported at the platform owner's instruction from the owner's own Google Drive; "
+               "redistribution rights not verified.")
 MAX_Q_TEXT = 500           # search text only (the crop is the question); keeps the trigram index small
 INSERT_REF = re.compile(r"\binsert\b|\bsource\s+[A-H1-9]\b|\btext\s+[A-D]\b|\bpassage\b|\bcase study\b|\bextract\b", re.I)
 
@@ -269,7 +271,7 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
             ins_segs, ins_pages = insert_segments(in_path)
         except Exception as e:  # noqa: BLE001
             L.warnings.append(f"insert unreadable: {type(e).__name__}")
-    booklet = bool((job.get("ins") or {}).get("local"))
+    booklet = bool((job.get("ins") or {}).get("booklet"))
     if booklet and not ins_segs:
         return {"status": "skip", "reason": "the source booklet given could not be read or has no content pages"}
 
@@ -431,8 +433,9 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
             except Exception:  # noqa: BLE001
                 np_ = None
         docs.append({"key": key, "kind": kind, "file_name": row["filename"], "sha256": sha256_file(path),
-                     "size_bytes": os.path.getsize(path), "page_count": np_, "storage_provider": "supabase",
-                     "external_file_id": None, "mime_type": "application/pdf",
+                     "size_bytes": os.path.getsize(path), "page_count": np_,
+                     "storage_provider": "gdrive" if row.get("drive_id") else "supabase",
+                     "external_file_id": row.get("drive_id"), "mime_type": "application/pdf",
                      "provenance": {"source_url": row["url"], "fetched_at": fetched.get(key)}})
 
     payload = {
@@ -442,7 +445,7 @@ def build_paper(job: dict, qp_path: str, ms_path: str | None, in_path: str | Non
                   "component_code": job["component_code"], "tier": tier,
                   "title": title_for(job, cover, pages), "duration_minutes": cover.get("duration_minutes"),
                   "total_marks": total if total is not None else s},
-        "licence": {"status": "owner_authorised", "rights_holder": LICENCE[job["board"]], "notes": LICENCE_NOTES},
+        "licence": {"status": "owner_authorised", "rights_holder": LICENCE[job["board"]], "notes": DRIVE_NOTES if job["qp"].get("drive") else LICENCE_NOTES},
         "documents": docs,
         "questions": questions,
         "report": {"method": METHOD, "questions": len(questions), "approved": n_appr, "needs_review": n_rev,

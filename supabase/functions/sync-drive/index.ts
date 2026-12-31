@@ -3,14 +3,20 @@
 // The service key is provided by Supabase and never leaves here.
 // drive.ts, parse-name.ts and sync.ts are copies of src/features/library/*: deploy all four files together.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { DriveError } from "./drive.ts";
+import { DriveError, type Pending } from "./drive.ts";
 import { syncFolder } from "./sync.ts";
 
 type Folder = { id: string; drive_id: string; last_found: number };
-type Status = { name: string; found: number; unsure: string[]; unsure_count: number; complete: boolean; suspect_since: number | null; problem: string | null };
+type Status = {
+  name: string; found: number; unsure: string[]; unsure_count: number; complete: boolean; suspect_since: number | null; problem: string | null;
+  copies?: number; others?: string[]; others_count?: number;
+  /** A folder too big for one check: what the next one goes on with. */
+  rest?: Pending[];
+};
 
 // Each check reads every sub-folder's page at Google, so big folders are read less often. A little under 10, 30 and 60 minutes.
-const waitMinutes = (files: number) => (files > 1500 ? 58 : files > 300 ? 28 : 8);
+// One that wasn't finished goes on at the next check.
+const waitMinutes = (files: number, rest: number) => (rest ? 8 : files > 1500 ? 58 : files > 300 ? 28 : 8);
 
 // the database hands keys back in its own order
 const text = (s: Record<string, Status>) => JSON.stringify(Object.keys(s).sort().map((k) => [k, Object.entries(s[k]).sort(([a], [b]) => (a < b ? -1 : 1))]));
@@ -35,17 +41,22 @@ Deno.serve(async () => {
     if (was) status[f.drive_id] = was;
     if (Date.now() - started > 60_000) continue; // the rest comes first next time
     const now = Date.now();
-    const due = new Date(now - waitMinutes(f.last_found) * 60_000).toISOString();
+    const due = new Date(now - waitMinutes(f.last_found, was?.rest?.length ?? 0) * 60_000).toISOString();
     const claim = await db.from("library_folders").update({ last_synced_at: new Date(now).toISOString() }).eq("id", f.id).or(`last_synced_at.is.null,last_synced_at.lt.${due}`).select("id");
     if (claim.error || !claim.data.length) continue;
     checked++;
     try {
-      const r = await syncFolder(db, f, codes, { maxFolders: 2000, budgetMs: 70_000, careful: { suspectSince: was?.suspect_since ?? null, now } });
+      const from = was?.rest ?? [];
+      // Supabase stops us after 150 seconds, and what was read still has to be saved
+      const r = await syncFolder(db, f, codes, { from, budgetMs: Math.min(70_000, 105_000 - (now - started)), careful: { suspectSince: was?.suspect_since ?? null, now } });
+      const before = from.length && was ? was : null; // the first part of this look
+      const unsure = [...(before?.unsure ?? []), ...r.unsure], others = [...(before?.others ?? []), ...r.others], found = (before?.found ?? 0) + r.found;
       added += r.added;
       removed += r.removed;
-      await db.from("library_folders").update({ name: r.name.slice(0, 300), ...(r.kept ? {} : { last_found: r.found }) }).eq("id", f.id);
+      await db.from("library_folders").update({ name: r.name.slice(0, 300), ...(r.kept ? {} : { last_found: r.complete ? found : Math.max(found, f.last_found) }) }).eq("id", f.id);
       status[f.drive_id] = {
-        name: r.name, found: r.found, unsure: r.unsure.slice(0, 50), unsure_count: r.unsure.length, complete: r.complete,
+        name: r.name, found, unsure: unsure.slice(0, 50), unsure_count: (before?.unsure_count ?? 0) + r.unsure.length, complete: r.complete,
+        copies: (before?.copies ?? 0) + r.copies, others: others.slice(0, 50), others_count: (before?.others_count ?? 0) + r.others.length, rest: r.rest,
         suspect_since: r.kept ? (was?.suspect_since ?? now) : null, problem: null,
       };
     } catch (e) {

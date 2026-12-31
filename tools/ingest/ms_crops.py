@@ -29,6 +29,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import time
 import uuid
@@ -1226,6 +1227,8 @@ def main(argv=None) -> int:
     import manifest
     jobs, _ = manifest.build_jobs(a.manifest)
     ing = read_jsonl(a.ingest_state)
+    drive = {k: r["job"] for k, r in ing.items() if r.get("job")}      # imported from the owner's Drive
+    jobs = [j for j in jobs if j["key"] not in drive] + list(drive.values())
     jobs = [j for j in jobs if ing.get(j["key"], {}).get("status") == "ingested" and ing[j["key"]].get("exam_paper_id")]
     for j in jobs:
         j["exam_paper_id"] = ing[j["key"]]["exam_paper_id"]
@@ -1291,8 +1294,10 @@ def main(argv=None) -> int:
         if not j["ms"]:
             return None, None
         try:
+            if j["ms"].get("local"):
+                return shutil.copyfile(j["ms"]["local"], os.path.join(a.pdf_dir, f"local-{uuid.uuid4().hex}.pdf")), None
             return fetcher.get(j["ms"]["url"]), None
-        except FetchError as e:
+        except (FetchError, OSError) as e:
             return None, f"download failed: {e}"
 
     totals = collections.Counter()
