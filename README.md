@@ -35,4 +35,4 @@ worker/           Python ingestion + PDF render service
 supabase/migrations/  SQL schema, RLS, functions
 supabase/seed/        sample academic structure and questions
 tests/
-```
+```'

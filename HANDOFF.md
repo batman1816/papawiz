@@ -145,3 +145,13 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
 - **At the end of every step give the owner the list of what is still dummy** (`docs/dummy-vs-real.md`, update it first).
 - The owner said on 25 Dec not to restart by yourself after a session ends. Wait for their message.
 - Old landing drafts of 19 Dec that were never used are kept on `claude/site-{chapters,demo,hero,quality}`.
+- **Paused again on 31 Dec: the owner is making a plan. Wait for it.** Live = `aed0622`, healthy. Nothing runs, nothing is scheduled, nothing was changed that day.
+  - `claude/drive-source` (`1fc50ae`), finished: reviewed on 31 Dec except `reports.py`, `drive_source.py` and the importer changes; no problem found. Still to do:
+    run its tests again on top of `main`, merge, deploy the site and the `sync-drive` function (four files) together, check live. Draft migration
+    `20261226000052_examiner_notes.sql` is **not applied** and needs the owner's OK; so does `ingest.py --replace`.
+  - `claude/sorting` (data in `scratchpad/sorting`): rules are done, last result 2,184 clean, 6,080 need a look, 946 broken. Left: run `sort_unchecked.py` once
+    more (it takes in `barcodes.json`), check a random sample of the clean ones by eye, write the flags for `/admin/review`. No question was changed.
+  - **3,924 of the "need a look" are held back only by their mark scheme.** `ms_crops.py` skips unchecked questions on purpose (`wanted()`), so 2,166 of them
+    were never tried. At the rate of the checked ones about 1,600 would pass. Worst: YMA01 27%, 4ET1 and YPS01 0%, those layouts need new rules.
+    Storage: 764.5 MB used of our own 850 MB stop, a mark scheme picture is about 21 KB.
+  - Needs the owner: the Drive link, an OK for the notes table, an OK before clean questions go live.
