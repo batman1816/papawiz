@@ -1,7 +1,8 @@
 """Collects every PDF of our subjects, all years, from the public index the importer uses, for the owner's own Drive.
 
     PY -I tools/ingest/collect.py list  <list.json>            # listing pages only: [{path, size}]
-    PY -I tools/ingest/collect.py fetch <list.json> <mirror>   # downloads into <mirror>/<path>, newest first, resumable
+    PY -I tools/ingest/collect.py fetch <list.json> <mirror> papers|reports [2021-2026]
+                                                               # into <mirror>/<path>, newest first, resumable
 
 Two requests at a time with a pause, like fetch.py. The folders are the ones our own papers came from
 (manifest_all.json), so the subjects are exactly the 63 in the catalogue."""
@@ -77,6 +78,20 @@ def year_of(path: str) -> int:
     return int(m[1]) if m else 0
 
 
+CAIE_KIND = re.compile(r"/\d{4}_[msw]\d\d_([a-z]{2})(?:_|\.)", re.I)
+
+
+def kind_of(path: str) -> str | None:
+    """papers: what a student sits or checks with; reports: what the examiners wrote; None: for teachers, or no exam at all."""
+    if path.startswith("CAIE/"):
+        m = CAIE_KIND.search(path)
+        k = m[1].lower() if m else ""
+        return "papers" if k in ("qp", "ms", "in", "pm", "sf", "gt") else "reports" if k == "er" else None
+    parts = path.split("/")
+    folder = parts[4].lower() if len(parts) > 5 else ""
+    return "papers" if folder.startswith(("question", "mark")) else "reports" if folder.startswith("exam") else None
+
+
 def main() -> int:
     cmd, out = sys.argv[1], sys.argv[2]
     if cmd == "list":
@@ -90,11 +105,11 @@ def main() -> int:
         print(f"total {len(found)} files, {sum(s for _, s in found) / 1e9:.2f} GB")
         return 0
 
-    mirror = sys.argv[3]
-    first, last = (int(x) for x in (sys.argv[4] if len(sys.argv) > 4 else "0-9999").split("-"))
+    mirror, what = sys.argv[3], sys.argv[4]
+    first, last = (int(x) for x in (sys.argv[5] if len(sys.argv) > 5 else "1-9999").split("-"))
     fetcher = Fetcher(os.path.join(mirror, ".tmp"), log=lambda *x: None)
     with open(out) as f:
-        files = [r["path"] for r in json.load(f) if first <= year_of(r["path"]) <= last]
+        files = [r["path"] for r in json.load(f) if kind_of(r["path"]) == what and first <= year_of(r["path"]) <= last]
     files.sort(key=lambda p: (-year_of(p), p))
 
     def one(path: str) -> str:
