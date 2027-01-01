@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getAccount, hasEntitlement, isStaff, requireUser } from "@/lib/auth";
@@ -29,7 +30,12 @@ export default async function PaperPage({ params, searchParams }: { params: Prom
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
       <Head
-        label={view.syllabus ? `${view.syllabus.board} · ${view.syllabus.code} ${view.syllabus.subject.toLowerCase()}` : "paper"}
+        label={
+          <>
+            <Link href="/papers" className="inline-flex min-h-11 items-center hover:underline">← my papers</Link>
+            <span className="block">{view.syllabus ? `${view.syllabus.board} · ${view.syllabus.code} ${view.syllabus.subject.toLowerCase()}` : "paper"}</span>
+          </>
+        }
         color="var(--color-c6)"
         title={view.title}
         small
