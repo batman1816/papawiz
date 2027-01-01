@@ -72,20 +72,35 @@ export const loadSources = cache(async (versionId: string): Promise<SourceRow[]>
   return data as SourceRow[];
 });
 
-/** Candidate pool rows (metadata only). Throws if the database can't be reached. */
+/** One answer of the database holds at most this many rows (its max-rows setting). */
+const PAGE = 1000;
+
+/** The topics of every question a pool has shown this server. Public, and the same for everyone. */
+export const knownTopics = new Map<string, EnginePoolRow["topics"]>();
+
+/** Candidate pool rows (metadata only), all of them. Throws if the database can't be reached. */
 export async function loadPoolRows(versionId: string, years?: number[] | null, papers?: string[] | null): Promise<EnginePoolRow[]> {
   const supabase = await createClient();
-  const call = () =>
-    supabase.rpc("engine_pool", {
-      p_version: versionId,
-      p_years: years && years.length > 0 ? years : null,
-      p_paper_numbers: papers && papers.length > 0 ? papers : null,
-    });
-  let { data, error } = await call();
-  // The free database can be slow on its first read after a quiet spell; the same read right after is fast.
-  if (error?.code === "57014") ({ data, error } = await call());
-  if (error || !Array.isArray(data)) throw new Error(error?.message ?? "no questions came back");
-  return data as EnginePoolRow[];
+  const call = (from: number) =>
+    supabase
+      .rpc("engine_pool", {
+        p_version: versionId,
+        p_years: years && years.length > 0 ? years : null,
+        p_paper_numbers: papers && papers.length > 0 ? papers : null,
+      })
+      .order("question_id")
+      .range(from, from + PAGE - 1);
+  const rows: EnginePoolRow[] = [];
+  for (;;) {
+    let { data, error } = await call(rows.length);
+    // The free database can be slow on its first read after a quiet spell; the same read right after is fast.
+    if (error?.code === "57014") ({ data, error } = await call(rows.length));
+    if (error || !Array.isArray(data)) throw new Error(error?.message ?? "no questions came back");
+    rows.push(...(data as EnginePoolRow[]));
+    if (data.length < PAGE) break;
+  }
+  for (const r of rows) knownTopics.set(r.question_id, r.topics);
+  return rows;
 }
 
 /** The seeded question types (fallback if the table can't be read). */

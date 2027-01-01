@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCatalog } from "@/lib/public-data";
-import { findByVersion, loadPoolRows, loadQuestionTypes, loadTree, type TreeRow } from "@/features/generator/data";
+import { findByVersion, knownTopics, loadPoolRows, loadQuestionTypes, loadTree, type TreeRow } from "@/features/generator/data";
 import type { EnginePoolRow } from "@/features/generator/pool";
 import { explainAll, type PlainShortfall } from "@/features/generator/shortfall";
 import { cropUrl } from "@/features/pdf/fetch";
@@ -51,7 +51,7 @@ export type PaperView = {
 type PaperRow = { id: string; syllabus_version_id: string; shortfall: unknown; request: Record<string, unknown> | null };
 
 /** The deepest primary topic of a question (else its deepest topic), as a title. */
-export function topicTitle(row: EnginePoolRow | undefined, titles: Map<string, TreeRow>): string | null {
+export function topicTitle(row: Pick<EnginePoolRow, "topics"> | undefined, titles: Map<string, TreeRow>): string | null {
   const topics = row?.topics ?? [];
   if (topics.length === 0) return null;
   const pool = topics.some((t) => t.primary) ? topics.filter((t) => t.primary) : topics;
@@ -71,14 +71,20 @@ export async function loadPaperView(supabase: SupabaseClient, id: string, userId
 
   const versionId = row.syllabus_version_id;
   const sources = (row.request?.sources ?? null) as { years?: number[]; paperNumbers?: string[] } | null;
-  const [tree, poolRows, types, catalog] = await Promise.all([
+  // The question bank is big and slow to read, and here it only names topics: read it only for a question we haven't seen.
+  const ids = render.items.flatMap((i) => (i.question_id ? [i.question_id] : []));
+  const [tree, , types, catalog] = await Promise.all([
     loadTree(versionId),
-    loadPoolRows(versionId, sources?.years ?? null, sources?.paperNumbers ?? null).catch(() => [] as EnginePoolRow[]),
+    ids.every((q) => knownTopics.has(q))
+      ? null
+      : loadPoolRows(versionId, sources?.years ?? null, sources?.paperNumbers ?? null).then(
+          () => ids.forEach((q) => knownTopics.has(q) || knownTopics.set(q, [])),
+          () => undefined,
+        ),
     loadQuestionTypes(),
     getCatalog(),
   ]);
   const nodes = new Map(tree.map((n) => [n.id, n]));
-  const poolById = new Map(poolRows.map((r) => [r.question_id, r]));
   const pick = findByVersion(catalog, versionId);
   const code = render.syllabus?.code ?? null;
 
@@ -125,7 +131,7 @@ export async function loadPaperView(supabase: SupabaseClient, id: string, userId
         marksOverride: (it as { marks_override?: number | null }).marks_override ?? null,
         difficulty: it.difficulty,
         type: it.type,
-        topic: it.question_id ? topicTitle(poolById.get(it.question_id), nodes) : null,
+        topic: it.question_id ? topicTitle({ topics: knownTopics.get(it.question_id) ?? [] }, nodes) : null,
         source: ai ? (ai.basedOn ? `AI-made, based on ${ai.basedOn}` : "AI-made") : sourceLabel(code, it.source, it.question_number),
         locked: it.locked,
         cropUrl: asset ? cropUrl(asset.path) : null,
