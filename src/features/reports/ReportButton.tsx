@@ -63,7 +63,7 @@ export function ReportButton({ questionId, aiQuestionId, number }: Props) {
         aria-label={sent ? `reported: question ${number}` : `report a problem with question ${number}`}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "inline-flex h-9 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors",
+          "inline-flex h-11 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors",
           sent ? "text-[var(--color-c2)] hover:bg-white/5" : "text-white/60 hover:bg-white/5 hover:text-[var(--color-c3)]",
         )}
       >

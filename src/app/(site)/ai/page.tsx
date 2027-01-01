@@ -53,7 +53,7 @@ export default async function AiPage() {
                 {!user ? (
                   <ButtonLink href={`/login?next=${encodeURIComponent(t.href)}`} variant={variant} className="w-full">{t.cta}</ButtonLink>
                 ) : locked ? (
-                  <ButtonLink href="/upgrade" variant="secondary" className="w-full" aria-label={`unlock ${t.title} with premium`}>
+                  <ButtonLink href="/upgrade" variant="secondary" className="w-full" aria-label={`unlock with premium: ${t.title}`}>
                     <LockIcon /> unlock with premium
                   </ButtonLink>
                 ) : (
