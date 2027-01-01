@@ -107,6 +107,23 @@ describe("the PDF route", () => {
     expect((await get({ headers: { "if-none-match": etag } })).status).toBe(404);
   });
 
+  it("has one address per file, so a made-up query can't make us fetch it again", async () => {
+    const at = `/past-papers/file/${ID}/pdf`;
+    const cases: Array<[string, string, string?]> = [
+      ["?x=1", at], ["?fbclid=abc", at], ["?download=2", at], ["?download", at], ["?download=1&x=2", `${at}?download=1`], ["?download=1&download=1", `${at}?download=1`],
+      ["", at, ID.toUpperCase()], ["?download=1", `${at}?download=1`, ID.replace("3f8b", "3F8b")],
+    ];
+    for (const [query, to, id] of cases) {
+      const r = await get({ query, id });
+      expect([r.status, r.headers.get("location")], query).toEqual([308, to]);
+      expect(r.headers.get("set-cookie")).toBeNull();
+    }
+    expect(db.asked).toEqual([]); // nothing was looked up or fetched for those
+    expect(fetch).not.toHaveBeenCalled();
+    // where it sends people is answered, not sent on again
+    for (const query of ["", "?download=1", "?download=%31", "?&"]) expect((await get({ query })).status, query).toBe(200);
+  });
+
   it("keeps the longer browser time when the store says nothing about the version", async () => {
     upstream({});
     const r = await get();

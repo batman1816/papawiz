@@ -42,6 +42,7 @@ const PLAIN_MESSAGES = new Set([
   "request is not pending",
   "days must be between 1 and 3660",
   "billing period must be monthly or yearly",
+  "you can send 5 requests a day",
   "too many messages right now, please try again later",
 ]);
 
