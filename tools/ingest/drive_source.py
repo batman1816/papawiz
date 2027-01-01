@@ -22,6 +22,12 @@ SLOT = {"question_paper": "qp", "mark_scheme": "ms", "insert": "ins"}
 MONTH = {"Jan": 1, "Feb/Mar": 3, "May/Jun": 6, "Oct/Nov": 11}
 EDEXCEL = {**{c: ("IGCSE", s) for s, c in manifest.EDX_IGCSE.items()}, **{c: ("IAL", s) for s, c in manifest.EDX_IAL.items()}}
 SAME_TEXT = 0.9
+# the specification before ours ("4PH0", "WPH01"): its papers are in the library, but their questions don't go into the bank
+OLD_UNIT = re.compile(r"^W(?:AC|BI|BS|CH|EC|LA|PH|MA|DM)0\d$")
+
+
+def older_course(paper: str, variant: str | None) -> bool:
+    return bool(re.match(r"4[A-Z]{2}0", variant or "") or OLD_UNIT.match(paper or ""))
 
 
 def read(source: str) -> dict:
@@ -84,7 +90,8 @@ def jobs_from(listing: dict, jobs: list, all_variants: bool = False) -> tuple[li
     for (code, year, series, paper, v), slots in sorted(papers.items(), key=lambda kv: tuple(str(x) for x in kv[0])):
         key = f"{code}/{year}/{series}/{paper}/{v or '-'}"
         cambridge = bool(re.fullmatch(r"\d{4}", code))
-        skip = (manifest.CAM_SKIP_PAPERS if cambridge else manifest.EDX_SKIP_PAPERS).get((code, paper))
+        skip = (manifest.CAM_SKIP_PAPERS if cambridge else manifest.EDX_SKIP_PAPERS).get((code, paper)) or (
+            "the course before this one" if older_course(paper, v) else None)
         if skip:
             rep["left_out"].append((key, skip))
             continue

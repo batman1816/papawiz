@@ -54,6 +54,13 @@ class Jobs(unittest.TestCase):
                          ("YPH11/2025/Oct/Nov/WPH11/-", "Edexcel", "IAL", "Physics", 11, "WPH11"))
         self.assertEqual((j["qp"]["filename"], j["ms"]["filename"], j["ins"]["booklet"]), ("a.pdf", "b.pdf", True))
 
+    def test_the_course_before_ours_stays_out_of_the_bank(self):
+        jobs, rep = ds.jobs_from(listing(f("4PH0 1P June 2015 QP.pdf", "4PH1", 2015, S, "question_paper", "1P", "4PH0"),
+                                         f("WPH01 June 2018 QP.pdf", "YPH11", 2018, S, "question_paper", "WPH01"),
+                                         f("WFM01 June 2018 QP.pdf", "YMA01", 2018, S, "question_paper", "WFM01")), INDEX)
+        self.assertEqual([j["key"] for j in jobs], ["YMA01/2018/May/Jun/WFM01/-"])
+        self.assertEqual({why for _, why in rep["left_out"]}, {"the course before this one"})
+
     def test_one_variant_per_cambridge_paper(self):
         files = [f(f"0625_s2{y}_qp_4{v}.pdf", "0625", 2020 + y, S, "question_paper", "4", v) for y in (3, 4) for v in "123"]
         jobs, rep = ds.jobs_from(listing(*files), INDEX)
