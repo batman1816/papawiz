@@ -139,6 +139,17 @@ const EARLIER: Record<string, string> = {
   "4AC0": "4AC1", "4BI0": "4BI1", "4BS0": "4BS1", "4CH0": "4CH1", "4CM0": "4CM1", "4EA0": "4EA1", "4EB0": "4EB1", "4EC0": "4EC1", "4ET0": "4ET1",
   "4HB0": "4HB1", "4IT0": "4IT1", "4MA0": "4MA1", "4MB0": "4MB1", "4PH0": "4PH1", "4PM0": "4PM1",
 };
+/**
+ * The UK units that schools abroad sat before there was an International A Level (last exams in 2018). They stand with the subject
+ * under their own code: "6PH01", and for maths with the name everybody uses, "C4 (6666)".
+ */
+const UK_UNIT = /\b6(AC|BI|BS|CH|EC|PH|PS)(0[1-8])\b/gi;
+const UK_SYLLABUS: Record<string, string> = { AC: "YAC11", BI: "YBI11", BS: "YBS11", CH: "YCH11", EC: "YEC11", PH: "YPH11", PS: "YPS01" };
+export const UK_MATHS: Record<string, string> = {
+  "6663": "C1", "6664": "C2", "6665": "C3", "6666": "C4", "6667": "FP1", "6668": "FP2", "6669": "FP3", "6671": "P1", "6672": "P2", "6673": "P3", "6674": "FP1", "6675": "FP2", "6676": "FP3",
+  "6677": "M1", "6678": "M2", "6679": "M3", "6680": "M4", "6681": "M5", "6682": "M6", "6683": "S1", "6684": "S2", "6685": "S3", "6686": "S4", "6687": "S5", "6688": "S6", "6689": "D1", "6690": "D2", "6691": "S3",
+};
+const UK_LAST = 2018;
 /** The award codes on Pearson's pages, AS (X) and A level (Y). We keep all maths units under one. */
 const AWARD = /\b[XY](AC11|BI11|BS11|CH11|EC11|FR01|IT11|LA11?|PH11|PS01|SP01|MA01|FM01|PM01)\b(?: 0?([12])([ARU])?\b)?/gi;
 /** Anything that looks like an Edexcel code, ours or not. */
@@ -164,6 +175,9 @@ function codeIn(s: string): Found | null {
     const alternative = units.map((m) => m[4]).find(Boolean) ?? /\bunit ?\d([ARU])\b/i.exec(s)?.[1] ?? (/\bunused\b/i.test(s) ? "U" : null);
     return { code, paper: unit, variant: alternative?.toUpperCase() ?? null };
   }
+  const uk = [...s.matchAll(UK_UNIT)].map((m) => ({ code: UK_SYLLABUS[m[1]!.toUpperCase()]!, paper: m[0].toUpperCase() }));
+  for (const m of s.matchAll(/\b(?:66[6-9]\d|600[12])\b/g)) if (UK_MATHS[m[0]] || m[0] < "6600") uk.push({ code: UK_MATHS[m[0]] ? "YMA01" : "YAC11", paper: m[0] });
+  if (uk.length > 0) return { code: only(uk.map((u) => u.code)), paper: only(uk.map((u) => u.paper)), variant: null };
   const awards = [...s.matchAll(AWARD)];
   if (awards.length > 0 && awards.length === all.size) {
     const code = only(awards.map((m) => (/^(MA|FM|PM)/i.test(m[1]!) ? "YMA01" : /^LA/i.test(m[1]!) ? "YLA11" : `Y${m[1]!.toUpperCase()}`)));
@@ -415,6 +429,7 @@ function readName(fileName: string, folders: readonly string[]): ParsedName {
       if (out.paper && /\b(?:0?1)?R\b/.test(name)) out.variant = "R";
     } else Object.assign(out, look((s) => orNull(paperOf(s, out.code ?? ""))));
   }
+  if (/^6/.test(out.paper ?? "") && (out.year ?? 9999) > UK_LAST) return { ...out, code: null, paper: null }; // "IMG_6666.pdf"
   if (found?.earlier && out.paper) out.variant = found.earlier + (out.variant ?? "");
   return out;
 }

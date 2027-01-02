@@ -23,7 +23,7 @@ MONTH = {"Jan": 1, "Feb/Mar": 3, "May/Jun": 6, "Oct/Nov": 11}
 EDEXCEL = {**{c: ("IGCSE", s) for s, c in manifest.EDX_IGCSE.items()}, **{c: ("IAL", s) for s, c in manifest.EDX_IAL.items()}}
 SAME_TEXT = 0.9
 # the specification before ours ("4PH0", "WPH01"): its papers are in the library, but their questions don't go into the bank
-OLD_UNIT = re.compile(r"^W(?:AC|BI|BS|CH|EC|LA|PH|MA|DM)0\d$")
+OLD_UNIT = re.compile(r"^(?:W(?:AC|BI|BS|CH|EC|LA|PH|MA|DM)0\d|6[A-Z]{2}\d\d|6\d{3})$")
 
 
 def older_course(paper: str, variant: str | None) -> bool:

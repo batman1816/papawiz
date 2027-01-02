@@ -113,6 +113,10 @@ describe("the specification before ours", () => {
     ["International GCSE/Chemistry (4CH0)/2016 Jan/Paper 2C.pdf", ["4CH1", 2016, "Jan", "question_paper", "2C", "4CH0"]],
     ["IAL/Physics/2019/June/WPH01_01_que_20190516.pdf", ["YPH11", 2019, "May/Jun", "question_paper", "WPH01", null]],
     ["WMA02 June 2016 MS.pdf", ["YMA01", 2016, "May/Jun", "mark_scheme", "WMA02", null]],
+    ["Advanced Level/Chemistry/2011 Jan/Question-paper/Questionpaper-Unit1(6CH01)-January2011.pdf", ["YCH11", 2011, "Jan", "question_paper", "6CH01", null]],
+    ["Advanced Level/Mathematics/2009 Jun/Mark-scheme/Markscheme-UnitC4(6666)-June2009.pdf", ["YMA01", 2009, "May/Jun", "mark_scheme", "6666", null]],
+    ["Advanced Level/Accounting/2011 Jun/Question-paper/Questionpaper-Unit1(6001)-June2011.pdf", ["YAC11", 2011, "May/Jun", "question_paper", "6001", null]],
+    ["6677 January 2012 Examiner Report.pdf", ["YMA01", 2012, "Jan", "examiner_report", "6677", null]],
     // for the whole session: no paper, so nothing to mark
     ["IGCSE/Physics (4PH0)/2015 June/Examiner Report.pdf", ["4PH1", 2015, "May/Jun", "examiner_report", null, null]],
   ])("%s", (path, want) => {
@@ -141,7 +145,7 @@ describe("what must stay unread", () => {
     ["Cambridge 9-1 has codes of its own", "Cambridge IGCSE/Physics (9-1)/2023/May June/Paper 42 QP.pdf"],
     ["years when another specification had this name", "IAL/Physics/2019/June/Unit 1 QP.pdf"],
     ["9608 or 9618", "Cambridge International AS & A Level/Computer Science/2021/Nov/Paper 12.pdf"],
-    ["units of the UK A Level", "IAL/Physics/2012/June/6PH01_01_que_20120516.pdf"],
+    ["a photo whose number is a UK maths unit", "IAL/Maths/2023/June/IMG_6666.pdf"],
     ["a modular unit code", "Edexcel/IGCSE/Mathematics A/Modular/2025/June/4WM1H_01_que_20250515.pdf"],
     ["a modular folder", "Edexcel/IGCSE/Mathematics A/Modular/2025/June/Paper 1H QP.pdf"],
     ["a modular folder under the linear code", "Edexcel/IGCSE/Mathematics A (4MA1)/Modular/2025/June/Unit 1 QP.pdf"],
