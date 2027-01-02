@@ -42,12 +42,24 @@ class Renderer:
             if len(self._cache) > 6:
                 self._cache.pop(next(iter(self._cache)))
             pg = self.doc[index]
-            bm = pg.render(scale=dpi / 72.0, grayscale=True, no_smoothtext=crisp, no_smoothpath=crisp,
-                           no_smoothimage=False, may_draw_forms=True)
-            arr = np.array(bm.to_pil().convert("L"))
+
+            def draw(sharp: bool) -> np.ndarray:
+                bm = pg.render(scale=dpi / 72.0, grayscale=True, no_smoothtext=sharp, no_smoothpath=sharp,
+                               no_smoothimage=False, may_draw_forms=True)
+                return np.array(bm.to_pil().convert("L"))
+            arr = keep_hairlines(draw(True), draw(False)) if crisp else draw(False)
             pg.close()
             self._cache[key] = arr
         return self._cache[key]
+
+
+def keep_hairlines(sharp: np.ndarray, soft: np.ndarray) -> np.ndarray:
+    """A rule thinner than a pixel can fall between two pixel rows and vanish from the sharp drawing (a line of a
+    diagram, the side of a table). The soft drawing shows it in gray: what has no sharp ink near it is taken from there."""
+    lost = soft < 200
+    if lost.any():
+        lost &= ~_box_any(sharp < 215, 5)
+    return np.where(lost, soft, sharp) if lost.any() else sharp
 
 
 def _box_px(box, off, s, shape):
