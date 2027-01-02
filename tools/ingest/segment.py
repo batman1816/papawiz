@@ -63,6 +63,8 @@ DOTS = re.compile(r"[.\u2026_]{4,}")
 ANSWER_LINE = re.compile(r"^[\s.\u2026_]+$")
 QHEADING = re.compile(r"^Question\s+(\d{1,2})$")          # Cambridge English: the number is a heading
 SUBSET_TAG = re.compile(r"^[A-Z]{6}\+")
+# marks told in words above the questions they belong to (composition papers)
+SECTION_MARKS = re.compile(r"(?:total\s*marks\s*for\s*this\s*section|language\s*and\s*(?:relevant\s*)?content)\s*:\s*(\d{1,3})\b", re.I)
 NUMWORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
 
 
@@ -226,6 +228,20 @@ def page_frame(pg: Page) -> list:
     return [dx + 18, dy + 18, dx + cw - 18, dy + ch - 18]
 
 
+def _central(pg: Page, w: Word) -> bool:
+    dx, dy = pg.crop_offset
+    cw, ch = pg.crop_size
+    return 0.12 * cw < (w.x0 + w.x1) / 2 - dx < 0.88 * cw and 0.06 * ch < (w.top + w.bottom) / 2 - dy < 0.94 * ch
+
+
+def is_sideways(pg: Page) -> bool:
+    """An answer page printed on its side (an accounting table): its text is rotated text in the middle of the
+    page, with next to nothing upright."""
+    turned = [w for w in pg.side_words if _central(pg, w)]
+    upright = [ln for ln in pg.lines if not is_noise_line(ln) and not re.fullmatch(r"\d{1,3}", ln.text.strip())]
+    return len(turned) >= 8 and len(upright) <= 2
+
+
 def page_body(pg: Page) -> tuple[list, list]:
     """Returns ([x0, top, x1, bottom] body box, noise boxes)."""
     dx, dy = pg.crop_offset
@@ -253,12 +269,27 @@ def page_body(pg: Page) -> tuple[list, list]:
             elif rel_top > 0.93 * H:
                 bottom = min(bottom, ln.top - 2)
                 noise.append((ln.x0 - 1, ln.top - 1, ln.x1 + 1, ln.bottom + 1))
+    sideways = is_sideways(pg)
     for w in pg.side_words:                               # rotated margin text
+        if sideways and _central(pg, w):
+            continue
         noise.append((w.x0 - 1, w.top - 1, w.x1 + 1, w.bottom + 1))
     return [x0, top, x1, bottom], noise
 
 
+def is_table_page(pg: Page) -> bool:
+    """A page of statistical tables (given with the formulae): its first column, 1 to 30 in bold, is not a list of
+    questions."""
+    low = pg.text.lower()
+    if "critical values" not in low or "level of significance" not in low:
+        return False
+    rows = sum(bool(re.fullmatch(r"\d{1,3}", ln.words[0].text)) for ln in pg.lines if len(ln.words) >= 3)
+    return rows >= 15 and not any(EDX_MARK.match(w.text) or CAM_MARK.search(w.text) for w in pg.words)
+
+
 def is_blank_page(pg: Page, body) -> bool:
+    if is_sideways(pg):
+        return False
     content = [ln for ln in pg.lines if not is_noise_line(ln)
                and body[1] - 2 <= ln.top and ln.bottom <= body[3] + 2]
     if not content:
@@ -466,7 +497,7 @@ def _analyse(pages: list, board: str, relaxed: bool, rend=None) -> Layout:
         if pg.rotation % 360:
             layout.excluded.add(pg.index)
             layout.warnings.append(f"page {pg.index + 1} rotated")
-        elif is_blank_page(pg, body[pg.index]):
+        elif is_blank_page(pg, body[pg.index]) or is_table_page(pg):
             layout.excluded.add(pg.index)
     layout.excluded.add(0)
 
@@ -574,6 +605,9 @@ def _section_marks(layout: Layout) -> None:
                 pos = (pg.index, ln.top)
                 if not (prev_end <= pos < (q.start.page, q.start.line.top)):
                     continue
+                said = None if edx else SECTION_MARKS.search(ln.text)
+                if said:
+                    found = int(said.group(1))
                 for w in ln.words:
                     mm = (EDX_MARK.match(w.text) if edx else CAM_MARK.search(w.text))
                     if mm and w.x1 > b[0] + 0.7 * (b[2] - b[0]):
@@ -584,6 +618,26 @@ def _section_marks(layout: Layout) -> None:
             q.section_mark = current
             q.flags.append("section_marks")
         prev_end = q.end
+    _choice_marks(layout)
+
+
+def _choice_marks(layout: Layout) -> None:
+    """A list of choices with the marks printed once after the last one ("answer two questions", then
+    questions 2 to 5 and "[40]"): every question of the list is worth that much."""
+    total, n = layout.cover.get("total_marks"), layout.cover.get("answer_n")
+    if not total or not n:
+        return
+    bare = []
+    for q in layout.questions:
+        if not q.marks and not q.explicit_total and not q.section_mark:
+            bare.append(q)
+            continue
+        if bare and len(q.marks) == 1 and q.marks[0][2] * n == total and not q.labels \
+                and all(b.start.page == q.start.page and not b.labels for b in bare):
+            for b in bare:
+                b.section_mark = q.marks[0][2]
+                b.flags.append("section_marks")
+        bare = []
 
 
 def _in_region(q: Question, page: int, top: float, bottom: float) -> bool:
@@ -716,6 +770,10 @@ def build_parts(q: Question, mcq: bool) -> tuple[list, str | None]:
     total = sum(v for _, _, v in q.marks) or (q.section_mark or 0)
     if mcq:
         return [Part("q", None, str(q.number), str(q.number), 1, 1, q.start.page, q.text)], None
+    if total and (q.explicit_total or 0) > total:
+        # "[Total: 20]" and only 10 marks found: some are printed where they cannot be read (a sideways page)
+        return [Part("q", None, str(q.number), str(q.number), 1, q.explicit_total, q.start.page, q.text)], \
+            "marks of a part were not read (the printed total is used)"
     if not q.labels:
         if total <= 0 and q.explicit_total:
             total = q.explicit_total

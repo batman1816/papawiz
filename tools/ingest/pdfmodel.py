@@ -111,32 +111,54 @@ def _ocr_words(rows: list) -> list:
     return [Word(t, x0, x1, top, bottom, "ocr", 11.0, False, False) for t, x0, top, x1, bottom in rows]
 
 
+def _code(c: dict) -> tuple:
+    return (c.get("fontname", ""), c["text"])
+
+
+def _words_of(raw: list, side_ok: bool = True) -> tuple[list, list]:
+    words, side = [], []
+    for w in raw:
+        t = w["text"]
+        if not t.strip():
+            continue
+        ww = Word(t, w["x0"], w["x1"], w["top"], w["bottom"], w.get("fontname", ""),
+                  float(w.get("size") or 0), bool(BOLD_RE.search(w.get("fontname", "") or "")),
+                  _is_gray(w.get("non_stroking_color")))
+        (words if w.get("upright", True) else side).append(ww)
+    return words, side
+
+
+def _extract(page_or_chars) -> list:
+    kw = dict(extra_attrs=["fontname", "size", "upright", "non_stroking_color"],
+              keep_blank_chars=False, x_tolerance=1.5, y_tolerance=2)
+    if isinstance(page_or_chars, list):
+        return pdfplumber.utils.extract_words(page_or_chars, **kw)
+    return page_or_chars.extract_words(**kw)
+
+
 def load(path: str, max_pages: int = 80, only: set | None = None) -> list:
     """only: 0-based page numbers to read (the others are left out of the list)."""
     pages = []
     garbled = {}
+    coded, inner = {}, {}
     with pdfplumber.open(path) as pdf:
         for i, p in enumerate(pdf.pages[:max_pages]):
             if only is not None and i not in only:
                 continue
             try:
-                raw = p.extract_words(extra_attrs=["fontname", "size", "upright", "non_stroking_color"],
-                                      keep_blank_chars=False, x_tolerance=1.5, y_tolerance=2)
+                raw = _extract(p)
             except Exception:
                 raw = []
-            words, side = [], []
-            for w in raw:
-                t = w["text"]
-                if not t.strip():
-                    continue
-                ww = Word(t, w["x0"], w["x1"], w["top"], w["bottom"], w.get("fontname", ""),
-                          float(w.get("size") or 0), bool(BOLD_RE.search(w.get("fontname", "") or "")),
-                          _is_gray(w.get("non_stroking_color")))
-                (words if w.get("upright", True) else side).append(ww)
+            words, side = _words_of(raw)
             if words and ocr.is_garbled([w.text for w in words + side]) and not getattr(p, "rotation", 0):
                 words, side = [], []
                 mb0, cb0 = p.mediabox, getattr(p, "cropbox", None) or p.mediabox
                 garbled[i] = (float(cb0[0]) - float(mb0[0]), float(mb0[3]) - float(cb0[3]))
+                coded[i] = [dict(c) for c in p.chars]
+                # what OCR also leaves out: edge bars and the barcode band at the top
+                inner[i] = [(_code(c), c["x0"], c["top"], c["x1"], c["bottom"]) for c in coded[i]
+                            if c.get("upright", True) and c["top"] >= 34 and c["x1"] >= 22 and c["x0"] <= float(p.width) - 24
+                            and c["top"] <= float(p.height) - 8]
             gfx = []
             for kind, objs in (("rect", p.rects), ("line", p.lines), ("curve", p.curves), ("image", p.images)):
                 for o in objs:
@@ -156,11 +178,24 @@ def load(path: str, max_pages: int = 80, only: set | None = None) -> list:
         if not ocr.available():
             raise RuntimeError("text layer is scrambled and tesseract is not installed (apt install tesseract-ocr)")
         by_index = {pg.index: pg for pg in pages}
-        for i, rows in ocr.ocr_pages(path, garbled).items():
-            pg = by_index[i]
-            pg.words = _ocr_words(rows)
-            pg.lines = group_lines(pg.words)
-            pg.tags.add("ocr")
+        found = ocr.decode(path, {i: (garbled[i], inner[i]) for i in garbled})
+        if found is not None:
+            mapping, bold = found
+            for i in garbled:
+                pg = by_index[i]
+                # the same characters with the right letters; one that was never learnt is left out
+                chars = [{**c, "text": mapping.get(_code(c), " "),
+                          **({"fontname": c.get("fontname", "") + "-Bold"} if _code(c) in bold else {})}
+                         for c in coded[i]]
+                pg.words, pg.side_words = _words_of(_extract(chars))
+                pg.lines = group_lines(pg.words)
+                pg.tags.add("decoded")
+        else:
+            for i, rows in ocr.ocr_pages(path, garbled).items():
+                pg = by_index[i]
+                pg.words = _ocr_words(rows)
+                pg.lines = group_lines(pg.words)
+                pg.tags.add("ocr")
     return pages
 
 
