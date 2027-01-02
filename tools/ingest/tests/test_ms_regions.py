@@ -184,6 +184,17 @@ class Tables(Case):
         self.assertNotIn("4.1", self.text(acc["2"]))
 
 
+class Strips(Case):
+    def test_a_line_across_the_label_column_is_shown_whole(self):
+        p = self.page()
+        table(p, 60, [HEAD, (30, ("1(a)", "work", "(2)")), (16, ("Correct answers score full marks",)), (30, ("(b)", "more", "(1)")), (16, ("", "", "Total 3"))])
+        acc, skip = self.cut(question(1, 3, a=2, b=1))
+        self.assertIn("1", acc, skip)
+        text = self.text(acc["1"])
+        self.assertIn("Correct answers score full marks", text)              # it begins left of the label column's border
+        self.assertEqual(len({round(pg.rect.width, 1) for pg in pymupdf.open(stream=acc["1"]["pdf"])}), 1)
+
+
 class Essays(Case):
     def essay(self, top, levels_as_tables=False):
         p = self.page()
@@ -249,6 +260,21 @@ class Judge(Case):
 
 
 class Cleaning(Case):
+    def test_letters_that_claim_to_be_giants_are_not_wiped(self):
+        import struct
+        font = bytearray(pymupdf.Font("cjk").buffer)                        # a real TrueType font, its heights set as in Cambria Math
+        tables = {bytes(font[12 + 16 * i:16 + 16 * i]): struct.unpack(">I", font[20 + 16 * i:24 + 16 * i])[0] for i in range(struct.unpack(">H", font[4:6])[0])}
+        em = struct.unpack(">H", font[tables[b"head"] + 18:tables[b"head"] + 20])[0]
+        font[tables[b"hhea"] + 4:tables[b"hhea"] + 8] = struct.pack(">hh", 5 * em, -5 * em)
+        p = self.page()
+        y = table(p, 60, [HEAD, (40, ("1", "", "B1")), (16, ("", "", "Total 1"))])
+        p.insert_font(fontname="giant", fontbuffer=bytes(font))
+        p.insert_text((110, 92), "first line", fontsize=9, fontname="giant")
+        table(p, y + 10, [HEAD, (30, ("2", "other", "B1")), (16, ("", "", "Total 1"))])
+        acc, skip = self.cut(question(1, 1), question(2, 1))
+        self.assertIn("first line", self.text(acc["1"]), skip)
+        self.assertNotIn("other", self.text(acc["1"]))
+
     def test_stroked_letters_keep_their_pen(self):
         p = self.page()
         y = table(p, 60, [HEAD, (60, ("1", "answer", "B1")), (16, ("", "", "Total 1"))])

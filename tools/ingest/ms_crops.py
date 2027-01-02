@@ -740,6 +740,75 @@ def make_pdf(src, q: MSQ, rects: list) -> bytes:
     return build_pdf(src, [[(sg.block.page, rc, 1.0)] for sg, rc in zip(q.segs, rects)])
 
 
+def normal_heights(doc) -> None:
+    """Some fonts for formulas (Cambria Math) claim that their letters are many lines high. Text is removed by that height: wiping
+    what stands above a crop would take letters inside it along. Nothing is drawn from these two numbers, so they are set to
+    the height of ordinary letters."""
+    import struct
+    for x in range(1, doc.xref_length()):
+        o = doc.xref_object(x, compressed=True)
+        for m in re.finditer(r"/FontFile[23] (\d+) 0 R", o):
+            ff = int(m.group(1))
+            raw = doc.xref_stream(ff)
+            if not raw or raw[:4] not in (b"\x00\x01\x00\x00", b"true", b"OTTO"):
+                continue
+            tables = {raw[12 + 16 * i:16 + 16 * i]: struct.unpack(">II", raw[20 + 16 * i:28 + 16 * i])
+                      for i in range(struct.unpack(">H", raw[4:6])[0]) if len(raw) >= 28 + 16 * i}
+            if b"hhea" not in tables or b"head" not in tables:
+                continue
+            em = struct.unpack(">H", raw[tables[b"head"][0] + 18:tables[b"head"][0] + 20])[0] or 1000
+            at = tables[b"hhea"][0] + 4
+            up, down = struct.unpack(">hh", raw[at:at + 4])
+            if up > 1.5 * em or down < -0.8 * em:
+                doc.update_stream(ff, raw[:at] + struct.pack(">hh", min(up, round(0.95 * em)), max(down, round(-0.25 * em))) + raw[at + 4:])
+
+
+def _stamps(page) -> list:
+    """Where the site's stamp stands on the page."""
+    return [pymupdf.Rect(w[:4]) for w in page.get_text("words") if STAMP.search(w[4])]
+
+
+def letters_inside(page, rects: list) -> int:
+    """How many printed letters stand (with their foot) inside the rectangles, the site's stamp not counted."""
+    stamps = _stamps(page)
+    n = 0
+    for span in page.get_texttrace():
+        for c in span["chars"]:
+            if c[0] > 32 and any(r[0] <= c[2][0] <= r[2] and r[1] <= c[2][1] <= r[3] for r in rects) \
+                    and not any(r.x0 <= c[2][0] <= r.x1 and r.y0 <= c[2][1] <= r.y1 for r in stamps):
+                n += 1
+    return n
+
+
+def wipe_outside(pg, rects: list, text: bool = True) -> None:
+    """Removes what stands outside the rectangles of a page: pictures, small drawings and (unless text is False) letters. The
+    site's stamp goes in any case, wherever it sits."""
+    W, H = pg.rect.width, pg.rect.height
+    stamps = _stamps(pg)
+    for r in stamps:
+        pg.add_redact_annot(r, fill=False)
+    if stamps and not text:
+        pg.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE, text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    y = 0.0
+    strips_here = sorted(rects, key=lambda r: r[1])
+    for k, (x0, y0, x1, y1) in enumerate(strips_here):
+        def side(other, edge: float, out: float) -> float:
+            """Where the wiped margin beside this strip ends. Next to a strip that reaches further left or right it stops short,
+            or the first letters of that strip's line would go too (the clip hides what stays in the margin)."""
+            near = other is not None and min(abs(other[1] - y1), abs(y0 - other[3])) <= 2 * GAP
+            return edge - 2.5 * out if near and (abs(other[0] - x0) > 1 or abs(other[2] - x1) > 1) else edge + GAP * out
+        ya = side(strips_here[k - 1] if k else None, y0, -1)
+        yb = side(strips_here[k + 1] if k + 1 < len(strips_here) else None, y1, 1)
+        for r in ((0, y, W, y0 - GAP), (0, ya, x0 - GAP, yb), (x1 + GAP, ya, W, yb)):
+            if r[2] - r[0] > 0.5 and r[3] - r[1] > 0.5:
+                pg.add_redact_annot(pymupdf.Rect(*r), fill=False)
+        y = max(y, y1 + GAP)
+    if H - y > 0.5:
+        pg.add_redact_annot(pymupdf.Rect(0, y, W, H), fill=False)
+    pg.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS, graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
+                        text=pymupdf.PDF_REDACT_TEXT_REMOVE if text else pymupdf.PDF_REDACT_TEXT_NONE)
+
+
 def build_pdf(src, pages: list) -> bytes:
     """The crop file. pages: for every page of the crop its strips [(source page, rect, scale)], stacked top to bottom without
     a gap. Content outside the strips is removed (text, small graphics, pictures) and fonts are subset, so the file holds only
@@ -752,22 +821,16 @@ def build_pdf(src, pages: list) -> bytes:
     tmp = pymupdf.open()                                   # one working copy for all pages: what they share is stored once
     for i, pno in enumerate(order):
         tmp.insert_pdf(src, from_page=pno, to_page=pno, links=0, annots=0, widgets=0, final=i == len(order) - 1)
+    normal_heights(tmp)
+    for i, pno in enumerate(order):
         pin_pens(tmp, tmp[i])
-        pg = tmp[i]
-        W, H = pg.rect.width, pg.rect.height
-        y = 0.0
-        for x0, y0, x1, y1 in sorted(used[pno], key=lambda r: r[1]):
-            for r in ((0, y, W, y0 - GAP), (0, y0 - GAP, x0 - GAP, y1 + GAP), (x1 + GAP, y0 - GAP, W, y1 + GAP)):
-                if r[2] - r[0] > 0.5 and r[3] - r[1] > 0.5:
-                    pg.add_redact_annot(pymupdf.Rect(*r), fill=False)
-            y = max(y, y1 + GAP)
-        if H - y > 0.5:
-            pg.add_redact_annot(pymupdf.Rect(0, y, W, H), fill=False)
-        for wx0, wy0, wx1, wy1, t, *_ in pg.get_text("words"):                      # the site's stamp, wherever it sits
-            if STAMP.search(t):
-                pg.add_redact_annot(pymupdf.Rect(wx0, wy0, wx1, wy1), fill=False)
-        pg.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS, graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
-                            text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+        before = letters_inside(tmp[i], used[pno])
+        wipe_outside(tmp[i], used[pno])
+        if letters_inside(tmp[i], used[pno]) < before:      # a letter inside went along: this page keeps all its text, hidden
+            tmp.delete_page(i)                              # outside the crop, rather than lose any of the scheme
+            tmp.insert_pdf(src, from_page=pno, to_page=pno, start_at=i, links=0, annots=0, widgets=0)
+            pin_pens(tmp, tmp[i])
+            wipe_outside(tmp[i], used[pno], text=False)
     out = pymupdf.open()
     for strips in pages:
         size = [(round((rc[2] - rc[0]) * k, 2), round((rc[3] - rc[1]) * k, 2)) for _, rc, k in strips]
