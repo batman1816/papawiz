@@ -1,11 +1,12 @@
-"""Puts back what the importer lost in question pictures: thin lines and turned text. Works from lost_ink.py's list.
+"""Mends question pictures: puts back what the importer lost (turned text), cuts off barcodes and footers, drops empty scraps.
+What is printed once for several questions goes to each of them: "questions 9 and 10 refer to the graph", the key of the old
+chemistry questions 31 to 40, the source page of a law question. What belongs to the next section goes: headings, data sheets.
+Works from the lists of lost_ink.py, page_edges.py and shared_stems.py.
 
-    PY -I tools/quality/redraw.py plan  <work> <pdf folder>..   # which losses do harm -> <work>/plan.json
+    PY -I tools/quality/redraw.py plan  <work> <pdf folder>..   # what has to be done to which picture -> <work>/plan.json
     PY -I tools/quality/redraw.py draw  <work> <pdf folder>..   # new pictures in <work>/new, each compared with its page again
-    PY -I tools/quality/redraw.py apply <work>                  # uploads them and points the questions to them; <work>/applied.jsonl is the way back
-    PY -I tools/quality/redraw.py undo  <work>                  # points the questions to the old pictures again (they are never deleted here)
-
-A new picture is the old one plus the missing ink, nothing else: every pixel of the old one stays."""
+    PY -I tools/quality/redraw.py apply <work> [approved]       # uploads them and points the questions to them; <work>/applied.jsonl is the way back
+    PY -I tools/quality/redraw.py undo  <work>                  # points the questions to the old pictures again (they are never deleted here)"""
 from __future__ import annotations
 
 import collections
@@ -48,106 +49,284 @@ def why_lost(tp, page_top: float, x0: float, top: float, x1: float, bottom: floa
     return "text" if re.search(r"\w", here) else "line"
 
 
+WORDS = re.compile(r"[^\W\d_]{3,}|\[\s*\d+\s*\]|\(\s*\d+\s*\)|\.{5,}")
+
+
+def words_in(doc, pno: int, box: list) -> str:
+    page = doc[pno - 1]
+    top_edge, tp = page.get_mediabox()[3], page.get_textpage()
+    text = tp.get_text_bounded(left=box[0], right=box[2], top=top_edge - box[1], bottom=top_edge - box[3])
+    tp.close()
+    return text
+
+
+REFERS = re.compile(r"questions?\s+(\d{1,2})\s*(?:and|to|[-–&])\s*(\d{1,2})\s+(?:refer|relate|are about|are based)", re.I)
+THREE = re.compile(r"for each of the questions in this section, one or more of the three", re.I)
+KEY_AGAIN = re.compile(r"should be selected on the basis of", re.I)
+SOURCE = re.compile(r"^source material for (?:section [a-z] )?question (\d)", re.I)
+MARK = re.compile(r"\[\s*(?:total\s*(?:marks?)?\s*:?\s*)?\d{1,3}\s*(?:marks?)?\s*\]", re.I)
+DATA = re.compile(r"^\W*(?:important values,? constants|notes for use in qualitative analysis|qualitative analysis\s+notes|the periodic table of(?: the)? elements)", re.I)
+TAIL = re.compile(DATA.pattern + r"|^(?:(?:organisational|consumer|health|clinical) psychology$|psychology and (?:abnormality|consumer behaviour|health|organisations)$|"
+                  r"the boundaries and names shown|questions? \d+(?: and \d+)? (?:is|are|starts?|begins?|appears?)\b.*\bpage|\[?turn to page \d|from paragraphs? \d+$|"
+                  r"(?:narrative|descriptive|argumentative|discursive) writing$|choose two of questions|idioms, proverbs|sentence transformation|section [a-e]\b.{0,60}$)", re.I)
+
+
+def lines_on(doc, pno: int) -> list:
+    """[(x0, y0, x1, y1, words)] of a page, from the top, in points from its top left corner."""
+    page = doc[pno - 1]
+    h, tp, out = page.get_mediabox()[3], page.get_textpage(), []
+    for k in range(tp.count_rects()):
+        a, b, c, d = tp.get_rect(k)
+        t = " ".join(tp.get_text_bounded(a, b, c, d).split())
+        if t:
+            out.append((a, h - d, c, h - b, t))
+    tp.close()
+    return sorted(out, key=lambda r: (round(r[1] / 3), r[0]))
+
+
+def shared_blocks(doc, rows: list, said: list) -> list:
+    """[{first, last, page, box, where}]: what is printed once for the questions first to last."""
+    out = []
+    number = {int(r[6]): r for r in rows if str(r[6]).isdigit()}
+
+    def add(a: int, b: int, pno: int, top: float, bottom: float, where: str, x1: float) -> None:
+        inside = [q for q in lines_on(doc, pno) if q[0] > 40 and q[1] >= top - 1 and q[3] <= bottom + 2]
+        if inside and bottom - top > 12:
+            out.append({"first": a, "last": b, "page": pno, "where": where, "box": [round(min(q[0] for q in inside) - 4, 2), round(top, 2), x1, round(bottom, 2)]})
+
+    for a, b, pno, words in said:
+        first = number.get(a)
+        if REFERS.search(words) and first and first[2][0][0] == pno:
+            at = next((q for q in lines_on(doc, pno) if (m := REFERS.search(q[4])) and int(m[1]) == a), None)
+            if at and at[1] < first[2][0][1][1]:
+                add(a, b, pno, at[1] - 3, first[2][0][1][1], "before", first[2][0][1][2])
+    if re.search(r"/9701_[msw]\d\d_qp_1", rows[0][4]):
+        for pno in sorted({r[2][0][0] for r in rows}):
+            at = next((q for q in lines_on(doc, pno) if THREE.search(q[4])), None)
+            below = [n for n, r in number.items() if at and r[2][0][0] == pno and r[2][0][1][1] > at[1]]
+            if below:
+                first = number[min(below)]
+                add(min(below), max(number), pno, at[1] - 3, first[2][0][1][1], "before", first[2][0][1][2])
+    if re.search(r"/9084_[msw]\d\d_qp_2", rows[0][4]):
+        for pno in range(1, len(doc) + 1):
+            here = lines_on(doc, pno)
+            at = next((q for q in here if SOURCE.search(q[4])), None)
+            if at:
+                n = int(SOURCE.search(at[4])[1])
+                add(n, n, pno, at[1] - 3, max(q[3] for q in here if q[3] < 785) + 4, "after", 552)
+    return out
+
+
 def one_plan(job: tuple) -> list:
-    path, rows, lost = job
+    path, rows, lost, edges, shared, tails = job
     doc, out = pdfium.PdfDocument(path), []
+    blocks = shared_blocks(doc, rows, shared.get(rows[0][4], []))
     for r in rows:
-        keep = []
-        for b in lost[r[0]]["lost"]:
+        add, cut, drop, n = [], {}, [], int(r[6]) if str(r[6]).isdigit() else 0
+        for b in lost.get(r[0], []):
             pno, x0, y0, x1, y1, px, ax, ay = b
             page = doc[pno - 1]
             tp = page.get_textpage()
             kind = why_lost(tp, page.get_mediabox()[3], ax, ay, ax + x1 - x0, ay + y1 - y0)
             tp.close()
             if kind != "meant":
-                keep.append([*b, kind])
-        if keep:
-            out.append({"id": r[0], "asset": r[7], "status": r[5], "boxes": keep})
+                add.append([*b, kind])
+
+        def trim(i: int, lo: float = 0, hi: float = 9999) -> None:
+            a, b = cut.get(i, [0, r[2][i][1][3] - r[2][i][1][1]])
+            cut[i] = [round(max(a, lo), 1), round(min(b, hi), 1)]
+
+        for i, x0, y0, x1, y1, what in edges.get(r[0], []):
+            if what == "barcode" and r[2][i][1][1] + y0 < 60:
+                trim(i, lo=y1 + 4)
+            elif r[2][i][1][1] + y0 > 780:
+                trim(i, hi=y0 - 2)                # a page number beside the barcode goes with it
+        before = [b for b in blocks if b["where"] == "before" and b["first"] <= n <= b["last"]]
+        after = [b for b in blocks if b["where"] == "after" and b["first"] == n]
+        for i, (pno, own, src) in enumerate(r[2]):
+            for b in blocks:                      # the same words in the picture of the question above, or cut short in its own
+                if not src and b["page"] == pno and own[3] > b["box"][1] + 2 and own[1] < b["box"][3] - 2:
+                    if own[1] >= b["box"][1] - 6:
+                        drop.append(i)
+                    else:
+                        trim(i, hi=b["box"][1] - own[1])
+            if i and not src and before and KEY_AGAIN.search(words_in(doc, pno, own)):
+                drop.append(i)
+        if r[0] in tails:
+            end = tail_of(doc, r[2])
+            if end:
+                trim(end[0], hi=end[1])
+                drop += [i for i in range(end[0] + 1, len(r[2])) if not r[2][i][2]]
+        for i, (pno, box, src) in enumerate(r[2]):
+            lo, hi = cut.get(i, [0, box[3] - box[1]])
+            if not src and i > 0 and hi - lo < 45 and not WORDS.search(words_in(doc, pno, [box[0], box[1] + lo, box[2], box[1] + hi]) if hi > lo else ""):
+                drop.append(i)
+        for i in set(drop):
+            cut.pop(i, None)
+        if add or cut or drop or before or after:
+            out.append({"id": r[0], "asset": r[7], "status": r[5], "add": add, "cut": cut, "drop": sorted(set(drop)),
+                        "before": [[b["page"], b["box"]] for b in before], "after": [[b["page"], b["box"]] for b in after]})
     doc.close()
     return out
 
 
-def jobs_for(work: str, folders: tuple, want: dict) -> list:
+def tail_of(doc, pieces: list) -> tuple | None:
+    """(piece, height in it) where the question ends and something for the next one begins."""
+    flat = [(i, q) for i, (pno, box, src) in enumerate(pieces) if not src for q in lines_on(doc, pno)
+            if q[1] >= box[1] - 2 and q[3] <= box[3] + 3 and q[2] > box[0] and q[0] < box[2]]
+    marks = [k for k, (_, q) in enumerate(flat) if MARK.search(q[4])]
+    for k, (i, q) in enumerate(flat):
+        if (marks and k > marks[-1] and TAIL.search(q[4])) or (not marks and k > 2 and (DATA.search(q[4]) or re.search(r"^questions? \d+.* page\.?$", q[4], re.I))):
+            return i, round(q[1] - pieces[i][1][1] - 3, 1)
+    return None
+
+
+def cmd_tails(work: str, *texts: str) -> None:
+    """Which questions have words after their last mark that look like the start of something else. texts: text.jsonl files."""
+    ids = set()
+    for path in texts:
+        with open(path) as f:
+            for line in f:
+                for qid, segs in json.loads(line)["q"].items():
+                    text = "\n".join(segs)
+                    marks = list(MARK.finditer(text))
+                    if any((TAIL if marks else DATA).search(" ".join(ln.split())) or re.search(r"^\s*questions? \d+.* page", ln, re.I) for ln in text[marks[-1].end() if marks else 0:].splitlines()):
+                        ids.add(qid)
+    with open(f"{work}/tails.json", "w") as f:
+        json.dump(sorted(ids), f)
+    print(len(ids), "questions")
+
+
+def jobs_for(work: str, folders: tuple, want, *more) -> list:
     with open(f"{work}/rows.json") as f:
-        rows = [r for r in json.load(f) if r[0] in want]
+        rows = [r for r in json.load(f) if want is None or r[0] in want]
     by = collections.defaultdict(list)
     for r in rows:
         by[r[4]].append(r)
-    return [(p, rs, want) for u, rs in by.items() if (p := lost_ink.find(u, list(folders)))]
+    return [(p, rs, *more) for u, rs in by.items() if (p := lost_ink.find(u, list(folders)))]
 
 
 def cmd_plan(work: str, *folders: str) -> None:
     with open(f"{work}/lost.jsonl") as f:
-        lost = {r["id"]: r for r in map(json.loads, f) if sum(b[5] for b in r["lost"]) >= 20}
+        lost = {r["id"]: r["lost"] for r in map(json.loads, f) if sum(b[5] for b in r["lost"]) >= 20}
+    with open(f"{work}/edges.jsonl") as f:
+        edges = {r["id"]: r["boxes"] for r in map(json.loads, f) if r["boxes"]}
+    with open(f"{work}/shared.json") as f:
+        shared = {u: v for u, v in json.load(f).items() if any(REFERS.search(x[3]) for x in v)}
+    with open(f"{work}/tails.json") as f:
+        tails = set(json.load(f))
+    with open(f"{work}/rows.json") as f:
+        low = {r[0] for r in json.load(f) if any(i and not s[2] and s[1][3] - s[1][1] < 45 for i, s in enumerate(r[2])) or r[4] in shared or re.search(r"/9701_[msw]\d\d_qp_1|/9084_[msw]\d\d_qp_2", r[4])} | tails
     with ProcessPoolExecutor(2) as pool:
-        out = [x for part in pool.map(one_plan, jobs_for(work, folders, lost), chunksize=4) for x in part]
+        out = [x for part in pool.map(one_plan, jobs_for(work, folders, set(lost) | set(edges) | low, lost, edges, shared, tails), chunksize=4) for x in part]
     with open(f"{work}/plan.json", "w") as f:
         json.dump(out, f)
-    print(len(lost), "pictures lost something,", len(out), "of them something that matters:", dict(collections.Counter(r["status"] for r in out)),
-          dict(collections.Counter(b[-1] for r in out for b in r["boxes"])))
+    print(len(out), "pictures to mend", {k: dict(collections.Counter(r["status"] for r in out if r[k])) for k in ("add", "cut", "drop", "before", "after")})
+
+
+def put_back(arr: np.ndarray, dpi: int, rend, doc_page, pno: int, box: list, number_x, first: bool) -> np.ndarray:
+    """The old picture plus everything of the page that it lacks, except what was taken out on purpose and the question number."""
+    s, (m, c) = dpi / 72, (doc_page.get_mediabox(), doc_page.get_cropbox())
+    full = rend.page(pno - 1, dpi, True)
+    r0, c0 = int(round((box[1] - (m[3] - c[3])) * s)), int(round((box[0] - (c[0] - m[0])) * s))
+    want = full[max(0, r0):r0 + arr.shape[0], max(0, c0):c0 + arr.shape[1]]
+    want = np.pad(want, [(0, arr.shape[0] - want.shape[0]), (0, arr.shape[1] - want.shape[1])], constant_values=255)
+    fresh = np.array(crop.binarize(want).convert("L")) if dpi == crop.G4_DPI else want
+    new = (fresh < 128) & ~crop._box_any(arr < 200, 3)
+    if first and number_x is not None:
+        a = int((number_x - 3 - box[0]) * s)
+        new[:int(26 * s), max(0, a):max(0, a + int(22 * s))] = False
+    tp, take = doc_page.get_textpage(), np.zeros(arr.shape, bool)
+    for x0, y0, x1, y1, px in lost_ink.boxes(new):
+        at = [box[0] + x0 / s, box[1] + y0 / s, box[0] + x1 / s, box[1] + y1 / s]
+        if px >= 4 and why_lost(tp, m[3], *at) != "meant":
+            take[max(0, y0 - 2):y1 + 2, max(0, x0 - 2):x1 + 2] = True
+    tp.close()
+    return np.where(take, np.minimum(arr, fresh), arr).astype(np.uint8)
 
 
 def one_draw(job: tuple) -> list:
     path, rows, plan, out_dir = job
     rend, out = crop.Renderer(path), []
     for r in rows:
-        boxes = plan[r[0]]["boxes"]
+        todo = plan[r[0]]
         try:
             with open(f"{lost_ink.PICS}/{re.sub(r'^qa/|[.]pdf$', '', r[1])}", "rb") as f:
                 old = f.read()
-            pic, files = pdfium.PdfDocument(old), []
-            for i, (pno, (x0, top, _, _), src) in enumerate(r[2]):
+            pic, files, kept, left = pdfium.PdfDocument(old), [], [], 0
+
+            def block(pno: int, box: list) -> None:
+                c, m, s = rend.doc[pno - 1].get_cropbox(), rend.doc[pno - 1].get_mediabox(), crop.G4_DPI / 72
+                y0, y1, x0, x1 = (int(round(v * s)) for v in (box[1] - (m[3] - c[3]), box[3] - (m[3] - c[3]), box[0] - (c[0] - m[0]), box[2] - (c[0] - m[0])))
+                im = crop.binarize(rend.page(pno - 1, crop.G4_DPI, True)[y0:y1, x0:x1])
+                buf = io.BytesIO()
+                im.save(buf, format="TIFF", compression="group4", dpi=(crop.G4_DPI, crop.G4_DPI))
+                files.append(buf.getvalue())
+                kept.append([None, [round(v, 2) for v in box], round(im.size[0] / s, 2), round(im.size[1] / s, 2), pno])
+
+            for b in todo["before"]:
+                block(*b)
+            for i, (pno, box, src) in enumerate(r[2]):
+                if i in todo["drop"]:
+                    continue
                 arr, dpi = lost_ink.raster(pic[i])
-                mine = [b for b in boxes if b[0] == pno and not src]
-                if mine:
-                    page = rend.doc[pno - 1]
-                    m, c = page.get_mediabox(), page.get_cropbox()
-                    s = dpi / 72
-                    full = rend.page(pno - 1, dpi, True)
-                    r0, c0 = int(round((top - (m[3] - c[3])) * s)), int(round((x0 - (c[0] - m[0])) * s))
-                    want = full[r0:r0 + arr.shape[0], c0:c0 + arr.shape[1]]
-                    if want.shape != arr.shape:
-                        want = np.pad(want, [(0, arr.shape[0] - want.shape[0]), (0, arr.shape[1] - want.shape[1])], constant_values=255)
-                    fresh = np.array(crop.binarize(want).convert("L")) if dpi == crop.G4_DPI else want
-                    there = crop._box_any(arr < 200, 5)
-                    for b in mine:
-                        y0, y1, a0, a1 = (max(0, int((v + d) * s)) for v, d in ((b[2], -2), (b[4], 2), (b[1], -2), (b[3], 2)))
-                        part = np.zeros(arr.shape, bool)
-                        part[y0:y1, a0:a1] = True
-                        arr = np.where(part & ~there, np.minimum(arr, fresh), arr).astype(np.uint8)
+                s, box = dpi / 72, list(box)
+                if not src and any(b[0] == pno for b in todo["add"]):
+                    arr = put_back(arr, dpi, rend, rend.doc[pno - 1], pno, box, r[3], i == 0)
+                lo, hi = todo["cut"].get(str(i), [0, None])
+                arr = arr[int(lo * s):int(hi * s) if hi else None]
+                rows_ = np.flatnonzero((arr < 200).any(axis=1))
+                if str(i) in todo["cut"]:                    # close up to what is left
+                    if rows_.size == 0:
+                        continue
+                    a, b = max(0, rows_[0] - int(3 * s)), min(arr.shape[0], rows_[-1] + int(3 * s) + 1)
+                    arr = arr[a:b]
+                    box[1], box[3] = box[1] + lo + a / s, box[1] + lo + b / s
                 buf = io.BytesIO()
                 if dpi == crop.G4_DPI:
                     Image.fromarray(arr).convert("1", dither=Image.Dither.NONE).save(buf, format="TIFF", compression="group4", dpi=(dpi, dpi))
                 else:
                     Image.fromarray(arr).save(buf, format="JPEG", quality=75, optimize=True, dpi=(dpi, dpi))
                 files.append(buf.getvalue())
+                kept.append([i, [round(v, 2) for v in box], round(arr.shape[1] / s, 2), round(arr.shape[0] / s, 2)])
             pic.close()
+            for b in todo["after"]:
+                block(*b)
+            if not any(k[0] is not None for k in kept):
+                raise ValueError("nothing would be left")
             pdf = img2pdf.convert(files)
             with open(f"{out_dir}/{r[7]}.pdf", "wb") as f:
                 f.write(pdf)
-            left = lost_after(pdf, rend, r, boxes)
-            out.append({"id": r[0], "asset": r[7], "old": r[1], "status": r[5], "left": left, "bytes": [len(old), len(pdf)], "sha256": hashlib.sha256(pdf).hexdigest()})
+            if todo["add"]:
+                left = lost_after(pdf, rend, r, kept)
+            out.append({"id": r[0], "asset": r[7], "old": r[1], "status": r[5], "left": left, "kept": kept, "bytes": [len(old), len(pdf)], "sha256": hashlib.sha256(pdf).hexdigest()})
         except Exception as e:  # noqa: BLE001
             out.append({"id": r[0], "asset": r[7], "old": r[1], "status": r[5], "error": f"{type(e).__name__}: {e}"[:150]})
     rend.close()
     return out
 
 
-def lost_after(pdf: bytes, rend, r: list, boxes: list) -> int:
-    """How much is still missing inside the boxes that were put back (pixels at 100 dpi)."""
-    pic, left = pdfium.PdfDocument(pdf), 0
-    for i, (pno, (x0, top, _, _), src) in enumerate(r[2]):
-        mine = [b for b in boxes if b[0] == pno and not src]
-        if not mine:
+def lost_after(pdf: bytes, rend, r: list, kept: list) -> int:
+    """How much is still missing in the new picture (pixels at 100 dpi), without what is left out on purpose."""
+    pic, left, s = pdfium.PdfDocument(pdf), 0, lost_ink.S
+    for j, (i, box, *_) in enumerate(kept):
+        if i is None:
+            continue
+        pno, _, src = r[2][i]
+        if src:
             continue
         page = rend.doc[pno - 1]
-        m, c = page.get_mediabox(), page.get_cropbox()
-        full, got, s = lost_ink.gray(page), lost_ink.stored_ink(pic[i]), lost_ink.S
-        r0, c0 = max(0, int(round((top - (m[3] - c[3])) * s))), max(0, int(round((x0 - (c[0] - m[0])) * s)))
+        m, c, tp = page.get_mediabox(), page.get_cropbox(), page.get_textpage()
+        full, got = lost_ink.gray(page), lost_ink.stored_ink(pic[j])
+        r0, c0 = max(0, int(round((box[1] - (m[3] - c[3])) * s))), max(0, int(round((box[0] - (c[0] - m[0])) * s)))
         want = full[r0:r0 + got.shape[0], c0:c0 + got.shape[1]]
         h, w = want.shape
         miss = (want < 100) & ~lost_ink.grow(got[:h, :w], 4)
-        left += sum(int(miss[max(0, int((b[2] - 1) * s)):int((b[4] + 1) * s), max(0, int((b[1] - 1) * s)):int((b[3] + 1) * s)].sum()) for b in mine)
+        if i == 0 and r[3] is not None:
+            a = int((r[3] - 3 - box[0]) * s)
+            miss[:int(26 * s), max(0, a):max(0, a + int(22 * s))] = False
+        left += sum(b[4] for b in lost_ink.boxes(miss) if b[4] >= 4 and why_lost(tp, m[3], box[0] + b[0] / s, box[1] + b[1] / s, box[0] + b[2] / s, box[1] + b[3] / s) != "meant")
+        tp.close()
     pic.close()
     return left
 
@@ -157,16 +336,16 @@ def cmd_draw(work: str, *folders: str) -> None:
         plan = {r["id"]: r for r in json.load(f)}
     os.makedirs(f"{work}/new", exist_ok=True)
     with ProcessPoolExecutor(2) as pool:
-        out = [x for part in pool.map(one_draw, [(*j, f"{work}/new") for j in jobs_for(work, folders, plan)], chunksize=2) for x in part]
+        out = [x for part in pool.map(one_draw, jobs_for(work, folders, plan, plan, f"{work}/new"), chunksize=2) for x in part]
     with open(f"{work}/drawn.json", "w") as f:
         json.dump(out, f)
-    good = [r for r in out if "error" not in r and r["left"] < 6]
-    print(len(out), "drawn,", len(good), "complete,", sum("error" in r for r in out), "errors,", sum(r["bytes"][1] - r["bytes"][0] for r in good), "bytes more")
+    good = [r for r in out if "error" not in r and r["left"] < 8]
+    print(len(out), "drawn,", len(good), "right,", sum("error" in r for r in out), "errors,", sum(r["bytes"][1] - r["bytes"][0] for r in good), "bytes more")
     for r in [r for r in out if r not in good][:12]:
-        print("  ", r)
+        print("  ", {k: v for k, v in r.items() if k != "kept"})
 
 
-def cmd_apply(work: str) -> None:
+def cmd_apply(work: str, status: str = "") -> None:
     from pack import bank
     sb = bank()
     done = set()
@@ -174,7 +353,7 @@ def cmd_apply(work: str) -> None:
         with open(f"{work}/applied.jsonl") as f:
             done = {json.loads(line)["asset"] for line in f}
     with open(f"{work}/drawn.json") as f:
-        todo = [r for r in json.load(f) if "error" not in r and r["left"] < 6 and r["asset"] not in done]
+        todo = [r for r in json.load(f) if "error" not in r and r["left"] < 8 and r["asset"] not in done and status in ("", r["status"])]
     with open(f"{work}/applied.jsonl", "a", buffering=1) as log:
         for n, r in enumerate(todo, 1):
             with open(f"{work}/new/{r['asset']}.pdf", "rb") as f:
@@ -183,10 +362,12 @@ def cmd_apply(work: str) -> None:
             if row["storage_path"] != r["old"]:
                 print("changed meanwhile, left alone:", r["asset"])
                 continue
+            pieces = [{**(row["meta"]["segments"][k[0]] if k[0] is not None else {"page": k[4], "dpi": 250, "encoding": "g4", "shared": True}),
+                       "bbox": k[1], "w_pt": k[2], "h_pt": k[3]} for k in r["kept"]]
             path = f"qa/{uuid.uuid4()}.pdf"
             sb.upload("question-assets", path, pdf, "application/pdf")
             log.write(json.dumps({"asset": r["asset"], "question": r["id"], "old": row, "new": path}) + "\n")
-            change(sb, r["asset"], {"storage_path": path, "sha256": r["sha256"], "meta": {**row["meta"], "bytes": len(pdf), "redrawn": True}})
+            change(sb, r["asset"], {"storage_path": path, "sha256": r["sha256"], "meta": {**row["meta"], "segments": pieces, "bytes": len(pdf), "mended": True}})
             with open(f"{lost_ink.PICS}/{path[3:-4]}", "wb") as f:
                 f.write(pdf)
             if n % 100 == 0 or n == len(todo):

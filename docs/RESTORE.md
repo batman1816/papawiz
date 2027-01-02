@@ -7,6 +7,9 @@ How to go back, newest first. Every version of the site stays on Vercel, so goin
 
 | Name | When (UTC) | Commit | Vercel deployment | What it was |
 |---|---|---|---|---|
+| security | 2027-01-02 11:59 | 4b9f18a | dpl_ANisbng3quyF6HeP3u3ZnjTjdFiW | One address per past paper PDF, AI steps of a check are counted, limits against filling up the database |
+| fast-maker | 2027-01-01 16:50 | 68c06de | dpl_GJGZWJEcQJ44EFQyznpQ3B76phYc | Making and editing a paper is fast (the question list is kept ready), all questions of big subjects, pictures under /pic/ |
+| drive-source | 2027-01-01 15:54 | a25d770 | dpl_E8Bxru1eujERvbmu4DbZSz2ecAwB | Reads names typed by hand and big Drive folders; ready for notes from examiner reports |
 | grade-boundaries | 2026-12-26 14:19 | aed0622 | dpl_Amsd7883MUMa9Uxk3V117tbnN9NJ | Official grade boundaries of both boards, for one paper or all papers together; past paper PDFs load from a cache |
 | viewer-step-5 | 2026-12-26 09:15 | 03930dc | dpl_Ev9Mjkj5xjoW97VLipb5qPDaBwfr | Paper viewer step 5: draw and write on papers and mark schemes, download the PDF with it |
 | viewer-step-4 | 2026-12-26 04:26 | 6cbe29b | dpl_8GC9D8DFNzN7TFFnsUk7E8g5H1fb | Paper viewer step 4: mock exams with a timer the server owns; editors can set time and total marks |
@@ -35,6 +38,11 @@ Changes to existing data are listed here with the way back:
 
 | When | Change | Undo |
 |---|---|---|
+| 2027-01-02 | Migration 053: room per account, contact form, staff rules asked once per query, steps of an AI check. | `supabase/undo/20270101000053_security.sql` |
+| 2027-01-01 | Migration 055: `engine_pool_json`, the questions of a syllabus in one answer. | Put a version before fast-maker back first, then `supabase/undo/20270101000055_engine_pool_json.sql` |
+| 2027-01-01 | Migration 054: tables for question pictures in packs on Google Drive (`packs`, `packed_pictures`, `picture_place`). | `supabase/undo/20270101000054_packed_pictures.sql`, only while the pictures are still in Supabase storage |
+| 2027-01-01 | Migration 052: table `examiner_notes` and `marking_notes()`. | `supabase/undo/20261226000052_examiner_notes.sql` |
+| 2027-01-01 | Edge function `sync-drive` version 2 (reads big folders in parts). | Deploy the four files of commit aed0622 (`supabase/functions/sync-drive/index.ts`, `src/features/library/{drive,parse-name,sync}.ts`) |
 | 2026-12-26 | 7,709 official grade boundary tables added (`docs/grade-boundaries.md`). The table was empty before. | `delete from public.grade_boundaries;` |
 | 2026-12-26 | Bangla (Edexcel IGCSE) has its real code 4BA0. It was 4BN1, which is Bangladesh Studies. | `supabase/data-fixes/2026-12-26_bangla_code_undo.sql` |
 | 2026-12-26 | Total marks of 11 papers corrected to the official maximum. | `supabase/data-fixes/2026-12-26_total_marks_undo.sql` |
