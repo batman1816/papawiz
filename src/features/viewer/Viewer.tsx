@@ -14,7 +14,7 @@ import type { PageId, Side } from "./ink/store";
 import { FingerHint, Toolbar } from "./ink/Toolbar";
 import { useInk } from "./ink/useInk";
 import type { Mock } from "./mock";
-import { finishMockAction, startMockAction, type MockAnswer } from "./mock-actions";
+import { checkMockAction, finishMockAction, startMockAction, type MockAnswer } from "./mock-actions";
 import { MockResult } from "./MockResult";
 import { MockRun } from "./MockRun";
 import { MockSetup, type Facts } from "./MockSetup";
@@ -25,6 +25,7 @@ import { keepSchemePage, schemePage, useSplit } from "./remembered";
 import { splitBasis } from "./split";
 import { ToolButton } from "./ToolButton";
 import { useFullscreen } from "./useFullscreen";
+import { useMockTabs } from "./useMockTabs";
 import { useShortcuts } from "./useShortcuts";
 
 type Message = { text: string; bad?: boolean; signIn?: boolean; /** A button that brings back the end of the mock. */ result?: boolean };
@@ -47,9 +48,16 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
   const [elsewhere, setElsewhere] = useState<Mock | null>(paper.mock && !here && paper.mock.end > paper.mock.now ? paper.mock : null);
   const [last, setLast] = useState(paper.lastMock);
   const [starting, setStarting] = useState(false);
-  const [mockWindow, setMockWindow] = useState<{ show: "setup" | "result"; problem?: string } | null>(null);
-  /** Someone with this paper's booklet in a second tab gets no mark scheme there either. */
-  const locked = running !== null || (!exam && here && paper.mock !== null && paper.mock.end > paper.mock.now);
+  const [mockWindow, setMockWindow] = useState<{ show: "setup" | "result"; problem?: string; typed?: Facts } | null>(null);
+  /** The mock runs in another tab. This one, from before it began or with this paper's booklet, gets no mark scheme either. */
+  const [watched, setWatched] = useState<Mock | null>(!exam && here && paper.mock !== null && paper.mock.end > paper.mock.now ? paper.mock : null);
+  const locked = running !== null || watched !== null;
+  const tellTabs = useMockTabs((mock) => {
+    if (mock.key !== paper.key) return;
+    if (mock.ended === null) return setWatched(running ? null : mock);
+    setWatched(null);
+    if (running) mockEnded(mock);
+  });
   const [wantsScheme, setOpen] = useState(paper.startOnScheme);
   const open = wantsScheme && !locked;
   const [starts] = useState(() => ({
@@ -67,7 +75,11 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
   const signInHref = `/login?next=${encodeURIComponent(`/past-papers/file/${spot.doc.id}?page=${spot.page}`)}`;
 
   function showScheme(to: boolean) {
-    if (locked) return setMessage({ text: "the mark scheme is locked until your mock ends." });
+    if (locked) {
+      setMessage({ text: "the mark scheme is locked until your mock ends." });
+      if (watched) void unlock(watched);
+      return;
+    }
     if (!scheme) return setMessage({ text: "no mark scheme for this paper yet" });
     const focused = document.activeElement;
     flushSync(() => {
@@ -76,6 +88,16 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
     });
     // the pane someone was scrolling with the keyboard is gone: carry on in the other one
     if (focused && focused !== document.body && !focused.getClientRects().length) (to ? schemePane : paperPane).current?.focus();
+  }
+
+  /** The tab with the mock may be closed by now, so we ask the server if it is over. */
+  async function unlock({ id }: Mock) {
+    const answer = await checkMockAction(id).catch(() => null);
+    if (!answer?.ok || (answer.mock.ended === null && answer.mock.end > answer.mock.now)) return;
+    setWatched(null);
+    setMessage(null);
+    setOpen(true);
+    setReading("scheme");
   }
 
   /** Brings a page into view that undo just changed, unless it can be seen already. */
@@ -133,14 +155,16 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
     setStarting(false);
     if (answer.ok) {
       ink.store?.forget(); // undo must not reach back to what was drawn on the mark scheme
+      tellTabs(answer.mock);
       return setRunning(answer.mock);
     }
     await full.leave();
-    setMockWindow({ show: "setup", problem: answer.message });
+    setMockWindow({ show: "setup", problem: answer.message, typed: facts });
   }
 
   function mockEnded(mock: Mock) {
     setRunning(null);
+    setWatched(null);
     setLast(mock);
     setMockWindow({ show: "result" });
     void full.leave();
@@ -165,7 +189,7 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
   return (
     <div ref={root} className={cn("flex min-h-0 flex-1 flex-col bg-black", (full.on || quiet) && "fixed inset-0 z-50")}>
       {running ? (
-        <MockRun key={running.id} name={paper.name} session={[paper.session, paper.year].filter(Boolean).join(" ")} mock={running} full={full} signInHref={signInHref} onEnd={mockEnded}>
+        <MockRun key={running.id} name={paper.name} session={[paper.session, paper.year].filter(Boolean).join(" ")} mock={running} full={full} signInHref={signInHref} onEnd={(ended) => { tellTabs(ended); mockEnded(ended); }}>
           <ToolButton icon="annotate" label="annotate" on={ink.on} tip={ink.on ? "stop drawing" : "draw on it"} onClick={annotate} />
         </MockRun>
       ) : starting ? (
@@ -190,10 +214,11 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
             />
           ) : (
             <MockSetup
-              paper={paper} last={last} elsewhere={elsewhere} problem={mockWindow?.problem ?? null} canFullscreen={full.can} signInHref={signInHref} onStart={startMock} onLast={() => setMockWindow({ show: "result" })}
+              paper={paper} last={last} elsewhere={elsewhere} problem={mockWindow?.problem ?? null} before={mockWindow?.typed ?? null} canFullscreen={full.can} signInHref={signInHref} onStart={startMock} onLast={() => setMockWindow({ show: "result" })}
               onEndElsewhere={async () => {
                 const answer = await finishMockAction({ id: elsewhere!.id, reason: "finished" }).catch((): MockAnswer => ({ ok: false, message: "couldn't end it. check your internet and try again." }));
                 if (!answer.ok) return answer.message;
+                tellTabs(answer.mock);
                 setElsewhere(null);
                 return null;
               }}

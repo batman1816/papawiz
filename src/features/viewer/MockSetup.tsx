@@ -17,8 +17,9 @@ type Props = {
   /** One that runs on another paper. */
   elsewhere: Mock | null;
   onEndElsewhere: () => Promise<string | null>;
-  /** Why it didn't start. */
+  /** Why it didn't start, and what was typed for that try. */
   problem: string | null;
+  before: Facts | null;
   canFullscreen: boolean;
   signInHref: string;
   onStart: (facts: Facts) => void;
@@ -28,8 +29,8 @@ type Props = {
 const whole = (text: string, max: number) => (/^[1-9]\d{0,3}$/.test(text) && Number(text) <= max ? Number(text) : null);
 
 /** What a mock is and what it costs, before anything starts. */
-export function MockSetup({ paper, last, elsewhere, onEndElsewhere, problem, canFullscreen, signInHref, onStart, onLast }: Props) {
-  const [typed, setTyped] = useState({ minutes: "", marks: "" });
+export function MockSetup({ paper, last, elsewhere, onEndElsewhere, problem, before, canFullscreen, signInHref, onStart, onLast }: Props) {
+  const [typed, setTyped] = useState({ minutes: String(before?.minutes ?? ""), marks: String(before?.marks ?? "") });
   const [tried, setTried] = useState(false);
   const minutes = paper.minutes ?? whole(typed.minutes, 600);
   const marks = paper.marks ?? whole(typed.marks, 1000);
