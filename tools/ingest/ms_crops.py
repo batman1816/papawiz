@@ -779,10 +779,121 @@ def build_pdf(src, pages: list) -> bytes:
     except Exception:  # noqa: BLE001  (fonts that cannot be subset stay whole)
         pass
     dehint_fonts(out)
+    slim_images(out)
     out.set_metadata({})
     data = out.tobytes(garbage=4, deflate=True, deflate_fonts=True, clean=True, use_objstms=1)
     out.close()
     return data
+
+
+SAME_LOOK = 2.0             # mean difference per pixel (0..255) that nobody can see
+PICTURE_DPI = 220           # a picture printed finer than this is brought down to it (screens and printers show no more)
+
+
+def slim_images(doc) -> None:
+    """Stores the pictures of a crop the way they are instead of the way they came: a black and white drawing as grey or as a
+    palette instead of three colour bytes per point, a photo that the cutting turned into raw points as a JPEG again. A
+    picture is only replaced when the new one is at least 15% smaller and looks the same (SAME_LOOK). Needs numpy; without it
+    the pictures stay as they are."""
+    try:
+        import numpy as np
+    except ImportError:
+        return
+    shown: dict = {}
+    for page in doc:
+        for it in page.get_image_info(xrefs=True):
+            x, bb = it.get("xref", 0), it["bbox"]
+            if x and bb[2] > bb[0]:
+                shown[x] = max(shown.get(x, 0.0), bb[2] - bb[0])
+    for x, wide in shown.items():
+        try:
+            _slim_image(doc, x, wide, np)
+        except Exception:  # noqa: BLE001  (a picture we cannot rewrite stays as it is)
+            continue
+
+
+def _slim_image(doc, x: int, wide: float, np) -> None:
+    import zlib
+    size = len(doc.xref_stream_raw(x))
+    if size < 2500 or doc.xref_get_key(x, "ImageMask")[1] == "true" or doc.xref_get_key(x, "Mask")[0] != "null" \
+            or doc.xref_get_key(x, "Decode")[0] != "null":
+        return
+    pm = pymupdf.Pixmap(doc, x)
+    if pm.colorspace is None or pm.alpha:
+        return
+    if pm.n not in (1, 3):
+        pm = pymupdf.Pixmap(pymupdf.csRGB, pm)
+    masked = doc.xref_get_key(x, "SMask")[0] == "xref"
+    if not masked and pm.width / (wide / 72) > PICTURE_DPI * 1.2:          # a soft mask has its own points: leave those alone
+        k = PICTURE_DPI / (pm.width / (wide / 72))
+        pm = pymupdf.Pixmap(pm, max(1, round(pm.width * k)), max(1, round(pm.height * k)), None)
+    w, h = pm.width, pm.height
+    a = np.frombuffer(pm.samples, dtype=np.uint8).reshape(h, pm.stride)[:, :w * pm.n].reshape(h, w, pm.n).astype(np.int16)
+    if pm.n == 3 and int((a.max(2) - a.min(2)).max()) <= 14:               # no colour in it
+        a = a.mean(2, keepdims=True).round().astype(np.int16)
+    n = a.shape[2]
+    best = None                                       # (bytes, colour space, bits, filter, parms, height, width)
+
+    def offer(data: bytes, space: str, bits: int, flt: str, parms: str) -> None:
+        nonlocal best
+        if best is None or len(data) < len(best[0]):
+            best = (data, space, bits, flt, parms)
+
+    def packed(idx, bits: int) -> bytes:
+        if bits == 8:
+            return zlib.compress(idx.astype(np.uint8).tobytes(), 9)
+        per = 8 // bits
+        pad = np.zeros((h, -w % per), dtype=np.uint8)
+        row = np.concatenate([idx.astype(np.uint8), pad], axis=1).reshape(h, -1, per)
+        out = np.zeros(row.shape[:2], dtype=np.uint8)
+        for i in range(per):
+            out |= row[:, :, i] << (8 - bits * (i + 1))
+        return zlib.compress(out.tobytes(), 9)
+
+    def predicted() -> bytes:                          # PNG rows: every row with the filter that leaves the least
+        rows = a.reshape(h, w * n)
+        left = np.concatenate([np.zeros((h, n), np.int16), rows[:, :-n]], axis=1)
+        up = np.concatenate([np.zeros((1, w * n), np.int16), rows[:-1]], axis=0)
+        cands = [rows, rows - left, rows - up, rows - (left + up) // 2]
+        cost = np.stack([np.minimum(c % 256, 256 - c % 256).sum(1) for c in cands])
+        pick = cost.argmin(0)
+        out = np.empty((h, 1 + w * n), np.uint8)
+        out[:, 0] = pick
+        for i, c in enumerate(cands):
+            out[pick == i, 1:] = (c[pick == i] % 256).astype(np.uint8)
+        return zlib.compress(out.tobytes(), 9)
+
+    flat = a.reshape(-1, n)
+    key = flat[:, 0].astype(np.int32) if n == 1 else (flat[:, 0].astype(np.int32) << 16) | (flat[:, 1].astype(np.int32) << 8) | flat[:, 2]
+    colours, idx = np.unique(key, return_inverse=True)
+    base = "/DeviceGray" if n == 1 else "/DeviceRGB"
+    if len(colours) > 16:                              # a drawing with soft edges needs no more than 16 greys / 5 bits a colour
+        q = (np.round(flat / 255 * (15 if n == 1 else 31)) * 255 / (15 if n == 1 else 31)).round().astype(np.int32)
+        k2 = q[:, 0] if n == 1 else (q[:, 0] << 16) | (q[:, 1] << 8) | q[:, 2]
+        c2, i2 = np.unique(k2, return_inverse=True)
+        far = float(np.abs(q - flat).mean())
+        if len(c2) <= 256 and far <= SAME_LOOK and float((np.abs(flat - np.round(flat / 255) * 255) < 24).mean()) > 0.6:
+            colours, idx = c2, i2                      # mostly flat areas: a drawing, no photo
+    if len(colours) <= 256:
+        bits = 1 if len(colours) <= 2 else 2 if len(colours) <= 4 else 4 if len(colours) <= 16 else 8
+        table = "".join(f"{int(c):02x}" if n == 1 else f"{int(c):06x}" for c in colours)
+        offer(packed(idx.reshape(h, w), bits), f"[/Indexed {base} {len(colours) - 1} <{table}>]", bits, "/FlateDecode", "null")
+    offer(predicted(), base, 8, "/FlateDecode", f"<</Predictor 15/Colors {n}/BitsPerComponent 8/Columns {w}>>")
+    if len(best[0]) > 6000:                            # still big: a photo or a scan
+        src = pymupdf.Pixmap(pymupdf.csGRAY if n == 1 else pymupdf.csRGB, w, h, a.astype(np.uint8).tobytes(), False)
+        jpg = src.tobytes("jpeg", jpg_quality=82)
+        if len(jpg) < 0.7 * len(best[0]):
+            back = pymupdf.Pixmap(jpg)
+            b = np.frombuffer(back.samples, dtype=np.uint8).reshape(h, back.stride)[:, :w * back.n].reshape(h, w, back.n).astype(np.int16)
+            if b.shape == a.shape and float(np.abs(b - a).mean()) <= 2 * SAME_LOOK:
+                offer(jpg, base, 8, "/DCTDecode", "null")
+    data, space, bits, flt, parms = best
+    if len(data) > 0.85 * size:
+        return
+    doc.update_stream(x, data, compress=False)
+    for k, v in (("Width", str(w)), ("Height", str(h)), ("ColorSpace", space), ("BitsPerComponent", str(bits)), ("Filter", flt),
+                 ("DecodeParms", parms), ("Interpolate", "null"), ("Intent", "null"), ("Metadata", "null")):
+        doc.xref_set_key(x, k, v)
 
 
 def _font_file_xref(doc, font_xref: int):
@@ -815,7 +926,9 @@ def _font_file_xref(doc, font_xref: int):
 def dehint_fonts(doc) -> None:
     """Shrinks embedded TrueType programs: glyph instructions and the hinting/name tables go (the outlines, widths and
     character map stay as they are, so the PDF still points to the right shapes)."""
+    import logging
     from fontTools.ttLib import TTFont
+    logging.getLogger("fontTools").setLevel(logging.ERROR)          # odd dates in old fonts are not our business
     done = set()
     for page in doc:
         for f in page.get_fonts(full=True):
