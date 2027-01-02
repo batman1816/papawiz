@@ -15,7 +15,12 @@ export function safeNext(value: unknown, fallback = HOME_AFTER_LOGIN): string {
   const v = value.trim();
   // Browsers drop tabs and newlines and read "\\" as "/", so "/\t/evil.com" would leave the site.
   if (!v.startsWith("/") || v.length > 2000 || /[\u0000-\u001f\u007f\\]/.test(v)) return fallback;
-  const url = new URL(v, "http://site.invalid");
+  let url: URL;
+  try {
+    url = new URL(v, "http://site.invalid");
+  } catch {
+    return fallback; // "//" and the like are no address at all
+  }
   if (url.host !== "site.invalid" || url.pathname.startsWith("//")) return fallback;
   if (/^\/(login|signup)\/?$/.test(url.pathname)) return fallback;
   return v;

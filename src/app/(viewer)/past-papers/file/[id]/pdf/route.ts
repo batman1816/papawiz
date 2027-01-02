@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { contentDisposition } from "@/features/library/content-disposition";
-import { etagMatches, pdfCacheHeaders, pdfEtag } from "@/features/library/pdf-cache";
+import { etagMatches, pdfAddress, pdfCacheHeaders, pdfEtag } from "@/features/library/pdf-cache";
 import { openDrivePdf, openStoredPdf, type PdfSource } from "@/features/library/pdf-source";
 import { createClient, createPublicClient } from "@/lib/supabase/server";
 
@@ -24,6 +24,9 @@ const plain = (status: number, message: string) =>
 export async function GET(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   if (!z.guid().safeParse(id).success) return plain(404, "file not found");
+  const query = new URL(request.url).searchParams;
+  const moved = pdfAddress(id, query);
+  if (moved) return new Response(null, { status: 308, headers: { Location: moved, "Cache-Control": "public, max-age=300" } });
 
   // First as a visitor: whatever that finds may be cached for everyone. Only otherwise as the reader (staff preview).
   let supabase: ReturnType<typeof createPublicClient> = createPublicClient();
@@ -49,8 +52,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   }
   if (!source.ok) return plain(source.status, source.reason);
 
-  const download = new URL(request.url).searchParams.get("download") === "1";
-  const disposition = contentDisposition(download ? "attachment" : "inline", file.file_name);
+  const disposition = contentDisposition(query.get("download") === "1" ? "attachment" : "inline", file.file_name);
   const etag = pdfEtag(source.version, file.drive_id ?? file.storage_path ?? "", disposition);
   const headers = new Headers({
     ...pdfCacheHeaders({ shared, etag }),

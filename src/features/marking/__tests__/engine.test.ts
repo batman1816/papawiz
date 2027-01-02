@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { markStep, markingStatus, startMarking, MSG, type MarkingDeps } from "../engine";
-import { StoreError, type FinishArgs, type MarkingStore, type SubmissionRow } from "../store";
+import { StoreError, supabaseMarkingStore, type FinishArgs, type MarkingStore, type SubmissionRow } from "../store";
 import type { MarkingProgress } from "../types";
 import { parseResult } from "@/services/ai/marking";
 import { AiError, type AiProvider, type AiRequest } from "@/services/ai/types";
@@ -60,9 +60,18 @@ class FakeStore implements MarkingStore {
     if (this.creditsLeft < 3) throw new StoreError("out", "53400");
     this.begins++;
     this.creditsLeft -= 3;
+    this.steps = 0;
     const id = `r${this.begins}`;
     this.requests.push({ id, ok: null, options });
     return { requestId: id, creditsLeft: this.creditsLeft };
+  }
+  steps = 0;
+  /** As marking_step() does it: only on the open request, and no more than twice what the check needs, plus 2. */
+  async countStep() {
+    const open = this.requests.find((r) => r.id === this.row.requestId && r.ok === null);
+    if (!open) throw new StoreError("no open AI request for this marking", "42501");
+    if (this.steps >= 2 * (Math.ceil(this.row.pageCount / 4) + Math.ceil(SOURCE.length / 8)) + 2) throw new StoreError("this check has used all its steps", "53400");
+    this.steps++;
   }
   async finishRequest(a: FinishArgs) {
     const r = this.requests.find((x) => x.id === a.requestId)!;
@@ -317,6 +326,44 @@ describe("guards", () => {
     store.row.status = "done";
     expect((await markStep(deps(store, happy), "s1")).state).toBe("done");
     expect((await markingStatus(deps(store, happy), "s1")).state).toBe("done");
+  });
+});
+
+describe("one begun check can't be used for AI calls without end", () => {
+  it("stops when the saved reading is emptied again and again", async () => {
+    const store = new FakeStore(12);
+    const d = deps(store, happy);
+    await startMarking(d, "s1");
+    let last: MarkingProgress | undefined;
+    for (let i = 0; i < 100; i++) {
+      store.row.reading = null; // the owner of the row may write this over the API
+      last = await markStep(d, "s1");
+      if (last.state !== "working") break;
+    }
+    expect(d.calls).toHaveLength(10); // 2 x (3 photo steps + 1 marking step) + 2
+    expect(last).toMatchObject({ state: "error", canRetry: true });
+    expect(last!.message).toMatch(/got stuck.*photos are still here/);
+    expect(store.begins).toBe(1);
+    // starting again is a new request, which counts for the day
+    expect((await startMarking(d, "s1")).state).toBe("working");
+    expect(store.begins).toBe(2);
+  });
+
+  it("does not go on with a request that was given back", async () => {
+    const store = new FakeStore(6);
+    const d = deps(store, happy);
+    await startMarking(d, "s1");
+    await store.finishRequest({ requestId: "r1", ok: false, provider: "x", model: "x", inputTokens: 0, outputTokens: 0, latencyMs: 0, error: "me" });
+    expect((await markStep(d, "s1")).state).toBe("error");
+    expect(d.calls).toHaveLength(0);
+    expect(store.row.status).toBe("failed");
+  });
+
+  it("works as before while the function isn't in the database", async () => {
+    const rpc = async (name: string) => ({ data: null, error: name === "marking_step" ? { code: "PGRST202", message: "Could not find the function" } : { code: "42501", message: "no" } });
+    await expect(supabaseMarkingStore({ rpc } as never, "u1").countStep("s1")).resolves.toBeUndefined();
+    const refused = async () => ({ data: null, error: { code: "53400", message: "this check has used all its steps" } });
+    await expect(supabaseMarkingStore({ rpc: refused } as never, "u1").countStep("s1")).rejects.toThrow(/used all its steps/);
   });
 });
 

@@ -49,6 +49,8 @@ export interface MarkingStore {
   /** The photos (1-based page numbers) as data URLs, in the order asked. Throws when one is missing. */
   pageImages(id: string, pages: readonly number[]): Promise<string[]>;
   beginRequest(options: Record<string, unknown>): Promise<{ requestId: string; creditsLeft: number | null }>;
+  /** Counts one AI step of this check (rpc marking_step). Fails when the check had more than it can need, or its request is closed. */
+  countStep(id: string): Promise<void>;
   finishRequest(a: FinishArgs): Promise<void>;
   save(id: string, patch: { status?: SubmissionStatus; reading?: unknown; error?: string | null; requestId?: string | null }): Promise<void>;
   /** Result, awarded and total; sets the status to 'done' unless `keepStatus`. */
@@ -180,6 +182,12 @@ export function supabaseMarkingStore(supabase: SupabaseClient, userId: string): 
       if (error) fail(error);
       const r = beginSchema.parse(data);
       return { requestId: r.request_id, creditsLeft: r.credits_left };
+    },
+
+    async countStep(id) {
+      const { error } = await supabase.rpc("marking_step", { p_submission: id });
+      // PGRST202: the function isn't in the database yet (migration 20270101000053)
+      if (error && error.code !== "PGRST202") fail(error);
     },
 
     async finishRequest(a) {
