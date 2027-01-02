@@ -999,7 +999,7 @@ def process_paper(ms_path: str | None, db_questions: list, board: str, types: di
             if acc is None:
                 if second is None:
                     from ms_regions import Reader
-                    second = Reader(ms_path, [x for x in (paper or db_questions) if types.get(x.get("primary_type_id")) != "multiple_choice"])
+                    second = Reader(ms_path, paper or db_questions)
                 acc, why = second.cut(src, d, layout, max_bytes, why)
             if acc is None:
                 skipped.append((d, why))
@@ -1373,7 +1373,7 @@ def main(argv=None) -> int:
                     json.dump(dbq, open(cache, "w"))
             have = {d["id"] for d in dbq if any(x["kind"] == KIND for x in d.get("question_assets") or [])}
             res = process_paper(path, wanted(dbq, have, a.redo, confirmed), j["board"], types,
-                                int(a.max_kb * 1000) if a.max_kb else MAX_CROP_BYTES)
+                                int(a.max_kb * 1000) if a.max_kb else MAX_CROP_BYTES, paper=dbq)
             if err:
                 res["skipped"] = [(d, err) for d, _ in res["skipped"]]
             acc, sk = res["accepted"], res["skipped"]

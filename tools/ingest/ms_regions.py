@@ -737,8 +737,8 @@ def _open_group(it: Item, groups: list, letters: list) -> None:
     if it.part:
         part = resolve(it.part, "" if it.q is not None else prev.part)
         letter = _letter(part)
-        if not it.alt and letter not in letters:
-            letters.append(letter)
+        if not it.alt and (not letters or letters[-1] != letter):
+            letters.append(letter)                     # (a) (b) (a): kept as it is, judge() turns it down
         groups.append(Group(part, it.alt, []))
     elif it.alt:
         groups.append(Group(prev.part, True, []))
@@ -841,8 +841,8 @@ def _joined(r: Region, d: dict) -> bool:
 def judge(r: Region, question: dict) -> tuple:
     """-> (ok, reason). See the top of this file for the idea; the rules, strongest first:
     printed total   the question's total is printed at the end of its region and equals the database's; the part letters are the
-                    same in the same order (or one side has none), and no printed part total says otherwise. The marks of the
-                    rows may add up to more: that is what alternatives do.
+                    same in the same order (or one side has none), and no printed mark of a part says otherwise. The marks of
+                    the rows may add up to more: that is what alternatives do.
     part marks      no total is printed: then every single part must have its marks printed and equal to the database's.
                     (An essay's mark is the top of its table of levels, see _read_levels.)"""
     total = question.get("total_marks")
@@ -852,10 +852,14 @@ def judge(r: Region, question: dict) -> tuple:
     if sum(d.values()) != total:
         return False, "question parts do not add up to the question total"
     letters = [k for k in dict.fromkeys(_letter(k) for k in d) if k]
+    if len(set(r.letters)) != len(r.letters):
+        return False, "part letters start again"
     if letters and r.letters and letters != r.letters:
         if _joined(r, d) and r.total in (None, total) and not r.others:
             return True, "part marks, parts joined in the database"
         return False, f"part labels differ (scheme {r.letters}, question {letters})"
+    if r.letters and not letters and r.letters[0] not in ("(a)", "(i)"):
+        return False, f"part labels differ (scheme {r.letters}, question without parts)"      # the region misses its beginning
     fits = compare_parts(r, d, total)
     wrong = [k for k, v in fits.items() if v is False]
     if r.total is None and len(r.others) == 1 and len(letters) != 1:
@@ -863,8 +867,10 @@ def judge(r: Region, question: dict) -> tuple:
     if r.total == total:
         if wrong and letters:
             return False, f"marks of part {wrong[0]} differ"
+        if r.others and not all(fits.values()):
+            return False, f"marks differ (scheme total {r.others[0]} inside the question, question {total})"
         return True, "printed total" + ("" if all(fits.values()) else ", parts not all readable")
-    if all(fits.values()) and (letters == r.letters or not letters):
+    if all(fits.values()):
         return True, "part marks"
     if wrong:
         return False, f"marks differ (scheme {sum(t.value for g in r.groups if not g.alt for t in g.toks if t.kind == 'num')}, question {total}, no total printed)"
@@ -1013,6 +1019,23 @@ class Reader:
         yes, no = self._agrees
         return yes >= 2 * no
 
+    def _clean_start(self, r: Region) -> bool:
+        """For a question without parts only its number says where it starts, and a stray number in the label column of the question
+        before could look the same. So the question before must have ended: its own total stands in front of this number, or
+        its marks are all there."""
+        k = next(i for i, (_, q) in enumerate(self.numbers) if q == r.n)
+        if k == 0:
+            return True
+        before, start = self.numbers[k - 1][1], self.numbers[k][0]
+        if any(e.total is not None and e.sure for e in self.doc[max(0, self.numbers[k - 1][0]):start]):
+            return True
+        d = next((x for x in self.paper if C.question_no(x) == before), None)
+        if d is None:                                  # not in the database: the row above must at least close with a number
+            rows = [e for e in self.doc[self.numbers[k - 1][0]:start] if isinstance(e, Band) and e.toks]
+            return bool(rows) and rows[-1].toks[-1].kind == "num"
+        r0, _ = self.region(d)
+        return r0 is not None and judge(r0, d)[0]
+
     def cut(self, src, d: dict, layout_name: str, max_bytes: int, first_reason: str) -> tuple:
         """-> (accepted entry, "") or (None, reason)."""
         r, why = self.region(d)
@@ -1021,6 +1044,8 @@ class Reader:
         ok, why = judge(r, d)
         if not ok:
             return None, why
+        if len(r.letters) < 2 and not self._clean_start(r):
+            return None, "cannot tell where the question before ends"
         if not self.paper_agrees():
             return None, f"scheme looks like another paper's ({self._agrees[0]} totals agree, {self._agrees[1]} differ)"
         pages, segments, headers, cols = layout(r)
