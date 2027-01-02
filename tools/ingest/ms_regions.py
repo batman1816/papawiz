@@ -175,13 +175,14 @@ def parse_label(text: str):
         return None, "", False, ""
     if ALT_ONLY.match(t):                                       # "Way 2", "ALT", "OR": never a question number
         return None, "", not ALT_FIRST.match(t), ""
-    alt = False
+    alt = ahead = False
     m = ALT_BEFORE.match(t) or ALT_AFTER.search(t)
     if m:
-        alt, t = True, t[m.end():] if m.start() == 0 else t[:m.start()]
+        alt, ahead = True, m.start() == 0
+        t = t[m.end():] if ahead else t[:m.start()]
     q = None
     m = QNUM.match(t)
-    if m and not alt:
+    if m and not ahead:                                         # "Alt 2(a)": the second way, not question 2
         q, t = int(m.group(1)), t[m.end():]
     part = ""
     m = BARE.match(t)

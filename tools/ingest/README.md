@@ -139,9 +139,20 @@ with a reason (`marks differ`, `part labels differ`, `question not found in a ru
 between pages`, `label not readable`, ...). Content outside the crop is removed from the page, TrueType hinting and
 unused tables are stripped, so a crop is about 8 to 40 KB.
 
-Needs PyMuPDF and fontTools (free) in the interpreter, plus pdfplumber/pypdfium2 only for the other importer scripts:
+**Second reader (`ms_regions.py`).** Runs only for questions the first one turns down, so nothing it accepts changes. It reads each
+ruled table as strips between the rules that start at the left border and follows a question from its printed number to its
+printed total ("Total 5", "(5 marks)", "Total for question 3 = 12 marks"). That covers schemes that list other methods (the rows
+add up to more), notes under the scheme (left out), a small table per part with its own columns, part letters in a second column,
+tables without a header row, and essays (the top of the levels table is the mark). Accepted when the printed total and the part
+letters agree with the database and no printed part mark says otherwise; without a printed total every part must have its mark and
+agree. Question numbers only go up, so a number inside the scheme's text never starts a question. When the totals of the other
+questions don't fit, the file belongs to another paper and nothing is accepted. Where the tables of one question have different
+columns the heading is just "Mark scheme" and every table brings the board's own header row along.
 
-    python3 -m venv $S/ms_crops_venv && $S/ms_crops_venv/bin/pip install pymupdf fonttools requests
+Needs PyMuPDF and fontTools (free) in the interpreter, numpy for smaller pictures (without it they stay as they are), plus
+pdfplumber/pypdfium2 only for the other importer scripts:
+
+    python3 -m venv $S/ms_crops_venv && $S/ms_crops_venv/bin/pip install pymupdf fonttools requests numpy
     PY=$S/ms_crops_venv/bin/python
     $PY -I tools/ingest/ms_crops.py plan                                   # papers in scope
     $PY -I tools/ingest/ms_crops.py run --dry-run --sample 40 --out $S/ms_dry   # files + meta + coverage, no upload
@@ -163,4 +174,4 @@ Needs PyMuPDF and fontTools (free) in the interpreter, plus pdfplumber/pypdfium2
 - **Downloads:** mark schemes come through `fetch.py` (host check, 0.4 s gap, at most 2 at once) and are deleted after use
   (dry runs keep them in `ingest/ms_crops/pdf` so they can be repeated offline).
 - **New papers:** `run_all.sh` runs the same command after the ingest step (see `PAPAWIZ_MSCROPS_PY` there).
-- Tests: `$PY -I -m unittest discover -s tools/ingest/tests -p test_ms_crops.py`.
+- Tests: `$PY -I -m unittest discover -s tools/ingest/tests -p 'test_ms_*.py'`.

@@ -12,7 +12,9 @@ only READ, our own state is ms_crops_state.jsonl):
   2. the mark-scheme PDF (fetch.py, polite) -> ruled tables (PyMuPDF geometry),
   3. rows -> question numbers by the printed label ("2(b)(i)" is question 2, part "(b)(i)"),
   4. a question is accepted only when its part labels and marks agree with the database,
-  5. a small PDF per accepted question (content outside the crop removed, fonts subset).
+  5. what this reader turns down goes to a second one, ms_regions.py, that follows a question from its number to its
+     printed total (alternatives, notes, a table per part, essays with levels ...), with checks of its own,
+  6. a small PDF per accepted question (content outside the crop removed, fonts subset).
 
 Run with the interpreter that has PyMuPDF + fonttools (see README) and always with -I:
   python -I tools/ingest/ms_crops.py plan
@@ -44,7 +46,7 @@ SCRATCH = os.environ.get("PAPAWIZ_SCRATCH", "/tmp/claude-0/s/711542353282/scratc
 BUCKET = "question-assets"
 KIND = "mark_scheme_crop"
 STORAGE_LIMIT = 850 * 1000 * 1000
-CUT_PASS = 2                        # raise it when the cutting rules change, so --missing goes over the papers again
+CUT_PASS = 3                        # raise it when the cutting rules change, so --missing goes over the papers again
 MAX_CROP_BYTES = 1_500_000          # a single crop above this is skipped (should never happen)
 
 # ================================================================= 1. geometry of one page
