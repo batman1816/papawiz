@@ -31,8 +31,8 @@ type Props = {
  */
 export function MockRun({ name, session, mock, full, signInHref, onEnd, children }: Props) {
   const sync = useRef<Sync | null>(null);
-  /** When we last asked the server for its time, and if it answered. */
-  const asked = useRef({ at: -Infinity, ok: false });
+  /** When we last asked the server for its time, if it answered, and if that is still to come. */
+  const asked = useRef({ at: -Infinity, ok: false, waiting: false });
   const busy = useRef(false);
   const [left, setLeft] = useState(() => Math.max(0, Math.ceil((mock.end - mock.now) / 1000)));
   const [asking, setAsking] = useState(false);
@@ -44,8 +44,9 @@ export function MockRun({ name, session, mock, full, signInHref, onEnd, children
 
   /** Asks the server for the time. True: it answered and the mock still runs. */
   async function check(): Promise<boolean> {
-    asked.current = { at: performance.now(), ok: false };
+    asked.current = { at: performance.now(), ok: false, waiting: true };
     const answer = await checkMockAction(mock.id).catch(() => OFFLINE);
+    asked.current.waiting = false;
     if (!answer.ok) return false;
     if (answer.mock.ended) {
       onEnd(answer.mock); // finished in another tab
@@ -62,7 +63,8 @@ export function MockRun({ name, session, mock, full, signInHref, onEnd, children
     setSaving(true);
     // our own clock says it is over: make sure before it ends for good
     const early = reason === "time_up" && (await check()) && msLeft() > 0;
-    if (!early) {
+    if (early) setFailed(null); // and it isn't: that was this device's clock
+    else {
       const answer = await finishMockAction({ id: mock.id, reason }).catch(() => OFFLINE);
       if (answer.ok) return onEnd(answer.mock);
       setFailed({ reason, message: answer.message, signIn: answer.signIn });
@@ -74,7 +76,8 @@ export function MockRun({ name, session, mock, full, signInHref, onEnd, children
   const tick = useEffectEvent(() => {
     sync.current ??= { server: mock.now, date: Date.now(), perf: performance.now() };
     const wrong = !asked.current.ok || drifted(sync.current, Date.now(), performance.now());
-    if (wrong && performance.now() - asked.current.at > 5000) void check();
+    // one question at a time: they wait in line behind one that hangs, and "finish" would wait behind all of them
+    if (wrong && !asked.current.waiting && performance.now() - asked.current.at > 5000) void check();
     const ms = msLeft();
     setLeft(Math.max(0, Math.ceil(ms / 1000)));
     if (ms <= 0 && !failed) void end("time_up");
