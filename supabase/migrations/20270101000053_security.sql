@@ -1,4 +1,4 @@
--- NOT APPLIED YET: for the lead to check and run. The site works the same with and without it.
+-- Live since 2 January 2027. The site works the same with and without it.
 -- Undo: supabase/undo/20270101000053_security.sql. Tests: supabase/tests/21_security.sql.
 --
 -- Found on 1 January 2027 by attacking the live API as a visitor and as a free student.
