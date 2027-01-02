@@ -20,8 +20,8 @@ export function contentSecurityPolicy(nonce: string, dev = false): string {
     `media-src 'self' blob: ${supabase}`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",
-    // question pictures are small PDFs from our own storage, shown in an <object>
-    `object-src ${supabase}`,
+    // question pictures are small PDFs from our own /pic/ addresses, shown in an <object>
+    "object-src 'self'",
     "base-uri 'self'",
     // a Google sign-in posted before the page's scripts load is redirected on to these
     `form-action 'self' ${supabase} https://accounts.google.com`,

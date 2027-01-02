@@ -43,7 +43,7 @@ export function SubjectFinder({ subjects, initialQuery = "" }: { subjects: Subje
           </button>
         ))}
       </div>
-      <p role="status" className="sr-only">{shown.length} subjects</p>
+      <p role="status" className="sr-only">{shown.length} {shown.length === 1 ? "subject" : "subjects"}</p>
       {groups.length === 0 ? (
         <div className="mt-8 rounded-2xl bg-white/[0.04] px-5 py-8 text-center text-white/70">
           <p>no subject matches &ldquo;{query}&rdquo;.</p>

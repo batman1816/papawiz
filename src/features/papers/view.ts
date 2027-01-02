@@ -4,7 +4,7 @@ import { getCatalog } from "@/lib/public-data";
 import { findByVersion, loadPoolRows, loadQuestionTypes, loadTree, type TreeRow } from "@/features/generator/data";
 import type { EnginePoolRow } from "@/features/generator/pool";
 import { explainAll, type PlainShortfall } from "@/features/generator/shortfall";
-import { cropUrl } from "@/features/pdf/fetch";
+import { pictureHref } from "@/features/pictures/address";
 import { cropAsset, type RenderData } from "@/features/pdf/types";
 import type { Shortfall } from "@/services/exam-engine";
 import { toQuestion } from "@/features/aiq/parse";
@@ -128,7 +128,7 @@ export async function loadPaperView(supabase: SupabaseClient, id: string, userId
         topic: it.question_id ? topicTitle(poolById.get(it.question_id), nodes) : null,
         source: ai ? (ai.basedOn ? `AI-made, based on ${ai.basedOn}` : "AI-made") : sourceLabel(code, it.source, it.question_number),
         locked: it.locked,
-        cropUrl: asset ? cropUrl(asset.path) : null,
+        cropUrl: asset ? pictureHref(asset.path) : null,
       };
     }),
   };

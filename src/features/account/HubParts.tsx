@@ -1,3 +1,4 @@
+import { DownloadLink } from "@/components/ui/download-link";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
@@ -83,7 +84,7 @@ export function LatestPapers({ papers }: { papers: LatestPaper[] | null }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="latest-title" className={heading}>latest papers</h2>
         {papers && papers.length > 0 ? (
-          <Link href="/papers" className="inline-flex min-h-10 items-center text-sm font-semibold text-c6 underline underline-offset-4">see all my papers</Link>
+          <Link href="/papers" className="inline-flex min-h-11 items-center text-sm font-semibold text-c6 underline underline-offset-4">see all my papers</Link>
         ) : null}
       </div>
       {papers === null ? (
@@ -100,7 +101,7 @@ export function LatestPapers({ papers }: { papers: LatestPaper[] | null }) {
               </div>
               <div className="flex shrink-0 gap-2">
                 <ButtonLink href={`/papers/${p.id}`} variant="white" aria-label={`open ${p.title}`}>open</ButtonLink>
-                <a href={`/papers/${p.id}/pdf?copy=student&download=1`} className={buttonClass("secondary")} aria-label={`download ${p.title} as a PDF`}>download</a>
+                <DownloadLink href={`/papers/${p.id}/pdf?copy=student&download=1`} className={buttonClass("secondary")} aria-label={`download ${p.title} as a PDF`}>download</DownloadLink>
               </div>
             </li>
           ))}
@@ -142,7 +143,7 @@ export function AiHelpCard({ account }: { account: Account | null }) {
     <section id="ai" aria-labelledby="ai-title" className={cn(card, "scroll-mt-24")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="ai-title" className={heading}>AI help</h2>
-        <Link href="/ai" className="inline-flex min-h-10 items-center text-sm font-semibold text-c6 underline underline-offset-4">how it works</Link>
+        <Link href="/ai" className="inline-flex min-h-11 items-center text-sm font-semibold text-c6 underline underline-offset-4">how it works</Link>
       </div>
       <LinkList>
         {AI_TOOLS.map((t) => (

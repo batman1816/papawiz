@@ -1194,10 +1194,11 @@ def upload_accepted(db, acc: list, doc_id: str | None) -> list:
     return assets
 
 
-def wanted(dbq: list, have: set, redo: bool) -> list:
-    """The questions a run may cut: approved ones only (needs_review rows are often merged or misnumbered, so their
-    number cannot be trusted to point at the right scheme rows), and without a crop unless redo."""
-    return [d for d in dbq if d.get("status") == "approved" and (redo or d["id"] not in have)]
+def wanted(dbq: list, have: set, redo: bool, confirmed: frozenset = frozenset()) -> list:
+    """The questions a run may cut: approved ones (needs_review rows are often merged or misnumbered, so their number
+    cannot be trusted to point at the right scheme rows) and those whose number and marks were confirmed in the question
+    paper itself (--confirmed), without a crop unless redo."""
+    return [d for d in dbq if (d.get("status") == "approved" or d["id"] in confirmed) and (redo or d["id"] not in have)]
 
 
 def paper_todo(jobs: list, state: dict, redo: bool, missing: bool) -> list:
@@ -1244,6 +1245,9 @@ def main(argv=None) -> int:
     ap.add_argument("--redo", action="store_true", help="redo papers already done; existing mark-scheme crops are replaced")
     ap.add_argument("--missing", action="store_true", help="go over every paper again for questions that still have no crop "
                     "(after the cutting rules improve); --budget-mb then counts this pass only")
+    ap.add_argument("--confirmed", default=None, metavar="FILE",
+                    help="JSON list of [question id, exam paper id]: also cut for these unchecked questions, and only do their papers "
+                         "(tools/quality/confirm_numbers.py writes it). Use a --state of its own")
     ap.add_argument("--keep-pdfs", action="store_true", help="keep the downloaded mark schemes (default: kept in dry runs only)")
     ap.add_argument("--workers", type=int, default=2, help="downloads in flight (never more than 2)")
     ap.add_argument("--log-file", default=None)
@@ -1264,6 +1268,13 @@ def main(argv=None) -> int:
         jobs = [j for j in jobs if j["syllabus"] in set(a.syllabus)]
     if a.papers:
         jobs = [j for j in jobs if any(j["key"] == o or j["key"].startswith(o) for o in a.papers)]
+    confirmed: frozenset = frozenset()
+    if a.confirmed:
+        with open(a.confirmed) as f:
+            pairs = json.load(f)
+        confirmed = frozenset(q for q, _ in pairs)
+        papers = {p for _, p in pairs}
+        jobs = [j for j in jobs if j["exam_paper_id"] in papers]
     if a.sample:
         jobs = pick_sample(jobs, a.sample)
 
@@ -1361,7 +1372,7 @@ def main(argv=None) -> int:
                     os.makedirs(os.path.dirname(cache), exist_ok=True)
                     json.dump(dbq, open(cache, "w"))
             have = {d["id"] for d in dbq if any(x["kind"] == KIND for x in d.get("question_assets") or [])}
-            res = process_paper(path, wanted(dbq, have, a.redo), j["board"], types,
+            res = process_paper(path, wanted(dbq, have, a.redo, confirmed), j["board"], types,
                                 int(a.max_kb * 1000) if a.max_kb else MAX_CROP_BYTES)
             if err:
                 res["skipped"] = [(d, err) for d, _ in res["skipped"]]

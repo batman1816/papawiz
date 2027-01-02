@@ -11,7 +11,7 @@ describe("safeNext", () => {
   it("never leaves the site", () => {
     const bad = [
       "https://evil.com", "//evil.com", "/\\evil.com", "/\t/evil.com", "/\n/evil.com", "/\r\n//evil.com", "/.//evil.com",
-      "/..//evil.com", "javascript:alert(1)", "evil.com", " https://evil.com", "", `/${"a".repeat(3000)}`,
+      "/..//evil.com", "//", "///", "//#", "//@", "\u3000//", "javascript:alert(1)", "evil.com", " https://evil.com", "", `/${"a".repeat(3000)}`,
     ];
     for (const p of bad) expect(safeNext(p), JSON.stringify(p)).toBe("/generate");
   });

@@ -16,6 +16,17 @@ export const BROWSER_SECONDS_UNVERSIONED = 3600;
 /** `updateTag("library")` in the admin actions deletes the CDN copies that carry this tag. */
 export const PDF_CACHE_TAG = "library";
 
+/**
+ * The one address of a paper, or null when the request already uses it. The CDN keeps a copy per address, query and capital
+ * letters included, so without this every ?x=1, ?x=2 (or the ?fbclid= on a shared link) fetches the whole PDF from the
+ * store again. Next takes its own routing parameters out before a route sees the query, so this can't go in circles.
+ */
+export function pdfAddress(id: string, query: URLSearchParams): string | null {
+  const download = query.get("download") === "1" ? "download=1" : "";
+  if (id === id.toLowerCase() && query.toString() === download) return null;
+  return `/past-papers/file/${id.toLowerCase()}/pdf${download && `?${download}`}`;
+}
+
 /** A tag for exactly this answer, or null when the store gave nothing that changes with the file. */
 export function pdfEtag(version: string | null, ...parts: string[]): string | null {
   if (!version) return null;

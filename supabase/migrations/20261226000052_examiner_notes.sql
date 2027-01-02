@@ -1,4 +1,4 @@
--- NOT APPLIED YET: the owner has to say yes first. The site works the same without it.
+-- Live since 1 January 2027, with the owner's OK. The site works the same without it.
 -- Undo: supabase/undo/20261226000052_examiner_notes.sql
 --
 -- What the examiner report says about a question ("many candidates forgot the unit"), one short text per question.

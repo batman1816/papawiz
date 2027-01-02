@@ -23,7 +23,7 @@ export default async function PastPapersPage({ searchParams }: { searchParams: S
   const canAdd = user ? isStaff(await getAccount(), ["admin", "content_editor"]) : false;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-24 md:px-6">
+    <div className="mx-auto min-h-[70svh] w-full max-w-6xl px-4 pb-24 md:px-6">
       <Head
         label="past papers"
         color="var(--color-c1)"
@@ -37,7 +37,11 @@ export default async function PastPapersPage({ searchParams }: { searchParams: S
       {subjects === null ? (
         <Notice tone="danger" role="alert">we couldn&apos;t load the subjects just now. refresh in a minute.</Notice>
       ) : subjects.length === 0 ? (
-        <p role="status" className="max-w-2xl rounded-2xl bg-white/[0.04] px-5 py-8 text-lg text-white/75">no papers here yet. the original PDFs are being added.</p>
+        <div className="max-w-2xl rounded-2xl bg-white/[0.04] px-5 py-8 text-lg text-white/75">
+          <p role="status">no papers here yet. the original PDFs are being added.</p>
+          <p className="mt-2">you can still practise with real past-paper questions.</p>
+          <ButtonLink href="/generate" className="mt-5">make a paper</ButtonLink>
+        </div>
       ) : (
         <SubjectFinder subjects={subjects} initialQuery={first(sp.q)?.slice(0, 60) ?? ""} />
       )}

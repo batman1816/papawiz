@@ -1,3 +1,4 @@
+import { DownloadLink } from "@/components/ui/download-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
@@ -70,7 +71,7 @@ export default async function PapersPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <ButtonLink href={`/papers/${p.id}`} variant="white" aria-label={`open ${p.title}`}>open</ButtonLink>
-                  <a href={`/papers/${p.id}/pdf?copy=student&download=1`} className={buttonClass("secondary")} aria-label={`download ${p.title} as a PDF`}>download</a>
+                  <DownloadLink href={`/papers/${p.id}/pdf?copy=student&download=1`} className={buttonClass("secondary")} aria-label={`download ${p.title} as a PDF`}>download</DownloadLink>
                   <PaperListActions id={p.id} title={p.title} />
                 </div>
               </li>

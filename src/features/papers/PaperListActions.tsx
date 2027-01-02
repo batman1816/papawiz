@@ -1,8 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deletePaper, duplicatePaper } from "./actions";
+
+const OFFLINE = "couldn't reach papawiz. check your internet and try again.";
 
 /** Duplicate and delete (with a confirm step) for one paper. */
 export function PaperListActions({ id, title }: { id: string; title: string }) {
@@ -10,7 +12,7 @@ export function PaperListActions({ id, title }: { id: string; title: string }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const btn = "rounded-full px-3.5 py-2 text-sm font-semibold transition-colors disabled:opacity-50";
+  const btn = "min-h-11 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors disabled:opacity-50";
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -23,10 +25,16 @@ export function PaperListActions({ id, title }: { id: string; title: string }) {
             className={`${btn} bg-[var(--color-c3)] text-black`}
             onClick={() =>
               start(async () => {
-                const res = await deletePaper(id);
-                if (!res.ok) setError(res.message ?? "couldn't delete it.");
-                setConfirming(false);
-                router.refresh();
+                setError(null);
+                try {
+                  const res = await deletePaper(id);
+                  if (!res.ok) setError(res.message ?? "couldn't delete it.");
+                  setConfirming(false);
+                  router.refresh();
+                } catch (e) {
+                  unstable_rethrow(e);
+                  setError(OFFLINE);
+                }
               })
             }
           >
@@ -44,8 +52,14 @@ export function PaperListActions({ id, title }: { id: string; title: string }) {
             className={`${btn} border border-white/15 text-white/80 hover:border-white/40`}
             onClick={() =>
               start(async () => {
-                const res = await duplicatePaper(id);
-                if (res && !res.ok) setError(res.message);
+                setError(null);
+                try {
+                  const res = await duplicatePaper(id);
+                  if (res && !res.ok) setError(res.message);
+                } catch (e) {
+                  unstable_rethrow(e);
+                  setError(OFFLINE);
+                }
               })
             }
           >
