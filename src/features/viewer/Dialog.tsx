@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 type Props = {
   open: boolean;
   /** Escape, a click beside it or a button. Left out, only the buttons inside can answer it. */
   onClose?: () => void;
+  /** Closed, and the button that opened it is gone: where does the keyboard go? */
+  onFocusLost?: () => void;
   /** The id of its title. */
   labelledBy: string;
   className?: string;
@@ -14,12 +16,17 @@ type Props = {
 };
 
 /** A window in the middle, over everything. The browser keeps the focus inside and the page behind it dead. */
-export function Dialog({ open, onClose, labelledBy, className, children }: Props) {
+export function Dialog({ open, onClose, onFocusLost, labelledBy, className, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const was = useRef(false);
+  const focusLost = useEffectEvent(() => onFocusLost?.());
   useEffect(() => {
     const dialog = ref.current!;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
+    // the browser gives the focus back by itself, when there is something to give it to
+    if (!open && was.current && document.activeElement === document.body) focusLost();
+    was.current = open;
   }, [open]);
 
   return (

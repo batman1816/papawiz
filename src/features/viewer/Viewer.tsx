@@ -202,7 +202,7 @@ export function Viewer({ paper, startPage }: { paper: ViewerPaper; /** From the 
         />
       )}
       {exam ? (
-        <Dialog open={mockWindow !== null} onClose={() => setMockWindow(null)} labelledBy="mock-title">
+        <Dialog open={mockWindow !== null} onClose={() => setMockWindow(null)} onFocusLost={() => (open ? schemePane : paperPane).current?.focus()} labelledBy="mock-title">
           {mockWindow?.show === "result" && last ? (
             <MockResult
               key={last.id} mock={last} paper={paper} done={me.done} signInHref={signInHref} onMarked={setLast} onDone={() => save({ done: !me.done })} onClose={() => setMockWindow(null)}

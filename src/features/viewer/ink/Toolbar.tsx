@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { cn } from "@/lib/cn";
 import { Icon, type IconName } from "../icons";
 import { SHAPES } from "./marks";
@@ -42,7 +42,15 @@ export function Toolbar({ ink, store, side, page, onDownload, making, split }: P
   const grab = useRef<{ x: number; y: number } | null>(null);
   const [word, says] = STATUS[ink.state.status];
 
-  useEffect(() => pill.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus({ preventScroll: true }), []);
+  // the keyboard comes to the tools, and goes back to where it was when they close
+  useLayoutEffect(() => {
+    const own = pill.current!;
+    const before = document.activeElement;
+    own.querySelector<HTMLElement>("[aria-pressed=true]")?.focus({ preventScroll: true });
+    return () => {
+      if (own.contains(document.activeElement) && before instanceof HTMLElement) before.focus({ preventScroll: true });
+    };
+  }, []);
 
   function put(x: number, y: number) {
     const { offsetWidth: width, offsetHeight: height, offsetParent: room } = pill.current!;
