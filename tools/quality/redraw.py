@@ -29,6 +29,7 @@ from PIL import Image  # noqa: E402
 
 import crop  # noqa: E402
 import lost_ink  # noqa: E402
+from page_edges import FOOT  # noqa: E402
 import segment  # noqa: E402
 
 MEANT = re.compile(r"^\W*(?:question\s+\d{1,2}(?:\s+continued)?|continued.*|\d{1,3}|(?:this is )?the end of.*|.*(?:©|turn over|ucles|pearson|do not write|blank page).*)\W*$", re.I)
@@ -65,14 +66,21 @@ THREE = re.compile(r"for each of the questions in this section, one or more of t
 KEY_AGAIN = re.compile(r"should be selected on the basis of", re.I)
 SOURCE = re.compile(r"^source material for (?:section [a-z] )?question (\d)", re.I)
 MARK = re.compile(r"\[\s*(?:total\s*(?:marks?)?\s*:?\s*)?\d{1,3}\s*(?:marks?)?\s*\]", re.I)
-DATA = re.compile(r"^\W*(?:important values,? constants|notes for use in qualitative analysis|qualitative analysis\s+notes|the periodic table of(?: the)? elements)", re.I)
+DATA = re.compile(r"^\W*(?:important values,? constants|notes for use in qualitative analysis|qualitative analysis\s+notes|the periodic table of(?: the)? elements|blank page$|permission to reproduce items)", re.I)
 TAIL = re.compile(DATA.pattern + r"|^(?:(?:organisational|consumer|health|clinical) psychology$|psychology and (?:abnormality|consumer behaviour|health|organisations)$|"
                   r"the boundaries and names shown|questions? \d+(?: and \d+)? (?:is|are|starts?|begins?|appears?)\b.*\bpage|\[?turn to page \d|from paragraphs? \d+$|"
-                  r"(?:narrative|descriptive|argumentative|discursive) writing$|choose two of questions|idioms, proverbs|sentence transformation|section [a-e]\b.{0,60}$)", re.I)
+                  r"(?:narrative|descriptive|argumentative|discursive) writing$|choose two of questions|idioms, proverbs|sentence transformation|section [a-e]\b.{0,60}$|(?:either|or)$)", re.I)
+PEARSON = re.compile(r"\(?\s*total\s+for\s+question\s+(\d{1,2})\s*(?:=|is|:)?\s*\d{1,3}\s*marks?", re.I)
+ON_PAGE = re.compile(r"appears? on page \d+\W*$", re.I)
+
+
+LINES: dict = {}
 
 
 def lines_on(doc, pno: int) -> list:
     """[(x0, y0, x1, y1, words)] of a page, from the top, in points from its top left corner."""
+    if (id(doc), pno) in LINES:
+        return LINES[id(doc), pno]
     page = doc[pno - 1]
     h, tp, out = page.get_mediabox()[3], page.get_textpage(), []
     for k in range(tp.count_rects()):
@@ -81,7 +89,13 @@ def lines_on(doc, pno: int) -> list:
         if t:
             out.append((a, h - d, c, h - b, t))
     tp.close()
-    return sorted(out, key=lambda r: (round(r[1] / 3), r[0]))
+    LINES[id(doc), pno] = sorted(out, key=lambda r: (round(r[1] / 3), r[0]))
+    return LINES[id(doc), pno]
+
+
+def inside(doc, pno: int, box: list) -> str:
+    """The lines that are whole inside the box (the top of a tall fraction of the next question is not)."""
+    return "\n".join(q[4] for q in lines_on(doc, pno) if q[1] >= box[1] - 2.5 and q[3] <= box[3] + 2.5 and q[2] > box[0] and q[0] < box[2])
 
 
 def shared_blocks(doc, rows: list, said: list) -> list:
@@ -90,7 +104,8 @@ def shared_blocks(doc, rows: list, said: list) -> list:
     number = {int(r[6]): r for r in rows if str(r[6]).isdigit()}
 
     def add(a: int, b: int, pno: int, top: float, bottom: float, where: str, x1: float) -> None:
-        inside = [q for q in lines_on(doc, pno) if q[0] > 40 and q[1] >= top - 1 and q[3] <= bottom + 2]
+        # tall thin "lines" are turned text in the margin
+        inside = [q for q in lines_on(doc, pno) if q[0] > 40 and q[1] >= top - 1 and q[3] <= bottom + 2 and q[3] - q[1] < 40]
         if inside and bottom - top > 12:
             out.append({"first": a, "last": b, "page": pno, "where": where, "box": [round(min(q[0] for q in inside) - 4, 2), round(top, 2), x1, round(bottom, 2)]})
 
@@ -108,17 +123,74 @@ def shared_blocks(doc, rows: list, said: list) -> list:
                 first = number[min(below)]
                 add(min(below), max(number), pno, at[1] - 3, first[2][0][1][1], "before", first[2][0][1][2])
     if re.search(r"/9084_[msw]\d\d_qp_2", rows[0][4]):
-        for pno in range(1, len(doc) + 1):
-            here = lines_on(doc, pno)
-            at = next((q for q in here if SOURCE.search(q[4])), None)
-            if at:
+        starts = {r[2][0][0] for r in rows}
+        for first in range(1, len(doc) + 1):
+            at = next((q for q in lines_on(doc, first) if SOURCE.search(q[4])), None)
+            pno, top = first, at[1] if at else 0
+            while at:
+                here = [q for q in lines_on(doc, pno) if q[1] >= top - 1 and q[3] < 800 and not FOOT.search(q[4])]
+                while here and ON_PAGE.search(here[-1][4]):
+                    here.pop()
                 n = int(SOURCE.search(at[4])[1])
-                add(n, n, pno, at[1] - 3, max(q[3] for q in here if q[3] < 785) + 4, "after", 552)
+                add(n, n, pno, top - 3, max(q[3] for q in here) + 4, "after", 552)
+                pno += 1
+                body = [q for q in lines_on(doc, pno) if q[1] > 50] if pno <= len(doc) and pno not in starts else []
+                if not body or re.match(r"blank page|question \d+ (?:appears|is|starts)|source material|permission", body[0][4], re.I):
+                    break
+                top = body[0][1]
+    return out
+
+
+CASE = re.compile(r"/(0455|2281)_[msw]\d\d_qp_2|/(9609)_[msw]\d\d_qp_4")
+PEARSON_LEADS = re.compile(r"/(?:Business|Commerce|Economics|Information%20and%20Communication%20Technology)/")
+ORDERS = re.compile(r"^(?:section [a-e]\b.{0,40}$|answer$|all$|both$|one$|parts?\b.{0,80}$|questions?\.?$|answers? (?:a )?(?:all|both|this|the|question)\b|read the (?:source material|following extract)|write your answers?|some questions must|"
+                    r"if you change|mind about an|with a cross|.{0,40}put a line through|and then mark|refer to the source|(?:do )?not write in this|you are advised|\W*$)", re.I)
+
+
+def lead_in(doc, rows: list, r: list) -> list:
+    """[[page, box]]: the source, case study or extract that is printed above (or on the pages before) the question's number."""
+    first, box, src = r[2][0]
+    case = CASE.search(r[4])
+    n = int(r[6]) if str(r[6]).isdigit() else 0
+    out = []
+
+    def block(pno: int, lines: list, x0: float, x1: float, bottom: float | None = None) -> None:
+        if len(re.findall(r"[^\W\d_]{3,}", " ".join(q[4] for q in lines))) >= 4:
+            out.append([pno, [round(x0, 2), round(min(q[1] for q in lines) - 4, 2), x1, round(bottom or max(q[3] for q in lines) + 4, 2)]])
+
+    if src or not n:
+        return out
+    if case:
+        if case[1] and n != 1:
+            return out
+        one = next((x for x in rows if str(x[6]) == "1"), None)
+        if not one:
+            return out
+        last, top = one[2][0][0], one[2][0][1][1]
+        for pno in range(2, last + 1):
+            here = [q for q in lines_on(doc, pno) if q[1] > 55 and q[3] < 798 and q[0] < 552 and not FOOT.search(q[4]) and (pno < last or q[3] <= top + 3)]
+            orders = [k for k, q in enumerate(here) if ORDERS.search(q[4])]
+            while orders and orders[0] == 0:                   # "Section A", "Read the source material ..." at the start
+                here, orders = here[1:], [k - 1 for k in orders[1:]]
+            if pno == last and orders:                         # "Answer all parts of Question 1." at the end
+                here = [q for q in here if q[3] <= here[orders[-1]][1] + 2 and not ORDERS.search(q[4])]
+            if here:
+                block(pno, here, 45.6, 552)
+        return out
+    if PEARSON_LEADS.search(r[4]) or "/Mathematics/" in r[4]:
+        here = [q for q in lines_on(doc, first) if q[1] > 60 and q[3] <= box[1] + 3 and q[0] > box[0] - 25 and q[0] < box[2] and q[3] - q[1] < 40]
+        ends = [k for k, q in enumerate(here) if PEARSON.search(q[4]) or ORDERS.search(q[4]) or re.search(r"^total for section", q[4], re.I)]
+        here = here[ends[-1] + 1:] if ends else here
+        if "/Mathematics/" in r[4] and not (here and re.match(r"\[\s*in this question", here[0][4], re.I)):
+            return out
+        if here:
+            block(first, here, min(box[0], *(q[0] - 4 for q in here)), box[2], box[1])
     return out
 
 
 def one_plan(job: tuple) -> list:
     path, rows, lost, edges, shared, tails = job
+    LINES.clear()
     doc, out = pdfium.PdfDocument(path), []
     blocks = shared_blocks(doc, rows, shared.get(rows[0][4], []))
     for r in rows:
@@ -139,10 +211,14 @@ def one_plan(job: tuple) -> list:
         for i, x0, y0, x1, y1, what in edges.get(r[0], []):
             if what == "barcode" and r[2][i][1][1] + y0 < 60:
                 trim(i, lo=y1 + 4)
-            elif r[2][i][1][1] + y0 > 780:
-                trim(i, hi=y0 - 2)                # a page number beside the barcode goes with it
+            elif r[2][i][1][1] + y0 > 780:         # a page number beside the barcode goes with it
+                pno, own, _ = r[2][i]
+                rest = [q for q in lines_on(doc, pno) if q[3] > own[1] + y0 and q[1] < own[3] and own[0] < q[2] and q[0] < own[2] and re.search(r"[^\W\d_]{3,}", q[4]) and not FOOT.search(q[4])]
+                if not rest:
+                    trim(i, hi=y0 - 2)
         before = [b for b in blocks if b["where"] == "before" and b["first"] <= n <= b["last"]]
         after = [b for b in blocks if b["where"] == "after" and b["first"] == n]
+        lead = [] if before else lead_in(doc, rows, r)
         for i, (pno, own, src) in enumerate(r[2]):
             for b in blocks:                      # the same words in the picture of the question above, or cut short in its own
                 if not src and b["page"] == pno and own[3] > b["box"][1] + 2 and own[1] < b["box"][3] - 2:
@@ -153,27 +229,31 @@ def one_plan(job: tuple) -> list:
             if i and not src and before and KEY_AGAIN.search(words_in(doc, pno, own)):
                 drop.append(i)
         if r[0] in tails:
-            end = tail_of(doc, r[2])
+            end = tail_of(doc, r[2], n if '/CAIE/' not in r[4] else None)
             if end:
                 trim(end[0], hi=end[1])
                 drop += [i for i in range(end[0] + 1, len(r[2])) if not r[2][i][2]]
         for i, (pno, box, src) in enumerate(r[2]):
             lo, hi = cut.get(i, [0, box[3] - box[1]])
-            if not src and i > 0 and hi - lo < 45 and not WORDS.search(words_in(doc, pno, [box[0], box[1] + lo, box[2], box[1] + hi]) if hi > lo else ""):
+            if not src and i > 0 and hi - lo < 45 and not (hi > lo and WORDS.search(inside(doc, pno, [box[0], box[1] + lo, box[2], box[1] + hi]))):
                 drop.append(i)
         for i in set(drop):
             cut.pop(i, None)
-        if add or cut or drop or before or after:
+        if add or cut or drop or before or after or lead:
             out.append({"id": r[0], "asset": r[7], "status": r[5], "add": add, "cut": cut, "drop": sorted(set(drop)),
-                        "before": [[b["page"], b["box"]] for b in before], "after": [[b["page"], b["box"]] for b in after]})
+                        "before": [[b["page"], b["box"]] for b in before] + lead, "after": [[b["page"], b["box"]] for b in after]})
     doc.close()
     return out
 
 
-def tail_of(doc, pieces: list) -> tuple | None:
-    """(piece, height in it) where the question ends and something for the next one begins."""
+def tail_of(doc, pieces: list, pearson: int | None) -> tuple | None:
+    """(piece, height in it) where the question ends and something for the next one begins. pearson: the number of a Pearson question."""
     flat = [(i, q) for i, (pno, box, src) in enumerate(pieces) if not src for q in lines_on(doc, pno)
             if q[1] >= box[1] - 2 and q[3] <= box[3] + 3 and q[2] > box[0] and q[0] < box[2]]
+    if pearson is not None:
+        end = next(((i, q[3]) for i, q in flat if (m := PEARSON.search(q[4])) and int(m[1]) == pearson), None)
+        below = [q for i, q in flat if end and (i > end[0] or i == end[0] and q[1] > end[1] - 2)]
+        return (end[0], round(end[1] - pieces[end[0]][1][1] + 3, 1)) if below else None
     marks = [k for k, (_, q) in enumerate(flat) if MARK.search(q[4])]
     for k, (i, q) in enumerate(flat):
         if (marks and k > marks[-1] and TAIL.search(q[4])) or (not marks and k > 2 and (DATA.search(q[4]) or re.search(r"^questions? \d+.* page\.?$", q[4], re.I))):
@@ -184,11 +264,18 @@ def tail_of(doc, pieces: list) -> tuple | None:
 def cmd_tails(work: str, *texts: str) -> None:
     """Which questions have words after their last mark that look like the start of something else. texts: text.jsonl files."""
     ids = set()
+    with open(f"{work}/rows.json") as f:
+        pearson = {r[0]: str(r[6]) for r in json.load(f) if "/CAIE/" not in r[4]}
     for path in texts:
         with open(path) as f:
             for line in f:
                 for qid, segs in json.loads(line)["q"].items():
                     text = "\n".join(segs)
+                    if qid in pearson:
+                        end = next((m for m in PEARSON.finditer(text) if m[1] == pearson[qid]), None)
+                        if end and re.search(r"[^\W\d_]{3,}|\.{5,}", text[end.end():]):
+                            ids.add(qid)
+                        continue
                     marks = list(MARK.finditer(text))
                     if any((TAIL if marks else DATA).search(" ".join(ln.split())) or re.search(r"^\s*questions? \d+.* page", ln, re.I) for ln in text[marks[-1].end() if marks else 0:].splitlines()):
                         ids.add(qid)
@@ -216,7 +303,7 @@ def cmd_plan(work: str, *folders: str) -> None:
     with open(f"{work}/tails.json") as f:
         tails = set(json.load(f))
     with open(f"{work}/rows.json") as f:
-        low = {r[0] for r in json.load(f) if any(i and not s[2] and s[1][3] - s[1][1] < 45 for i, s in enumerate(r[2])) or r[4] in shared or re.search(r"/9701_[msw]\d\d_qp_1|/9084_[msw]\d\d_qp_2", r[4])} | tails
+        low = {r[0] for r in json.load(f) if any(i and not s[2] and s[1][3] - s[1][1] < 45 for i, s in enumerate(r[2])) or r[4] in shared or re.search(r"/9701_[msw]\d\d_qp_1|/9084_[msw]\d\d_qp_2", r[4]) or CASE.search(r[4]) or PEARSON_LEADS.search(r[4]) or "/Mathematics/" in r[4]} | tails
     with ProcessPoolExecutor(2) as pool:
         out = [x for part in pool.map(one_plan, jobs_for(work, folders, set(lost) | set(edges) | low, lost, edges, shared, tails), chunksize=4) for x in part]
     with open(f"{work}/plan.json", "w") as f:

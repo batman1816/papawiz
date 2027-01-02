@@ -38,12 +38,7 @@ Supabase project `bkzlyvhtwaxnmmfhowzk`; no personal data in external requests).
   Run it once more after the import so new papers get their rows.
 
 ## Next
-1. Merge `claude/msquality` (more real mark scheme rows, cleaner text fallback; WIP) and `claude/edxcrops` (Edexcel pictures
-   still print the original "Total for Question N" line; long empty answer areas in worksheets).
-2. Owner: go through `/admin/review` (thousands of doubtful questions wait there on purpose), SMTP sender, leaked-password
-   protection, payment details and prices in /admin/settings, permission emails to the boards (`docs/permission-requests.md`)
-   before charging anyone.
-3. Small gaps: contact form has only a global rate limit; asking for more AI questions than the AI returns still charges in full.
+See the last section of this file.
 
 ## Key decisions (full list: docs/decisions.md D-110..D-119)
 Free tiers only · Gen Z look everywhere · sign in to build papers · one Premium plan paid manually
@@ -155,3 +150,33 @@ The easier site is LIVE (plan: `docs/easy-plan.md`). The site before it: branch 
     were never tried. At the rate of the checked ones about 1,600 would pass. Worst: YMA01 27%, 4ET1 and YPS01 0%, those layouts need new rules.
     Storage: 764.5 MB used of our own 850 MB stop, a mark scheme picture is about 21 KB.
   - Needs the owner: the Drive link, an OK for the notes table, an OK before clean questions go live.
+
+## PAUSED by the owner, 2 Jan 2027, 12:50 UTC. Start again only when the owner says so.
+**Live and healthy:** commit `4b9f18a` (= `main`). Nothing of the work below is live yet, and no question was changed.
+
+**Branches (all pushed):** `claude/final` = the lead's work, ahead of main. Helpers, stopped in the middle, all merge into `claude/final`:
+`claude/fscheme` (real Pearson mark schemes, 7 commits + WIP; it was looking at a sign drawn as line art that gets cut in half),
+`claude/fviewer` (paper viewer tested and fixed, 6 commits, nothing open), `claude/fgaps` (missing questions of the bank, 4 commits + WIP
+in `tools/ingest/repair.py`; brings migration 056).
+
+**Picture repair** (`tools/quality/redraw.py`, `lost_ink.py`, `page_edges.py`, `shared_stems.py`; results in `tools/quality/data/`):
+4,152 pictures planned, drawn and checked on a sample, NOT applied. It adds lost labels, shared texts ("Questions 9 and 10 refer to"), the
+key of chemistry questions 31 to 40, law and economics sources, business case studies, commerce extracts; it cuts data sheets and headings
+of the next section. Order to go on:
+1. Inserts: 1123 P2 (q1-2 need passage 1, later ones passage 2), 9609 Feb 2022 P3 q1,3,4,5 and 0450 Feb 2021 P2 q1-3 (insert is
+   `0450_m21_in_22.pdf`) lack their insert pages; draw them as further blocks from the insert (meta `"doc": "in"`), drop the blank-page scraps.
+2. 0455 Nov 2024 P22 q1 has a table removed by the board; 2281 Nov 2024 P22 q1 is the same question with the table: use its pages.
+3. Back to "unchecked" (save the list in app_settings `restore.*` first), because the board removed the content: 9708 w22 42 q1, 9708 m23 22 q1,
+   9708 w23 42 q1, 7094 s23 02 q2, 8291 s24 22 q3, 0455 and 2281 s21 22 q1, 1123 s22 22 q8, 1123 w22 22 q8-9, 1123 s23 22 q3-9.
+4. WFM01 Jan 2025 q8 (18 marks) also held q9: after the cut set its own total.
+5. `redraw.py draw`, look at sheets, `apply <work> approved` for what needs it now (ink, shared texts, sources, wrong endings: about 300
+   pictures; barcodes and footers are already taken off when a PDF is made), the rest goes into the Drive packs.
+6. When several questions of one paper share a source or insert, print it once (`src/features/pdf/render.ts`).
+Then: dump and sort the unchecked questions again, look at a fresh sample, accept the clean ones (none accepted so far).
+
+**Papers for the Drive:** 10,000 of 10,380 files of 2021-2026 downloaded to the scratchpad (3.2 GB); reports and 2000-2020 not yet.
+`collect.py fetch` goes on where it stopped; after a lost container it starts again from `list.json`. Nothing was uploaded.
+**Waiting for the owner:** a new free Google account for PapaWiz, the script from `papawiz-upload-door.txt` pasted there, and its link.
+British Student Room can't be used automatically (bot check, and its terms forbid bulk downloads); Automate Papers was used as a list only.
+Still to do at the end: trash the test folder "PapaWiz (temporary)" in the owner's Drive, deploy `sync-drive` (4 files), report with the dummy list.
+
