@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { bitmapWidth, type Box } from "./geometry";
+import { bitmapWidth, PHONE_PIXELS, type Box } from "./geometry";
 import type { OpenDocument } from "./document";
 import styles from "./text-layer.module.css";
 
-/** iPhones refuse canvases over 16.7 million pixels and run out of memory with a few of that size. */
-const maxPixels = () => (matchMedia("(pointer: coarse)").matches ? 8_000_000 : 16_000_000);
+const maxPixels = () => (matchMedia("(pointer: coarse)").matches ? PHONE_PIXELS : 2 * PHONE_PIXELS);
 /** A resize or zoom has settled when nothing changed for this long. Until then the old bitmap is stretched. */
 const SETTLE_MS = 150;
 
@@ -54,6 +53,7 @@ export function PdfPage({ doc: { pdf, TextLayer, queue }, index, box, pixelRatio
         const drawing = page.render({ canvas, viewport });
         stop = () => drawing.cancel();
         await drawing.promise;
+        page.cleanup(); // its decoded pictures, up to 139 MB for one old scan. Drawing the page again decodes them again
         const old = picture.current?.querySelector("canvas");
         picture.current?.replaceChildren(canvas);
         if (old) release(old);

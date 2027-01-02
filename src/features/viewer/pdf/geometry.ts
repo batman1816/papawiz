@@ -108,7 +108,10 @@ export function scrollFor(layout: Layout, anchor: Anchor, pane: Size): Scroll {
   return { left: box.left + anchor.fx * box.width - anchor.x * pane.width, top: box.top + anchor.fy * box.height - y };
 }
 
-/** Bitmap width for a page: sharp for the screen, but never more than `maxPixels` in all (iPhones drop bigger canvases). */
+/** Pixels of one page on a phone. iPhones refuse canvases over 16.7 million and run out of memory with a few of that size. */
+export const PHONE_PIXELS = 8_000_000;
+
+/** Bitmap width for a page: sharp for the screen, but never more than `maxPixels` in all. */
 export function bitmapWidth(box: Size, pixelRatio: number, maxPixels: number): number {
   return Math.floor(box.width * Math.min(pixelRatio, Math.sqrt(maxPixels / (box.width * box.height))));
 }
