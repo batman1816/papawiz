@@ -752,6 +752,7 @@ def build_pdf(src, pages: list) -> bytes:
     tmp = pymupdf.open()                                   # one working copy for all pages: what they share is stored once
     for i, pno in enumerate(order):
         tmp.insert_pdf(src, from_page=pno, to_page=pno, links=0, annots=0, widgets=0, final=i == len(order) - 1)
+        pin_pens(tmp, tmp[i])
         pg = tmp[i]
         W, H = pg.rect.width, pg.rect.height
         y = 0.0
@@ -787,6 +788,59 @@ def build_pdf(src, pages: list) -> bytes:
     data = out.tobytes(garbage=4, deflate=True, deflate_fonts=True, use_objstms=1)
     out.close()
     return data
+
+
+COMMAND = re.compile(rb"\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)|<<|>>|<[0-9A-Fa-f\s]*>|%[^\r\n]*|/[^\s/<>\[\]()]*|[-+]?[\d.]+|[A-Za-z'\"]"
+                     rb"[A-Za-z0-9*'\"]*|[\[\]]", re.S)
+
+
+def pin_pens(doc, page) -> None:
+    """Letters drawn with a pen (stroked: the pieces of tall brackets in formulas) keep their pen width. Removing text from a page
+    rewrites its drawing commands, and the PDF library then forgets the width set for such letters: they come out as black
+    blobs. Written as a graphics state ("/PwPen0 gs") it survives."""
+    streams = [(page.xref, page.read_contents(), 1.0)]
+    streams += [(x[0], doc.xref_stream(x[0]) or b"", None) for x in page.get_xobjects() if doc.xref_get_key(x[0], "Subtype")[1] == "/Form"]
+    done = set()
+    for owner, s, pen in streams:
+        if owner in done or not re.search(rb"[12]\s+Tr\b", s) or re.search(rb"\bBI\b.*\bID\b", s, re.S):
+            continue
+        done.add(owner)
+        pens, stack, out, last, num = [], [], [], 0, None
+        for m in COMMAND.finditer(s):
+            t = m.group(0)
+            if t[:1] in b"-+.0123456789":
+                num = (m.start(), t)
+            elif t == b"w" and num:
+                pen = float(num[1])
+            elif t == b"q":
+                stack.append(pen)
+            elif t == b"Q" and stack:
+                pen = stack.pop()
+            elif t == b"Tr" and num and num[1] in (b"1", b"2") and pen is not None:
+                if pen not in pens:
+                    pens.append(pen)
+                out += [s[last:num[0]], b"/PwPen%d gs " % pens.index(pen)]
+                last = num[0]
+        if not pens:
+            continue
+        new = b"".join(out) + s[last:]
+        if owner == page.xref:
+            first = page.get_contents()[0]
+            doc.update_stream(first, new)
+            page.set_contents(first)
+        else:
+            doc.update_stream(owner, new)
+        for i, v in enumerate(pens):
+            x, path = owner, "Resources/"
+            k = doc.xref_get_key(x, "Resources")
+            if k[0] == "xref":
+                x, path = int(k[1].split()[0]), ""
+            g = doc.xref_get_key(x, path + "ExtGState")
+            if g[0] == "xref":
+                x, path = int(g[1].split()[0]), ""
+            else:
+                path += "ExtGState/"
+            doc.xref_set_key(x, f"{path}PwPen{i}", f"<</LW {v:g}>>")
 
 
 SAME_LOOK = 2.0             # mean difference per pixel (0..255) that nobody can see

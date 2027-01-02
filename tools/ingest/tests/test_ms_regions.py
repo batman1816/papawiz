@@ -249,6 +249,20 @@ class Judge(Case):
 
 
 class Cleaning(Case):
+    def test_stroked_letters_keep_their_pen(self):
+        p = self.page()
+        y = table(p, 60, [HEAD, (60, ("1", "answer", "B1")), (16, ("", "", "Total 1"))])
+        table(p, y + 20, [HEAD, (30, ("2", "other", "B1")), (16, ("", "", "Total 1"))])
+        p.draw_line((10, 700), (20, 700), width=9)                          # a thick pen further down the page
+        x = p.get_contents()[-1]
+        name = p.insert_font("helv")
+        self.assertTrue(name)
+        self.doc.update_stream(x, self.doc.xref_stream(x) + b"\n9 w 0 0 m 5 5 l S 0.3 w q BT /helv 20 Tf 1 0 0 1 200 720 Tm 2 Tr (OO) Tj ET Q")
+        acc, skip = self.cut(question(1, 1), question(2, 1))
+        pens = [s["linewidth"] for pg in pymupdf.open(stream=acc["1"]["pdf"]) for s in pg.get_texttrace() if s["type"] == 1]
+        self.assertTrue(pens, skip)
+        self.assertLess(max(pens), 0.5)
+
     def test_a_cut_photo_does_not_blow_up(self):
         import random
         rnd = random.Random(1)
