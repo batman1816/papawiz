@@ -20,13 +20,17 @@ import json
 import multiprocessing as mp
 import os
 import re
+import shutil
 import sys
+import threading
+import urllib.parse
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ingest  # noqa: E402
 import manifest  # noqa: E402
+from fetch import cached_ok  # noqa: E402
 
 SAME_CUT = 0.9          # share of the two pictures' heights that must lie on each other
 SAME_TEXT = 0.9         # a decoded text less like the stored one than this replaces it
@@ -232,18 +236,31 @@ def _build(job: dict, paths: dict) -> dict:
         return {"status": "error", "reason": f"{type(e).__name__}: {e}"[:300]}
 
 
-def build_all(jobs: list, out: str, pdf_dir: str, workers: int, log) -> None:
+def from_mirror(mirror: str | None, url: str, to: str) -> None:
+    """Puts the file of a local copy of the index (same folders as on the site) where the fetcher looks first."""
+    if not mirror or os.path.exists(to):
+        return
+    parts = urllib.parse.unquote(urllib.parse.urlsplit(url).path).lstrip("/").split("/")
+    local = os.path.join(mirror, *parts)
+    if ".." not in parts and os.path.isfile(local) and cached_ok(local):
+        shutil.copyfile(local, to)
+
+
+def build_all(jobs: list, out: str, pdf_dir: str, workers: int, log, mirror: str | None = None) -> None:
     from fetch import Fetcher, FetchError
     fetcher = Fetcher(pdf_dir, log=lambda *a: None)
     todo = [j for j in jobs if not os.path.exists(os.path.join(_folder(out, j["key"]), "result.json"))]
     log(f"{len(todo)} papers to build ({len(jobs) - len(todo)} built before)")
     with cf.ProcessPoolExecutor(workers, mp_context=mp.get_context("fork")) as pool, cf.ThreadPoolExecutor(2) as net:
+        one_at_a_time = threading.Lock()
         def one(job):
             paths = {}
             for k, row in (("qp", job["qp"]), ("ms", job.get("ms")), ("in", job.get("ins"))):
                 if row:
                     try:
-                        paths[k] = fetcher.get(row["url"], attempts=5)
+                        with one_at_a_time:
+                            from_mirror(mirror, row["url"], fetcher.path_for(row["url"]))
+                            paths[k] = fetcher.get(row["url"], attempts=5)
                     except FetchError as e:
                         if k == "qp":
                             return job, {"status": "error", "reason": f"download: {e}"[:300]}
@@ -357,7 +374,7 @@ def make_plan(a, log) -> int:
         raise SystemExit("name the papers: --papers or --list")
     jobs = [j for j in jobs if any(j["key"] == w or (w.endswith("/") and j["key"].startswith(w)) for w in wanted)]
     build_dir = a.built or os.path.join(a.out, "build")
-    build_all(jobs, build_dir, a.pdf_dir, a.workers, log)
+    build_all(jobs, build_dir, a.pdf_dir, a.workers, log, a.mirror)
     if a.bank:
         bank = []
         for path in a.bank:
@@ -481,6 +498,7 @@ def main(argv=None) -> int:
     ap.add_argument("--undo", action="store_true")
     ap.add_argument("--bank", nargs="*", help="JSON snapshot files instead of reading the database")
     ap.add_argument("--print-bank-sql", action="store_true", help="print the read-only query for --bank")
+    ap.add_argument("--mirror", help="local copy of the index (collect.py) to take files from before downloading")
     ap.add_argument("--built", help="folder with papers already built (default <out>/build)")
     ap.add_argument("--workers", type=int, default=2)
     for k in ("manifest", "env", "secrets", "pdf_dir"):
