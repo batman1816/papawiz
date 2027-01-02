@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { DownloadLink } from "@/components/ui/download-link";
 import { Spinner } from "@/components/ui/submit-button";
 import { TemplatePicker, type PickerTemplate } from "@/features/branding/TemplatePicker";
 import { cn } from "@/lib/cn";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { AiQuestionCard } from "@/features/aiq/AiQuestionCard";
 import { ReportButton } from "@/features/reports/ReportButton";
 import { RemakePanel } from "@/features/aiq/RemakePanel";
@@ -14,6 +16,7 @@ import { SolutionsPanel } from "./SolutionsPanel";
 import type { PaperView, PaperViewItem } from "./view";
 
 const DIFF_COLORS: Record<string, string> = { easy: "var(--color-c2)", medium: "var(--color-c1)", hard: "var(--color-c3)" };
+const OFFLINE = "couldn't reach papawiz, so that didn't happen. check your internet and try again.";
 const inputCls =
   "w-full rounded-xl border border-white/15 bg-white/[0.04] px-3.5 text-[15px] text-white placeholder:text-white/35 focus:border-[var(--color-c6)] focus:outline-none focus:ring-4 focus:ring-[var(--color-c6)]/15";
 
@@ -33,15 +36,28 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
   /** The past-paper question whose "AI remake" panel is open. */
   const [remakeKey, setRemakeKey] = useState<string | null>(null);
 
+  /** True where the preview sits next to the list. A phone would download the whole PDF for a hidden frame. */
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 64rem)");
+    const update = () => setWide(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   const id = view.id;
   const total = view.items.reduce((a, i) => a + i.marks, 0);
   const target = view.targetMarks ?? total;
   const diff = total - target;
 
-  function run(op: () => Promise<EditResponse>, busy: string | null = null) {
+  /** `before` is the paper as it was, for changes that show on screen before they are saved. */
+  function run(op: () => Promise<EditResponse>, busy: string | null = null, before?: PaperView) {
     setBusyId(busy);
     start(async () => {
-      const res = await op();
+      const res = await op().catch((e): EditResponse => {
+        unstable_rethrow(e);
+        return { ok: false, message: OFFLINE };
+      });
       if (res.ok) {
         setView(res.view);
         setError(null);
@@ -49,6 +65,7 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
         setPreviewKey((k) => k + 1);
       } else {
         setError(res.message);
+        if (before) setView(before);
       }
       setBusyId(null);
     });
@@ -68,6 +85,8 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
         kind: fields?.kind ?? view.kind,
         items: items.map((i) => ({ questionId: i.questionId, aiQuestionId: i.aiQuestionId, locked: i.locked, marksOverride: i.marksOverride })),
       }),
+      null,
+      view,
     );
   }
 
@@ -97,16 +116,16 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <a href={pdf("student", true)} className={cn(btn, "h-11 bg-[var(--color-c6)] px-5 text-sm text-black hover:bg-[var(--color-accent-ink)]")}>
+            <DownloadLink href={pdf("student", true)} className={cn(btn, "h-11 bg-[var(--color-c6)] px-5 text-sm text-black hover:bg-[var(--color-accent-ink)]")}>
               {worksheet ? "download worksheet" : "download student paper"}
-            </a>
-            <a href={pdf("markscheme", true)} className={cn(btn, "h-11 border border-white/20 px-5 text-sm hover:bg-white/10")}>
+            </DownloadLink>
+            <DownloadLink href={pdf("markscheme", true)} className={cn(btn, "h-11 border border-white/20 px-5 text-sm hover:bg-white/10")}>
               {worksheet ? "download answer key" : "download mark scheme"}
-            </a>
+            </DownloadLink>
             <div className="flex flex-col items-start gap-1">
-              <a href={pdf("teacher", true)} className={cn(btn, "h-11 border border-white/20 px-5 text-sm hover:bg-white/10")}>
+              <DownloadLink href={pdf("teacher", true)} className={cn(btn, "h-11 border border-white/20 px-5 text-sm hover:bg-white/10")}>
                 teacher copy · solved
-              </a>
+              </DownloadLink>
               {solutionCount > 0 ? <span className="px-2 text-[11px] text-[var(--color-c4)]">includes AI worked solutions</span> : null}
             </div>
           </div>
@@ -120,7 +139,7 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
           />
         </div>
 
-        <div aria-live="polite" className="min-h-0">
+        <div aria-live="polite" className={cn("min-h-0", error && "sticky top-20 z-20 rounded-2xl bg-black")}>
           {error ? (
             <p role="alert" className="rounded-2xl border border-[var(--color-c3)]/40 bg-[var(--color-c3)]/10 px-4 py-3 text-sm text-[#ffb3b3]">{error}</p>
           ) : message ? (
@@ -138,7 +157,7 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
         <section className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-3xl font-extrabold lowercase tracking-[-0.04em]">questions</h2>
-            <button type="button" disabled={pending} onClick={() => run(() => rerollUnlocked(id), "reroll")} className={cn(btn, "h-10 bg-[var(--color-c2)] px-4 text-sm text-black hover:-translate-y-0.5")}>
+            <button type="button" disabled={pending} onClick={() => run(() => rerollUnlocked(id), "reroll")} className={cn(btn, "h-11 bg-[var(--color-c2)] px-4 text-sm text-black hover:-translate-y-0.5")}>
               {busyId === "reroll" ? <Spinner /> : <span aria-hidden="true">🎲</span>} reroll unlocked
             </button>
           </div>
@@ -179,7 +198,7 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     <IconBtn label={`move question ${it.number} up`} disabled={pending || i === 0} onClick={() => move(i, i - 1)}>↑</IconBtn>
                     <IconBtn label={`move question ${it.number} down`} disabled={pending || i === view.items.length - 1} onClick={() => move(i, i + 1)}>↓</IconBtn>
-                    <button type="button" aria-pressed={it.locked} disabled={pending} onClick={() => save(mapItems((x) => ({ ...x, locked: !x.locked })))} className={cn(btn, "h-9 px-3 text-sm", it.locked ? "bg-[var(--color-c4)] text-black" : "bg-white/5 hover:bg-white/10")}>
+                    <button type="button" aria-pressed={it.locked} disabled={pending} onClick={() => save(mapItems((x) => ({ ...x, locked: !x.locked })))} className={cn(btn, "h-11 px-3 text-sm", it.locked ? "bg-[var(--color-c4)] text-black" : "bg-white/5 hover:bg-white/10")}>
                       {it.locked ? "🔒 locked" : "🔓 lock"}
                     </button>
                     {ai ? null : (
@@ -191,13 +210,13 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
                           setAvoid((a) => [...a, qid].slice(-150));
                           run(() => replaceQuestion(id, { questionId: qid, avoid: [...avoid, qid].slice(-150) }), it.key);
                         }}
-                        className={cn(btn, "h-9 bg-white/5 px-3 text-sm hover:bg-white/10")}
+                        className={cn(btn, "h-11 bg-white/5 px-3 text-sm hover:bg-white/10")}
                       >
                         {busyId === it.key ? <Spinner /> : "⇄"} swap
                       </button>
                     )}
                     {ai ? (
-                      <Link href={`/ai-questions?edit=${ai.id}`} className={cn(btn, "h-9 bg-white/5 px-3 text-sm hover:bg-white/10")}>
+                      <Link href={`/ai-questions?edit=${ai.id}`} className={cn(btn, "h-11 bg-white/5 px-3 text-sm hover:bg-white/10")}>
                         ✏️ edit text
                       </Link>
                     ) : canRemake ? (
@@ -206,20 +225,20 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
                         aria-expanded={remakeKey === it.key}
                         aria-controls={`remake-${it.key}`}
                         onClick={() => setRemakeKey((k) => (k === it.key ? null : it.key))}
-                        className={cn(btn, "h-9 border border-[var(--color-c4)]/60 px-3 text-sm text-[var(--color-c4)] hover:bg-[var(--color-c4)]/15")}
+                        className={cn(btn, "h-11 border border-[var(--color-c4)]/60 px-3 text-sm text-[var(--color-c4)] hover:bg-[var(--color-c4)]/15")}
                       >
                         ✨ ai remake
                       </button>
                     ) : (
-                      <Link href="/pricing" className={cn(btn, "h-9 border border-white/15 px-3 text-sm text-white/60 hover:border-white/40 hover:text-white")} title="premium: the ai writes a new version of this question, with any marks you like">
+                      <Link href="/pricing" className={cn(btn, "h-11 border border-white/15 px-3 text-sm text-white/60 hover:border-white/40 hover:text-white")} title="premium: the ai writes a new version of this question, with any marks you like">
                         💎 ai remake
                       </Link>
                     )}
-                    <button type="button" disabled={pending || view.items.length <= 1} onClick={() => save(view.items.filter((x) => x.key !== it.key))} className={cn(btn, "h-9 px-3 text-sm text-white/60 hover:bg-white/5 hover:text-[var(--color-c3)]")} aria-label={`remove question ${it.number}`}>
+                    <button type="button" disabled={pending || view.items.length <= 1} onClick={() => save(view.items.filter((x) => x.key !== it.key))} className={cn(btn, "h-11 px-3 text-sm text-white/60 hover:bg-white/5 hover:text-[var(--color-c3)]")} aria-label={`remove question ${it.number}`}>
                       ✕ remove
                     </button>
                     {it.cropUrl ? (
-                      <a href={it.cropUrl} target="_blank" rel="noreferrer" className={cn(btn, "h-9 px-3 text-sm text-white/60 hover:bg-white/5 hover:text-white")}>
+                      <a href={it.cropUrl} target="_blank" rel="noreferrer" className={cn(btn, "h-11 px-3 text-sm text-white/60 hover:bg-white/5 hover:text-white")}>
                         view ↗
                       </a>
                     ) : null}
@@ -245,7 +264,7 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
                                   return r;
                                 }, `use:${q.id}`)
                               }
-                              className={cn(btn, "h-10 bg-[var(--color-c6)] px-4 text-sm text-black hover:bg-[var(--color-accent-ink)]")}
+                              className={cn(btn, "h-11 bg-[var(--color-c6)] px-4 text-sm text-black hover:bg-[var(--color-accent-ink)]")}
                             >
                               {busyId === `use:${q.id}` ? <Spinner /> : null} replace this question
                             </button>
@@ -253,7 +272,7 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
                               type="button"
                               disabled={pending || busy}
                               onClick={() => run(() => addAiQuestionToPaper(id, { aiQuestionId: q.id }), `add:${q.id}`)}
-                              className={cn(btn, "h-10 border border-white/20 px-4 text-sm hover:bg-white/10")}
+                              className={cn(btn, "h-11 border border-white/20 px-4 text-sm hover:bg-white/10")}
                             >
                               {busyId === `add:${q.id}` ? <Spinner /> : null} add to paper
                             </button>
@@ -282,7 +301,7 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
                   aria-pressed={view.kind === k}
                   disabled={pending}
                   onClick={() => view.kind !== k && save(view.items, { kind: k })}
-                  className={cn("h-9 rounded-full px-4 text-sm font-semibold transition-colors", view.kind === k ? "bg-[var(--color-c6)] text-black" : "text-white/70 hover:bg-white/10")}
+                  className={cn("h-11 rounded-full px-4 text-sm font-semibold transition-colors", view.kind === k ? "bg-[var(--color-c6)] text-black" : "text-white/70 hover:bg-white/10")}
                 >
                   {k === "exam" ? "exam paper" : "worksheet"}
                 </button>
@@ -318,7 +337,7 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
         </section>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={pending} onClick={() => start(async () => { const r = await duplicatePaper(id); if (r && !r.ok) setError(r.message); })} className={cn(btn, "h-10 border border-white/15 px-4 text-sm hover:border-white/40")}>
+          <button type="button" disabled={pending} onClick={() => start(async () => { try { const r = await duplicatePaper(id); if (r && !r.ok) setError(r.message); } catch (e) { unstable_rethrow(e); setError(OFFLINE); } })} className={cn(btn, "h-11 border border-white/15 px-4 text-sm hover:border-white/40")}>
             duplicate
           </button>
           {confirmDelete ? (
@@ -327,22 +346,22 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => start(async () => { const r = await deletePaper(id); if (r.ok) window.location.assign("/papers"); else setError(r.message ?? "couldn't delete it."); })}
-                className={cn(btn, "h-10 bg-[var(--color-c3)] px-4 text-sm text-black")}
+                onClick={() => start(async () => { try { const r = await deletePaper(id); if (r.ok) window.location.assign("/papers"); else setError(r.message ?? "couldn't delete it."); } catch (e) { unstable_rethrow(e); setError(OFFLINE); } })}
+                className={cn(btn, "h-11 bg-[var(--color-c3)] px-4 text-sm text-black")}
               >
                 yes, delete
               </button>
-              <button type="button" onClick={() => setConfirmDelete(false)} className={cn(btn, "h-10 px-4 text-sm text-white/70 hover:bg-white/5")}>keep it</button>
+              <button type="button" onClick={() => setConfirmDelete(false)} className={cn(btn, "h-11 px-4 text-sm text-white/70 hover:bg-white/5")}>keep it</button>
             </>
           ) : (
-            <button type="button" onClick={() => setConfirmDelete(true)} className={cn(btn, "h-10 px-4 text-sm text-white/60 hover:bg-white/5 hover:text-[var(--color-c3)]")}>delete</button>
+            <button type="button" onClick={() => setConfirmDelete(true)} className={cn(btn, "h-11 px-4 text-sm text-white/60 hover:bg-white/5 hover:text-[var(--color-c3)]")}>delete</button>
           )}
         </div>
       </div>
 
       <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
         <div className="hidden overflow-hidden rounded-3xl border border-white/10 bg-white lg:block">
-          <iframe key={previewKey} title="pdf preview of the student paper" src={pdf("student", false)} className="h-[78vh] w-full" />
+          {wide ? <iframe key={previewKey} title="pdf preview of the student paper" src={pdf("student", false)} className="h-[78vh] w-full" /> : null}
         </div>
         <div className="rounded-3xl border border-white/10 bg-[#0d0d0d] p-5 lg:hidden">
           <p className="label text-white/45">preview</p>
@@ -358,7 +377,7 @@ export function Editor({ initial, isNew, canRemake = false, templates = null }: 
 
 function IconBtn({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="grid size-9 place-items-center rounded-full bg-white/5 text-sm font-bold transition-colors hover:bg-white/10 disabled:opacity-30">
+    <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="grid size-11 place-items-center rounded-full bg-white/5 text-sm font-bold transition-colors hover:bg-white/10 disabled:opacity-30">
       {children}
     </button>
   );
@@ -366,7 +385,7 @@ function IconBtn({ label, disabled, onClick, children }: { label: string; disabl
 
 /** Re-mark one question: nudge up or down, or reset to the board's mark. */
 function MarksControl({ item, disabled, onChange }: { item: PaperViewItem; disabled?: boolean; onChange: (marks: number) => void }) {
-  const stepBtn = "grid size-8 place-items-center rounded-full bg-white/5 text-sm font-bold transition-colors hover:bg-white/10 disabled:opacity-30";
+  const stepBtn = "grid size-11 place-items-center rounded-full bg-white/5 text-sm font-bold transition-colors hover:bg-white/10 disabled:opacity-30";
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
       <span className="label text-white/45">marks</span>
@@ -374,7 +393,7 @@ function MarksControl({ item, disabled, onChange }: { item: PaperViewItem; disab
       <span className="min-w-6 text-center font-semibold tabular-nums" aria-live="polite">{item.marks}</span>
       <button type="button" aria-label={`one mark more for question ${item.number}`} disabled={disabled || item.marks >= 100} onClick={() => onChange(item.marks + 1)} className={stepBtn}>+</button>
       {item.marksOverride !== null ? (
-        <button type="button" disabled={disabled} onClick={() => onChange(item.naturalMarks)} className="rounded-full px-3 py-1 text-xs text-[var(--color-c1)] hover:bg-white/5">
+        <button type="button" disabled={disabled} onClick={() => onChange(item.naturalMarks)} className="min-h-11 rounded-full px-3 text-xs text-[var(--color-c1)] hover:bg-white/5">
           reset to {item.naturalMarks}
         </button>
       ) : null}

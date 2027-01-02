@@ -22,6 +22,11 @@ describe("one list of papers", () => {
     expect(paperName("4MA1", "1H", null)).toBe("Paper 1H");
     expect(paperName("YMA01", "WMA11", null)).toBe("WMA11");
     expect(paperName("YMA01", "WMA11", "A")).toBe("WMA11 (A)");
+    expect(paperName("YMA01", "6666", null)).toBe("C4 (6666)");
+    expect(paperName("YPH11", "6PH01", null)).toBe("6PH01");
+    expect(paperName("YAC11", "6001", null)).toBe("6001");
+    expect(paperName("4PH1", "1P", "4PH0")).toBe("Paper 1P (4PH0)");
+    expect(paperName("0606", "6", "1")).toBe("Paper 61");
   });
   it("finds subjects by name, code, board or level", () => {
     const items = [

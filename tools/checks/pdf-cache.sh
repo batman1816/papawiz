@@ -14,7 +14,7 @@ show() { # title, then curl arguments
   local head
   : > "$body"
   head=$(curl -sS --max-time 90 -D - -o "$body" "$@")
-  printf '%s\n' "$head" | tr -d '\r' | grep -iE '^(HTTP/|x-vercel-cache|age:|cache-control|etag|content-type|content-range|content-disposition|set-cookie|x-frame-options)' || true
+  printf '%s\n' "$head" | tr -d '\r' | grep -iE '^(HTTP/|x-vercel-cache|age:|cache-control|etag|content-type|content-range|content-disposition|set-cookie|x-frame-options|location)' || true
   echo "bytes received: $(wc -c < "$body")"
 }
 
@@ -28,6 +28,7 @@ if [[ -n "$etag" ]]; then
 else
   echo "== no ETag: the store says nothing about versions, so browsers keep the paper for an hour instead"
 fi
+show "a made-up query (want 308 and the plain address, never the PDF)" "$url?x=$RANDOM"
 unknown="$site/past-papers/file/00000000-0000-4000-8000-000000000000/pdf"
 show "unknown id (want 404, private, no-store)" "$unknown"
 show "unknown id again (want MISS again, never HIT)" "$unknown"

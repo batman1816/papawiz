@@ -1,4 +1,4 @@
-import type { FileKind } from "./parse-name";
+import { UK_MATHS, type FileKind } from "./parse-name";
 
 /** Turning the original PDFs into one tidy list per year. Pure. */
 export type LibraryFile = { id: string; kind: FileKind; year: number; series: string; paper_number: string | null; variant: string | null; file_name: string };
@@ -40,9 +40,11 @@ export function mergeYears(files: readonly LibraryFile[]): YearEntry[] {
     }));
 }
 
-/** The name students use: Paper 42, Paper 1HR, WMA11. */
+/** The name students use: Paper 42, Paper 1HR, WMA11, C4 (6666). */
 export function paperName(code: string, paper: string | null, variant: string | null): string {
   if (!paper) return "Paper";
+  if (UK_MATHS[paper]) return `${UK_MATHS[paper]} (${paper})`;
+  if (/^6([A-Z]{2}|00)\d{1,2}$/.test(paper)) return paper;
   if (/^W[A-Z]{2}\d{2}$/.test(paper)) return variant ? `${paper} (${variant})` : paper;
   return `Paper ${paper}${/^\d{4}$/.test(code) || variant === "R" ? (variant ?? "") : variant ? ` (${variant})` : ""}`;
 }

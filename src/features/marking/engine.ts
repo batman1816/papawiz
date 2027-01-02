@@ -58,6 +58,7 @@ export const MSG = {
   photo_open: "couldn't open one of your photos. try again.",
   no_questions: "this paper has no questions we can mark yet.",
   not_started: "press start first.",
+  stuck: "this check got stuck.",
   expired: "this check ran out of time (photos are kept for 7 days at most). start a new one.",
 } as const;
 
@@ -242,6 +243,15 @@ export async function markStep(deps: MarkingDeps, id: string): Promise<MarkingPr
 
   const stepFailed = (kind: AiErrorKind, usage: AskUsage, detail: string) =>
     failJob(deps, sub, provider, addUsage(reading, usage), aiMessage(kind), `${kind}: ${detail}`);
+
+  // Before anything goes to the AI: a check may take only as many steps as it can need, whatever the saved reading says.
+  if (step.kind !== "finish") {
+    try {
+      await store.countStep(id);
+    } catch (e) {
+      return failJob(deps, sub, provider, reading, MSG.stuck, `step_refused: ${e instanceof Error ? e.message : "unknown"}`);
+    }
+  }
 
   if (step.kind === "read") {
     let images: string[];

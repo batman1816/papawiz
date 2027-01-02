@@ -19,8 +19,9 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Everything except static files, images, the generated icons and the past paper PDFs: those are cached on the CDN,
-    // and the session cookie must not be refreshed onto them (their route reads the session itself when it needs it).
-    "/((?!past-papers/file/[^/]+/pdf$|_next/static|_next/image|pdfjs/|favicon.ico|icon.svg|apple-icon|opengraph-image|twitter-image|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)",
+    // Everything except static files, images, the generated icons, the past paper PDFs and the question pictures: those
+    // are cached on the CDN, and the session cookie must not be refreshed onto them (the PDF route reads the session
+    // itself when it needs it).
+    "/((?!past-papers/file/[^/]+/pdf$|pic/|_next/static|_next/image|pdfjs/|favicon.ico|icon.svg|apple-icon|opengraph-image|twitter-image|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)",
   ],
 };
