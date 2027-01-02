@@ -73,6 +73,14 @@ describe("text", () => {
     expect(wrap("photosynthesis", 10, 40, measure)).toBe("photosyn\nthesis");
     expect(wrap("a\n\nb", 10, 40, measure)).toBe("a\n\nb");
   });
+  it("cuts a long Bangla word between letters, never off its vowel sign", () => {
+    const word = "বিশ্ববিদ্যালয়গুলোর";
+    const lines = wrap(word, 10, 25, measure).split("\n");
+    expect(lines.join("")).toBe(word);
+    expect(lines.length).toBeGreaterThan(2);
+    for (const line of lines) expect(line).not.toMatch(/^\p{M}/u);
+    expect(wrap("👩‍🔬👩‍🔬", 10, 30, measure)).toBe("👩‍🔬\n👩‍🔬");
+  });
 });
 
 describe("saved drawings", () => {

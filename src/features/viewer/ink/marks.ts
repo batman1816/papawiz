@@ -208,6 +208,12 @@ export function moved<M extends Mark>(mark: M, dx: number, dy: number, page: Pag
   return { ...mark, p: mark.p.map((n, i) => round(n + (i % 2 ? y : x))) };
 }
 
+/** Letters as people see them: a Bangla vowel sign stays with its consonant, an emoji in one piece. */
+function lettersOf(word: string): string[] {
+  if (typeof Intl.Segmenter === "function") return Array.from(new Intl.Segmenter().segment(word), (s) => s.segment);
+  return word.match(/\P{M}[\p{M}\u200c\u200d]*/gu) ?? [word]; // browsers from before 2021, Firefox from before 2024
+}
+
 /** Breaks lines that are too wide, between words where possible. */
 export function wrap(text: string, size: number, width: number, measure: Measure): string {
   const fits = (s: string) => measure(s, size) <= width;
@@ -224,7 +230,7 @@ export function wrap(text: string, size: number, width: number, measure: Measure
         }
         if (now) out.push(now.trimEnd());
         now = "";
-        for (const letter of word) {
+        for (const letter of lettersOf(word)) {
           if (now && !fits((now + letter).trimEnd())) {
             out.push(now);
             now = "";
