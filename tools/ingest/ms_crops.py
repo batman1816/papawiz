@@ -734,28 +734,46 @@ def build_meta(q: MSQ, layout: str, font: str, rects: list) -> dict:
 
 
 def make_pdf(src, q: MSQ, rects: list) -> bytes:
-    """One vector page per segment, size = segment size; content outside the crop is removed (text, small
-    graphics, images) and fonts are subset, so the file holds only what is shown."""
-    out = pymupdf.open()
-    for sg, rc in zip(q.segs, rects):
-        pno = sg.block.page
-        tmp = pymupdf.open()
-        tmp.insert_pdf(src, from_page=pno, to_page=pno)
-        pg = tmp[0]
+    """One vector page per segment, size = segment size."""
+    return build_pdf(src, [[(sg.block.page, rc, 1.0)] for sg, rc in zip(q.segs, rects)])
+
+
+def build_pdf(src, pages: list) -> bytes:
+    """The crop file. pages: for every page of the crop its strips [(source page, rect, scale)], stacked top to bottom without
+    a gap. Content outside the strips is removed (text, small graphics, pictures) and fonts are subset, so the file holds only
+    what is shown."""
+    used: dict = collections.defaultdict(list)
+    for strips in pages:
+        for pno, rc, _ in strips:
+            used[pno].append(rc)
+    order = sorted(used)
+    tmp = pymupdf.open()                                   # one working copy for all pages: what they share is stored once
+    for i, pno in enumerate(order):
+        tmp.insert_pdf(src, from_page=pno, to_page=pno, links=0, annots=0, widgets=0, final=i == len(order) - 1)
+        pg = tmp[i]
         W, H = pg.rect.width, pg.rect.height
-        x0, y0, x1, y1 = rc
-        for r in ((0, 0, W, y0 - GAP), (0, y1 + GAP, W, H), (0, y0 - GAP, x0 - GAP, y1 + GAP), (x1 + GAP, y0 - GAP, W, y1 + GAP)):
-            if r[2] - r[0] > 0.5 and r[3] - r[1] > 0.5:
-                pg.add_redact_annot(pymupdf.Rect(*r), fill=False)
-        for w in sg.block.geo.words:                       # the site's stamp, wherever it sits
-            if STAMP.search(w.text) and not (w.x1 < x0 or w.x0 > x1 or w.y1 < y0 or w.y0 > y1):
-                pg.add_redact_annot(pymupdf.Rect(w.x0, w.y0, w.x1, w.y1), fill=False)
+        y = 0.0
+        for x0, y0, x1, y1 in sorted(used[pno], key=lambda r: r[1]):
+            for r in ((0, y, W, y0 - GAP), (0, y0 - GAP, x0 - GAP, y1 + GAP), (x1 + GAP, y0 - GAP, W, y1 + GAP)):
+                if r[2] - r[0] > 0.5 and r[3] - r[1] > 0.5:
+                    pg.add_redact_annot(pymupdf.Rect(*r), fill=False)
+            y = max(y, y1 + GAP)
+        if H - y > 0.5:
+            pg.add_redact_annot(pymupdf.Rect(0, y, W, H), fill=False)
+        for wx0, wy0, wx1, wy1, t, *_ in pg.get_text("words"):                      # the site's stamp, wherever it sits
+            if STAMP.search(t):
+                pg.add_redact_annot(pymupdf.Rect(wx0, wy0, wx1, wy1), fill=False)
         pg.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS, graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
                             text=pymupdf.PDF_REDACT_TEXT_REMOVE)
-        w_, h_ = round(x1 - x0, 2), round(y1 - y0, 2)
-        newp = out.new_page(width=w_, height=h_)
-        newp.show_pdf_page(pymupdf.Rect(0, 0, w_, h_), tmp, 0, clip=pymupdf.Rect(*rc))
-        tmp.close()
+    out = pymupdf.open()
+    for strips in pages:
+        size = [(round((rc[2] - rc[0]) * k, 2), round((rc[3] - rc[1]) * k, 2)) for _, rc, k in strips]
+        newp = out.new_page(width=max(w for w, _ in size), height=round(sum(h for _, h in size), 2))
+        y = 0.0
+        for (pno, rc, _), (w, h) in zip(strips, size):
+            newp.show_pdf_page(pymupdf.Rect(0, y, w, y + h), tmp, order.index(pno), clip=pymupdf.Rect(*rc))
+            y += h
+    tmp.close()
     try:
         out.subset_fonts()
     except Exception:  # noqa: BLE001  (fonts that cannot be subset stay whole)
@@ -780,8 +798,10 @@ def _font_file_xref(doc, font_xref: int):
         m = re.search(r"(\d+) 0 R", d[1])
         if m:
             x = int(m.group(1))
-    elif d[0] == "xref":
-        x = int(d[1].split()[0])
+    elif d[0] == "xref":                                 # "12 0 R": the array is an object of its own
+        m = re.search(r"(\d+) 0 R", doc.xref_object(int(d[1].split()[0]), compressed=True))
+        if m:
+            x = int(m.group(1))
     fd = desc(x)
     if fd is None:
         return None, None
@@ -955,58 +975,66 @@ def check_geometry(q: MSQ, rects: list) -> str | None:
 # ================================================================= 6. one paper
 
 def process_paper(ms_path: str | None, db_questions: list, board: str, types: dict,
-                  max_bytes: int = MAX_CROP_BYTES) -> dict:
-    """-> {"accepted": [{db, q, pdf, meta, rects, bbox}], "skipped": [(db_question, reason)], "info": {...}}."""
+                  max_bytes: int = MAX_CROP_BYTES, paper: list | None = None) -> dict:
+    """-> {"accepted": [{db, q, pdf, meta, rects, bbox}], "skipped": [(db_question, reason)], "info": {...}}.
+    paper: every question of the paper in the database (not only the ones to cut), for the check whether this file is the scheme
+    of this paper at all."""
     accepted, skipped = [], []
     todo = [d for d in db_questions if types.get(d.get("primary_type_id")) != "multiple_choice"]
+    n_mcq = len(db_questions) - len(todo)
     if not ms_path:
-        return {"accepted": [], "skipped": [(d, "no mark scheme file for this paper") for d in todo], "info": {}, "n_mcq": len(db_questions) - len(todo)}
+        return {"accepted": [], "skipped": [(d, "no mark scheme file for this paper") for d in todo], "info": {}, "n_mcq": n_mcq}
     try:
         qs, info = parse_doc(ms_path)
     except Exception as e:  # noqa: BLE001
-        return {"accepted": [], "skipped": [(d, f"mark scheme unreadable ({type(e).__name__})") for d in todo], "info": {}, "n_mcq": len(db_questions) - len(todo)}
+        return {"accepted": [], "skipped": [(d, f"mark scheme unreadable ({type(e).__name__})") for d in todo], "info": {}, "n_mcq": n_mcq}
     if info.get("garbled"):
-        return {"accepted": [], "skipped": [(d, "mark scheme text layer unreadable") for d in todo], "info": info, "n_mcq": len(db_questions) - len(todo)}
+        return {"accepted": [], "skipped": [(d, "mark scheme text layer unreadable") for d in todo], "info": info, "n_mcq": n_mcq}
     src = pymupdf.open(ms_path)
     layout = "cambridge" if board == "Cambridge" else "edexcel"
+    second = None                                       # the region reader, started for the first question this reader turns down
     try:
         for d in todo:
-            try:
-                n = int(re.sub(r"\D", "", d.get("question_number") or "") or 0)
-            except ValueError:
-                n = 0
-            q = qs.get(n)
-            if q is None:
-                skipped.append((d, "question not found in a ruled mark-scheme table" if info["blocks"] else "no ruled table in the mark scheme"))
-                continue
-            ok, why = verify(q, d)
-            if not ok:
+            acc, why = _cut_rows(src, qs, info, d, layout, max_bytes)
+            if acc is None:
+                if second is None:
+                    from ms_regions import Reader
+                    second = Reader(ms_path, [x for x in (paper or db_questions) if types.get(x.get("primary_type_id")) != "multiple_choice"])
+                acc, why = second.cut(src, d, layout, max_bytes, why)
+            if acc is None:
                 skipped.append((d, why))
-                continue
-            rects = [seg_rect(s) for s in q.segs]
-            g = check_geometry(q, rects)
-            if g:
-                skipped.append((d, g))
-                continue
-            why_cols = columns_problem(q)
-            if why_cols:
-                skipped.append((d, why_cols))
-                continue
-            try:
-                pdf = make_pdf(src, q, rects)
-            except Exception as e:  # noqa: BLE001
-                skipped.append((d, f"could not cut the pages ({type(e).__name__})"))
-                continue
-            if len(pdf) > max_bytes:
-                skipped.append((d, f"crop too large ({len(pdf) // 1000} KB)"))
-                continue
-            font = detect_font(src[q.segs[0].block.page], rects[0])
-            meta = build_meta(q, layout, font, rects)
-            accepted.append({"db": d, "q": q, "pdf": pdf, "meta": meta, "rects": rects, "why": why,
-                             "page": q.segs[0].block.page + 1})
+            else:
+                accepted.append(acc)
     finally:
         src.close()
-    return {"accepted": accepted, "skipped": skipped, "info": info, "n_mcq": len(db_questions) - len(todo)}
+    return {"accepted": accepted, "skipped": skipped, "info": info, "n_mcq": n_mcq}
+
+
+def question_no(d: dict) -> int:
+    return int(re.sub(r"\D", "", d.get("question_number") or "") or 0)
+
+
+def _cut_rows(src, qs: dict, info: dict, d: dict, layout: str, max_bytes: int) -> tuple:
+    """The first reader: one question as the rows of equal tables. -> (accepted entry, "") or (None, reason)."""
+    q = qs.get(question_no(d))
+    if q is None:
+        return None, "question not found in a ruled mark-scheme table" if info["blocks"] else "no ruled table in the mark scheme"
+    ok, why = verify(q, d)
+    if not ok:
+        return None, why
+    rects = [seg_rect(s) for s in q.segs]
+    problem = check_geometry(q, rects) or columns_problem(q)
+    if problem:
+        return None, problem
+    try:
+        pdf = make_pdf(src, q, rects)
+    except Exception as e:  # noqa: BLE001
+        return None, f"could not cut the pages ({type(e).__name__})"
+    if len(pdf) > max_bytes:
+        return None, f"crop too large ({len(pdf) // 1000} KB)"
+    font = detect_font(src[q.segs[0].block.page], rects[0])
+    return {"db": d, "q": q, "pdf": pdf, "meta": build_meta(q, layout, font, rects), "rects": rects, "why": why,
+            "page": q.segs[0].block.page + 1}, ""
 
 
 # ================================================================= 7. database, state, the run
