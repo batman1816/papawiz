@@ -159,22 +159,32 @@ def cmd_build() -> None:
 
 
 def cmd_upload() -> None:
-    from door import Door
+    from door import Door, DoorError
     door = Door()
-    folder = door.folders(["_pictures of the questions (do not change)"])
-    parent = next(iter(folder.values()))
-    there = {f["name"]: f for f in door.list(parent)}
+    parent = next(iter(door.folders(["_pictures of the questions (do not change)"]).values()))
     packs = load("packs.json")
-    for p in packs:
-        if p["drive_ids"]:
-            continue
-        f = there.get(p["name"])
-        if not (f and f["size"] == p["bytes"]):
-            with open(f"{WORK}/packs/{p['name']}", "rb") as src:
-                f = door.put([(parent, p["name"], "application/zip", src.read())])[0]
-        p["drive_ids"] = [f["id"]]
+    for attempt in range(6):
+        there = {(f["name"], f["size"]): f["id"] for f in door.list(parent)}       # an answer can get lost: look before sending again
+        for p in packs:
+            if not p["drive_ids"] and (p["name"], p["bytes"]) in there:
+                p["drive_ids"] = [there[(p["name"], p["bytes"])]]
         save("packs.json", packs)
-        print(time.strftime("%H:%M:%S"), p["name"], f["id"], flush=True)
+        todo = [p for p in packs if not p["drive_ids"]]
+        if not todo:
+            break
+
+        def send(p: dict) -> None:
+            with open(f"{WORK}/packs/{p['name']}", "rb") as src:
+                data = src.read()
+            try:
+                p["drive_ids"] = [door.put([(parent, p["name"], "application/zip", data)])[0]["id"]]
+                print(time.strftime("%H:%M:%S"), p["name"], flush=True)
+            except DoorError as e:
+                print(time.strftime("%H:%M:%S"), p["name"], "again later:", e, flush=True)
+        with ThreadPoolExecutor(6) as pool:
+            list(pool.map(send, todo))
+        save("packs.json", packs)
+    print(sum(bool(p["drive_ids"]) for p in packs), "of", len(packs), "packs are on the Drive")
 
 
 def cmd_verify() -> None:

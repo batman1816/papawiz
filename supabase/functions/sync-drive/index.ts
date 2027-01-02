@@ -48,7 +48,8 @@ Deno.serve(async () => {
     try {
       const from = was?.rest ?? [];
       // Supabase stops us after 150 seconds, and what was read still has to be saved
-      const r = await syncFolder(db, f, codes, { from, budgetMs: Math.min(70_000, 105_000 - (now - started)), careful: { suspectSince: was?.suspect_since ?? null, now } });
+      const skip = (folders.data as Folder[]).filter((x) => x.id !== f.id).map((x) => x.drive_id); // they have their own turn
+      const r = await syncFolder(db, f, codes, { from, skip, budgetMs: Math.min(70_000, 105_000 - (now - started)), careful: { suspectSince: was?.suspect_since ?? null, now } });
       const before = from.length && was ? was : null; // the first part of this look
       const unsure = [...(before?.unsure ?? []), ...r.unsure], others = [...(before?.others ?? []), ...r.others], found = (before?.found ?? 0) + r.found;
       added += r.added;

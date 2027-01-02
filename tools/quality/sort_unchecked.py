@@ -52,6 +52,20 @@ DATA_SHEET = re.compile(r"Important values,? constants|The Periodic Table of Ele
 SECTION = re.compile(r"END OF (?:QUESTIONS|PAPER)|(?m:^\s*SECTION\s+[A-E]\b)", re.I)
 GRID_AWAY = re.compile(r"\b(grid|graph paper|axes)\b[^.\n]{0,30}\bon\s+page\s+\d+", re.I)
 BARCODE = re.compile(r"(?m)^[\t ,;:.]*(?:[\x01-\x08][\t ,;:.]*){5,}$")  # barcode fonts read as control characters
+SCRAMBLED = re.compile(r"[\x01-\x08\x0b\x0c\x0e-\x1f\x80-\x9f]")
+
+
+def scrambled_line(text: str) -> bool:
+    """A line in a font whose letters can't be read, under readable ones: almost always the foot of the page."""
+    return any(len(ln) >= 10 and len(SCRAMBLED.findall(ln)) >= max(4, 0.15 * len(ln)) for ln in text.splitlines())
+
+
+def scrap(seg_text: str, seg: list) -> bool:
+    """A low piece on a further page without a word or a mark in it: the top of the next question's formula, or a stray rule."""
+    height = seg[1][3] - seg[1][1]
+    return height < 45 and not re.search(r"[^\W\d_]{3,}|\[\s*\d+\s*\]|\(\s*\d+\s*\)|\.{5,}", seg_text)
+
+
 BOOKLET = re.compile(
     r"\binsert\b|\bsource booklet\b|\bresource booklet\b|\bin the (?:source |resource )?booklet\b|"
     r"\bextracts? booklet\b|\bdata booklet\b(?!.*\bcalculator\b)|\bpre-release\b|\bRead the (?:passage|extract|text)\b", re.I)
@@ -120,8 +134,11 @@ def picture_codes(r: dict, segs: list | None, mcq: bool, ctx: dict) -> set:
     if GRID_AWAY.search(text):
         codes.add("grid_on_another_page")
     if FURNITURE.search(text) or BARCODE.search(text) or any(
-            re.fullmatch(r"[\s.]*\d{1,2}[\s.]*", t) for t in segs[1:]):
+            re.fullmatch(r"[\s.]*\d{1,2}[\s.]*", t) for t in segs[1:]) or scrambled_line(text):
         codes.add("page_edge_in_picture")
+    own = [s for s in r["crop"][1] if not s[2]]
+    if any(t.strip() and scrap(t, s) for t, s in list(zip(segs, own))[1:]):
+        codes.add("scrap_of_another_question")
     if cambridge:
         totals = [int(x) for x in CAM_TOTAL.findall(text)]
         marks = [int(x) for x in CAM_MARK.findall(CAM_TOTAL.sub(" ", text))]
@@ -263,6 +280,14 @@ def main() -> None:
     if os.path.exists(seen_path):
         with open(seen_path) as f:
             looked = json.load(f)
+    # confirm_numbers.py: the question number printed beside the picture. redraw.py plan: pictures where something is missing
+    printed, missing = None, set()
+    if os.path.exists(os.path.join(data_dir, "numbers.json")):
+        with open(os.path.join(data_dir, "numbers.json")) as f:
+            printed = json.load(f)
+    if os.path.exists(os.path.join(data_dir, "missing_ink.json")):
+        with open(os.path.join(data_dir, "missing_ink.json")) as f:
+            missing = set(json.load(f))
     ctx = context(rows, texts)
     result: dict = {"clean": [], "look": {}, "broken": {}}
     board = collections.Counter()
@@ -280,6 +305,10 @@ def main() -> None:
             codes.add("page_edge_in_picture")
         elif r["id"] in looked and looked[r["id"]] is None:
             codes.add("picture_not_checked")
+        if printed is not None and printed.get(r["id"]) != r["n"]:
+            codes.add("number_not_confirmed")
+        if r["id"] in missing:
+            codes.add("ink_missing")
         v = verdict(codes)
         board[(r["board"], v)] += 1
         if v == "clean":

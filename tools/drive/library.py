@@ -231,17 +231,23 @@ def cmd_upload() -> None:
 
 
 def cmd_register() -> None:
+    """The root and every subject folder get an entry of their own: the automatic check reads a few at a time."""
     from door import Door
-    sb, codes = bank(), catalogue()
-    root = Door().info()["folder"]
-    sb.upsert("library_folders", [{"drive_id": root, "name": "PapaWiz papers", "last_synced_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                                   "last_found": len(uploaded())}], "drive_id")
-    folder = sb.select("library_folders", {"select": "id", "drive_id": f"eq.{root}"})[0]["id"]
-    rows = [{"provider": "gdrive", "drive_id": r["drive_id"], "folder_id": folder, "file_name": r["name"], "kind": r["kind"], "syllabus_id": codes[r["code"]]["id"],
-             "year": r["year"], "series": r["series"], "paper_number": r["paper"], "variant": r["variant"]} for r in uploaded().values()]
+    door = Door()
+    sb, codes, files = bank(), catalogue(), uploaded()
+    places = door.folders(sorted({r["folder"] for r in files.values()}))
+    count = collections.Counter(r["folder"] for r in files.values())
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    rows = [{"drive_id": door.info()["folder"], "name": "PapaWiz papers", "last_synced_at": now, "last_found": 0}]
+    rows += [{"drive_id": d, "name": p.split("/")[-1], "last_synced_at": now, "last_found": count[p]} for p, d in places.items()]
+    sb.upsert("library_folders", rows, "drive_id")
+    ids = {r["drive_id"]: r["id"] for r in sb.select("library_folders", {"select": "id,drive_id"})}
+    rows = [{"provider": "gdrive", "drive_id": r["drive_id"], "folder_id": ids[places[r["folder"]]], "file_name": r["name"], "kind": r["kind"],
+             "syllabus_id": codes[r["code"]]["id"], "year": r["year"], "series": r["series"], "paper_number": r["paper"], "variant": r["variant"]}
+            for r in files.values()]
     for i in range(0, len(rows), 500):
         sb.upsert("library_files", rows[i:i + 500], "drive_id")
-    print(f"{len(rows)} files are on the site")
+    print(f"{len(rows)} files of {len(places)} subjects are on the site")
 
 
 if __name__ == "__main__":

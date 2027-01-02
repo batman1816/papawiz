@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "@/features/viewer/icons";
 import { cn } from "@/lib/cn";
-import { paperKey, paperName, sessionName, type LibraryFile, type PaperEntry, type YearEntry } from "./merge";
+import { paperKey, paperName, sessionName, type FileRef, type PaperEntry, type YearEntry } from "./merge";
 import { KIND_LABEL } from "./parse-name";
 
 const pill = "inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors";
@@ -91,7 +91,7 @@ export function PaperBrowser({ code, years, initialYear, done, saved }: Props) {
   );
 }
 
-function FileLink({ file, context }: { file: LibraryFile; context: string }) {
+function FileLink({ file, context }: { file: FileRef; context: string }) {
   return (
     <Link prefetch={false} href={`/past-papers/file/${file.id}`} aria-label={`${KIND_LABEL[file.kind]}, ${context}`} className={cn(pill, file.kind === "question_paper" ? "bg-white text-black hover:bg-white/85" : "border border-white/20 text-white/90 hover:bg-white/10")}>
       {KIND_LABEL[file.kind]}

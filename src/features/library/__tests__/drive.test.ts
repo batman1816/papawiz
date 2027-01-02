@@ -43,6 +43,20 @@ describe("google drive links", () => {
     ]);
   });
 
+  it("leaves out folders that are looked at on their own", async () => {
+    const asked: string[] = [];
+    const pages = fake({
+      rootroot001: html("Papers", entry(dir("levellevel1"), "Cambridge IGCSE"), entry(file("fffffffff01"), "a.pdf")),
+      levellevel1: html("Cambridge IGCSE", entry(dir("subject0001"), "Physics (0625)"), entry(dir("subject0002"), "new subject")),
+      subject0002: html("new subject", entry(file("fffffffff02"), "b.pdf")),
+    });
+    const fetcher = ((u: string) => (asked.push(new URL(u).searchParams.get("id")!), pages(u))) as typeof fetch;
+    const r = await listFolder("rootroot001", { skip: ["subject0001"], fetcher });
+    expect(r.files.map((f) => f.id)).toEqual(["fffffffff01", "fffffffff02"]);
+    expect(r.complete).toBe(true);
+    expect(asked).not.toContain("subject0001");
+  });
+
   it("says when part of it could not be read, and when it is not shared", async () => {
     const r = await listFolder("rootroot001", { fetcher: fake({ rootroot001: html("Papers", entry(dir("missing0001"), "x")) }) });
     expect(r).toMatchObject({ complete: false, rest: [] });

@@ -2,8 +2,10 @@ import { UK_MATHS, type FileKind } from "./parse-name";
 
 /** Turning the original PDFs into one tidy list per year. Pure. */
 export type LibraryFile = { id: string; kind: FileKind; year: number; series: string; paper_number: string | null; variant: string | null; file_name: string };
-export type PaperEntry = { key: string; paper: string | null; variant: string | null; files: LibraryFile[] };
-export type SessionEntry = { series: string; papers: PaperEntry[]; extras: LibraryFile[] };
+/** All a page needs for a link. A subject can have 1,800 files, and this list goes to the phone. */
+export type FileRef = Pick<LibraryFile, "id" | "kind">;
+export type PaperEntry = { key: string; paper: string | null; variant: string | null; files: FileRef[] };
+export type SessionEntry = { series: string; papers: PaperEntry[]; extras: FileRef[] };
 export type YearEntry = { year: number; sessions: SessionEntry[] };
 
 const SERIES_ORDER = ["Oct/Nov", "May/Jun", "Feb/Mar", "Jan"];
@@ -11,7 +13,8 @@ const KIND_ORDER: FileKind[] = ["question_paper", "mark_scheme", "insert", "exam
 const natural = (a: string | null, b: string | null) => (a ?? "").localeCompare(b ?? "", "en", { numeric: true });
 
 export function mergeYears(files: readonly LibraryFile[]): YearEntry[] {
-  const years = new Map<number, Map<string, { papers: Map<string, PaperEntry>; extras: LibraryFile[] }>>();
+  type Full = Omit<PaperEntry, "files"> & { files: LibraryFile[] };
+  const years = new Map<number, Map<string, { papers: Map<string, Full>; extras: LibraryFile[] }>>();
   const session = (year: number, series: string) => {
     const y = years.get(year) ?? years.set(year, new Map()).get(year)!;
     return y.get(series) ?? y.set(series, { papers: new Map(), extras: [] }).get(series)!;
@@ -26,6 +29,7 @@ export function mergeYears(files: readonly LibraryFile[]): YearEntry[] {
     else session(f.year, f.series).extras.push(f);
   }
   const byKind = (a: LibraryFile, b: LibraryFile) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || natural(a.file_name, b.file_name);
+  const refs = (files: LibraryFile[]): FileRef[] => [...files].sort(byKind).map(({ id, kind }) => ({ id, kind }));
   return [...years]
     .sort((a, b) => b[0] - a[0])
     .map(([year, sessions]) => ({
@@ -34,8 +38,8 @@ export function mergeYears(files: readonly LibraryFile[]): YearEntry[] {
         .sort((a, b) => SERIES_ORDER.indexOf(a[0]) - SERIES_ORDER.indexOf(b[0]))
         .map(([series, s]) => ({
           series,
-          papers: [...s.papers.values()].map((p) => ({ ...p, files: [...p.files].sort(byKind) })).sort((a, b) => natural(a.paper, b.paper) || natural(a.variant, b.variant)),
-          extras: [...s.extras].sort(byKind),
+          papers: [...s.papers.values()].map((p) => ({ ...p, files: refs(p.files) })).sort((a, b) => natural(a.paper, b.paper) || natural(a.variant, b.variant)),
+          extras: refs(s.extras),
         })),
     }));
 }

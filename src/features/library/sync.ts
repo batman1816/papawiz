@@ -73,7 +73,7 @@ export async function syncFolder(
   db: SupabaseClient,
   folder: Folder,
   codes: ReadonlyMap<string, string>,
-  opts: { listing?: DriveListing; maxFolders?: number; budgetMs?: number; from?: readonly Pending[]; careful?: { suspectSince: number | null; now: number } } = {},
+  opts: { listing?: DriveListing; maxFolders?: number; budgetMs?: number; from?: readonly Pending[]; skip?: Iterable<string>; careful?: { suspectSince: number | null; now: number } } = {},
 ): Promise<SyncResult> {
   const listing = opts.listing ?? (await listFolder(folder.drive_id, opts));
   const known: KnownFile[] = [];

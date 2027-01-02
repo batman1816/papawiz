@@ -92,10 +92,11 @@ const MAX_DEPTH = 15;
 /**
  * Reads a folder and everything below it, 8 pages at a time. What doesn't fit in the time comes back as `rest`.
  * A page that fails is tried three times; if it still fails the listing is not complete.
+ * `skip`: folders inside it that are looked at on their own (a big collection has one entry per subject).
  */
 export async function listFolder(
   folderId: string,
-  opts: { fetcher?: typeof fetch; budgetMs?: number; maxFolders?: number; from?: readonly Pending[]; pauseMs?: number } = {},
+  opts: { fetcher?: typeof fetch; budgetMs?: number; maxFolders?: number; from?: readonly Pending[]; pauseMs?: number; skip?: Iterable<string> } = {},
 ): Promise<DriveListing> {
   if (!DRIVE_ID.test(folderId)) throw new DriveError("that isn't a Google Drive folder link.");
   const fetcher = opts.fetcher ?? fetch;
@@ -120,7 +121,7 @@ export async function listFolder(
   const others: string[] = [];
   // The newest is read first, so one branch is finished before the next one starts. That keeps `rest` short.
   const queue: Pending[] = [...(opts.from ?? [])];
-  const seen = new Set([folderId, ...queue.map((q) => q.id)]);
+  const seen = new Set([folderId, ...(opts.skip ?? []), ...queue.map((q) => q.id)]);
   let missed = false;
   const take = (entries: Entry[], path: string[]) => {
     for (const e of entries) {

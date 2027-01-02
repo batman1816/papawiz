@@ -36,7 +36,10 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /** Adds or refreshes a folder now. The automatic check (supabase/functions/sync-drive) does the same on its own. */
 async function refreshFolder(db: Db, driveId: string): Promise<string> {
-  const [listing, codes] = await Promise.all([listFolder(driveId), codeMap()]);
+  // subject folders of a big collection have an entry of their own, and the automatic check goes through them
+  const { data: others, error: failed } = await db.from("library_folders").select("drive_id").neq("drive_id", driveId);
+  if (failed) throw new DriveError("couldn't load the folder list. try again in a minute.");
+  const [listing, codes] = await Promise.all([listFolder(driveId, { skip: others.map((f) => f.drive_id as string) }), codeMap()]);
   if (codes.size === 0) throw new DriveError("couldn't load the subject list. try again in a minute.");
   const { data: folder, error } = await db
     .from("library_folders")
@@ -48,13 +51,13 @@ async function refreshFolder(db: Db, driveId: string): Promise<string> {
   const r = await syncFolder(db, folder, codes, { listing }).catch(() => {
     throw new DriveError("some papers couldn't be saved. press refresh to try again.");
   });
-  const others = r.others.length ? `${plural(r.others.length, "file")} ${r.others.length === 1 ? "isn't a PDF" : "aren't PDFs"}, so students can't open ${r.others.length === 1 ? "it" : "them"} (${r.others[0]!.slice(0, 60)}).` : "";
-  if (r.found === 0 && r.complete) return `${r.name}: no PDFs in there yet. add some in Drive and they show up here on their own. ${others}`.trim();
+  const notPdf = r.others.length ? `${plural(r.others.length, "file")} ${r.others.length === 1 ? "isn't a PDF" : "aren't PDFs"}, so students can't open ${r.others.length === 1 ? "it" : "them"} (${r.others[0]!.slice(0, 60)}).` : "";
+  if (r.found === 0 && r.complete) return `${r.name}: no PDFs in there yet. add some in Drive and they show up here on their own. ${notPdf}`.trim();
   const unsure = r.unsure.length;
   return [
     `${r.name}: found ${plural(r.found, "PDF")}, ${r.added} new.`,
     r.copies ? `${r.copies} second ${r.copies === 1 ? "copy" : "copies"} left out.` : "",
-    others,
+    notPdf,
     r.removed ? `${plural(r.removed, "paper")} no longer in Drive, removed here.` : "",
     unsure ? `${plural(unsure, "paper")} ${unsure === 1 ? "needs" : "need"} details from you before students can see ${unsure === 1 ? "it" : "them"}.` : "",
     r.complete ? "" : "part of it wasn't read yet. the automatic check goes on with it within 10 minutes.",
