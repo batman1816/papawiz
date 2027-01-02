@@ -1,4 +1,4 @@
--- Repairing a badly cut paper (migration 20270101180000): only the named questions change, ids and topics stay,
+-- Repairing a badly cut paper (migration 20270102000056): only the named questions change, ids and topics stay,
 -- students' saved papers are safe, and the undo puts every row back.
 begin;
 \ir _helpers.sql

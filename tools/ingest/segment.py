@@ -234,6 +234,15 @@ def _central(pg: Page, w: Word) -> bool:
     return 0.12 * cw < (w.x0 + w.x1) / 2 - dx < 0.88 * cw and 0.06 * ch < (w.top + w.bottom) / 2 - dy < 0.94 * ch
 
 
+MARGIN_WORDS = {"DO", "NOT", "WRITE", "IN", "THIS", "AREA", "MARGIN"}
+
+
+def _margin_warning(pg: Page, w: Word) -> bool:
+    """A word of "DO NOT WRITE IN THIS AREA / MARGIN" next to the side of the page (rotated text may read backwards)."""
+    cx = (w.x0 + w.x1) / 2 - pg.crop_offset[0]
+    return min(cx, pg.crop_size[0] - cx) < 0.18 * pg.crop_size[0] and bool({w.text.upper(), w.text[::-1].upper()} & MARGIN_WORDS)
+
+
 def is_sideways(pg: Page) -> bool:
     """An answer page printed on its side (an accounting table): its text is rotated text in the middle of the
     page, with next to nothing upright."""
@@ -269,11 +278,9 @@ def page_body(pg: Page) -> tuple[list, list]:
             elif rel_top > 0.93 * H:
                 bottom = min(bottom, ln.top - 2)
                 noise.append((ln.x0 - 1, ln.top - 1, ln.x1 + 1, ln.bottom + 1))
-    sideways = is_sideways(pg)
-    for w in pg.side_words:                               # rotated margin text
-        if sideways and _central(pg, w):
-            continue
-        noise.append((w.x0 - 1, w.top - 1, w.x1 + 1, w.bottom + 1))
+    for w in pg.side_words:                               # rotated margin text; rotated labels inside stay
+        if not _central(pg, w) or _margin_warning(pg, w):
+            noise.append((w.x0 - 1, w.top - 1, w.x1 + 1, w.bottom + 1))
     return [x0, top, x1, bottom], noise
 
 
@@ -398,6 +405,30 @@ def _extend_over_gaps(chain: list, rest: list, warnings: list, gaps: list) -> li
 # main analysis
 
 
+def _fill_gaps(chain: list, cands: list, gaps: list, warnings: list) -> list:
+    """A number that is missing from the run, standing in the same column between its two neighbours, is that
+    question even when its type looks different (not bold, or a size off)."""
+    out = chain[:1]
+    for nxt in chain[1:]:
+        prev = out[-1]
+        between = []
+        for v in range(prev.value + 1, nxt.value):
+            last = between[-1] if between else prev
+            fit = [c for c in cands if c.value == v and abs(c.word.x0 - prev.word.x0) < 3
+                   and abs(c.word.size - prev.word.size) < 1.5
+                   and (last.page, last.line.top) < (c.page, c.line.top) < (nxt.page, nxt.line.top)]
+            if len(fit) != 1:
+                break
+            between.append(fit[0])
+        if len(between) == nxt.value - prev.value - 1 and between:
+            if (prev.value, nxt.value) in gaps:
+                gaps.remove((prev.value, nxt.value))
+                warnings.remove(f"numbering gap between {prev.value} and {nxt.value}")
+            out += between
+        out.append(nxt)
+    return out
+
+
 def _headings(layout: Layout) -> list:
     """Question starts printed as "Question N" headings. A "Read ... answer Question N" instruction
     above the heading (same page or the one before, with the texts to read after it) belongs to that
@@ -518,6 +549,7 @@ def _analyse(pages: list, board: str, relaxed: bool, rend=None) -> Layout:
                     chain.append(c)
             rest = []
     chain = _extend_over_gaps(chain, rest, layout.warnings, layout.gaps)
+    chain = _fill_gaps(chain, cands, layout.gaps, layout.warnings)
     unsure_tops = {}
     for c in chain:
         if c.head == (0, 0.0) and (relaxed or rend is not None):

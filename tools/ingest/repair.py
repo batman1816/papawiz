@@ -8,7 +8,7 @@ Ids, checks, topics and mark schemes of questions that are right are not touched
 
 A dry run fetches each paper, builds it with the importer as it is now (kept in DIR/build, so a second run is quick),
 reads the bank (or --bank FILE, a snapshot made with the query in --print-bank-sql) and compares question by question.
-Needs migration 20270101180000_repair_paper.sql for --apply and --undo. A question that a student's saved paper uses is
+Needs migration 20270102000056_repair_paper.sql for --apply and --undo. A question that a student's saved paper uses is
 only ever given other marks. Old pictures are never deleted, so the undo is complete."""
 from __future__ import annotations
 

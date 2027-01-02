@@ -176,7 +176,16 @@ def _ink(pdf_path: str, pages: dict, codes: set) -> dict:
     return out
 
 
-BOLDER = 1.18             # this much more ink than the same digit elsewhere: the bold one
+BOLD_LEFT = 0.06          # share of the ink left after shaving a thin stroke away; regular type keeps next to none
+
+
+def stroke(glyph, em: float) -> float:
+    """How much of one character picture is thicker than a regular stroke (about 0.09 em; bold is about 0.14)."""
+    from PIL import ImageFilter
+    ink = glyph.point(lambda v: 0 if v < 128 else 255)
+    have = ink.histogram()[0]
+    thick = ink.filter(ImageFilter.MaxFilter(int(0.1 * em) | 1)).histogram()[0]      # the lighter colour grows
+    return thick / have if have else 0.0
 
 
 def _bold(pdf_path: str, pages: dict, mapping: dict) -> set:
@@ -188,8 +197,8 @@ def _bold(pdf_path: str, pages: dict, mapping: dict) -> set:
         for c in chars:
             if c[0] not in first and str(mapping.get(c[0], "")).isdigit():
                 first[c[0]] = (i, off, c)
-    images, weight = {}, {}
-    scale = 200 / 72.0
+    images, out = {}, set()
+    scale = DPI / 72.0
     with _PDFIUM_LOCK:
         pdf = pdfium.PdfDocument(pdf_path)
         try:
@@ -198,16 +207,10 @@ def _bold(pdf_path: str, pages: dict, mapping: dict) -> set:
                     images[i] = pdf[i].render(scale=scale).to_pil().convert("L")
                 glyph = images[i].crop((int((x0 - dx) * scale), int((top - dy) * scale),
                                         int((x1 - dx) * scale) + 1, int((bottom - dy) * scale) + 1))
-                dark = sum(255 - v for v in glyph.tobytes()) / 255
-                weight[code] = dark / max(1.0, ((bottom - top) * scale) ** 2)
+                if stroke(glyph, (bottom - top) / 0.94 * scale) > BOLD_LEFT:
+                    out.add(code)
         finally:
             pdf.close()
-    out = set()
-    for digit in "0123456789":
-        group = [c for c in weight if mapping[c] == digit]
-        if group:
-            low = min(weight[c] for c in group)
-            out |= {c for c in group if weight[c] > BOLDER * low}
     return out
 
 
@@ -233,12 +236,16 @@ def _alone(pdf_path: str, pages: dict, codes: set) -> dict:
                     glyph = images[i].crop((int((x0 - dx) * scale) - 1, int((top - dy) * scale) - 2,
                                             int((x1 - dx) * scale) + 2, int((bottom - dy) * scale) + 2))
                     from PIL import Image
-                    sheet = Image.new("L", (glyph.width + 60, glyph.height + 40), 255)
-                    sheet.paste(glyph, (30, 20))
+                    # a single letter is often not read at all: four of the same in a row are
+                    gap = max(2, glyph.width // 6)
+                    sheet = Image.new("L", (4 * (glyph.width + gap) + 60, glyph.height + 40), 255)
+                    for k in range(4):
+                        sheet.paste(glyph, (30 + k * (glyph.width + gap), 20))
                     png = os.path.join(td, "c.png")
                     sheet.save(png)
-                    got = [r[0] for r in _tsv(png, "10")]
-                    read.append(got[0] if len(got) == 1 and len(got[0]) == 1 else None)
+                    got = "".join(r[0] for r in _tsv(png, "7"))
+                    top = max(set(got), key=got.count) if got else None
+                    read.append(top if top and got.count(top) >= 3 and len(got) <= 5 else None)
                 best = max(set(read), key=read.count)
                 if best and read.count(best) == len(read):
                     out[code] = best
@@ -274,13 +281,14 @@ def decode(pdf_path: str, pages: dict) -> tuple[dict, set] | None:
             rows = ocr_page(pdf_path, i, pages[i][0], psms=PSMS[1:])
             vote([c for c in inked_pages[i][1] if c[0] in have], [r for r in rows if len(r[0]) <= 4], votes)
     mapping = table(votes)
-    unknown = unknown - set(mapping)
+    unknown = {c for c in unknown - set(mapping) if not c[1].startswith("(cid:")}     # (cid:) glyphs are barcodes
     if unknown:
         mapping.update(_alone(pdf_path, inked_pages, unknown))
     for code, what in looks.items():
         if what == " " or code not in mapping:
             mapping[code] = what
-    inked = [c for _, cs in inked_pages.values() for c in cs]
+    # glyphs without any character code at all are barcodes: not something to explain
+    inked = [c for _, cs in inked_pages.values() for c in cs if c[0] in mapping or not c[0][1].startswith("(cid:")]
     known = sum(c[0] in mapping for c in inked)
     if not inked or known < MIN_EXPLAINED * len(inked):
         return None

@@ -74,6 +74,20 @@ class Marks(unittest.TestCase):
             self.assertEqual(int(segment.SECTION_MARKS.search(text).group(1)), n)
 
 
+class Gaps(unittest.TestCase):
+    def start(self, value, top, x0=50):
+        w = word(str(value), x0, top)
+        return segment.QStart(1, value, w, Line([w], top, top + 10, x0, x0 + 6))
+
+    def test_a_number_in_the_same_column_fills_its_gap(self):
+        one, two, three = self.start(1, 100), self.start(2, 200), self.start(3, 300)
+        gaps, warnings = [(1, 3)], ["numbering gap between 1 and 3"]
+        inside_a_list = self.start(2, 150, x0=90)
+        got = segment._fill_gaps([one, three], [one, inside_a_list, two, three], gaps, warnings)
+        self.assertEqual(got, [one, two, three])
+        self.assertEqual((gaps, warnings), ([], []))
+
+
 class Pages(unittest.TestCase):
     TURNED = [word(t, 250 + 20 * i, 300, x1=260 + 20 * i) for i, t in enumerate("Total paid Date Details Travel Office Ledger [10]".split())]
 
@@ -86,6 +100,17 @@ class Pages(unittest.TestCase):
     def test_margin_text_alone_is_still_a_blank_page(self):
         pg = page([word("3", 297, 40)], side=[word("MARGIN", 580, 300 + 40 * i) for i in range(12)])
         self.assertTrue(segment.is_blank_page(pg, segment.page_body(pg)[0]))
+
+    def test_only_margin_text_is_whited_out_not_rotated_labels(self):
+        label = word("frequency", 150, 300)                     # the y axis of a graph
+        margin = word("MARGIN", 580, 300)
+        warning = word("AREA", 80, 500)                         # a wide margin: central, but still the warning
+        pg = page([word("What is shown?", 60, 100)], side=[label, margin, warning])
+        _, noise = segment.page_body(pg)
+        white = {(b[0] + 1, b[1] + 1) for b in noise}
+        self.assertNotIn((label.x0, label.top), white)
+        self.assertIn((margin.x0, margin.top), white)
+        self.assertIn((warning.x0, warning.top), white)
 
     def test_statistical_tables_are_not_questions(self):
         words = [word("Critical", 60, 60), word("values", 120, 60), word("level", 60, 80), word("of", 100, 80),

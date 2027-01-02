@@ -115,6 +115,17 @@ def _code(c: dict) -> tuple:
     return (c.get("fontname", ""), c["text"])
 
 
+def _level(c: dict) -> dict:
+    """The character's box set around its baseline: these fonts state heights that put the box as much as 7 pt
+    below the ink, which would cut the top off a question."""
+    if not c.get("upright", True) or "matrix" not in c:
+        return dict(c)
+    base = c["top"] + c["y1"] - c["matrix"][5]
+    size = float(c.get("size") or 10)
+    top = base - 0.72 * size
+    return {**c, "top": top, "bottom": base + 0.22 * size, "doctop": c["doctop"] + top - c["top"]}
+
+
 def _words_of(raw: list, side_ok: bool = True) -> tuple[list, list]:
     words, side = [], []
     for w in raw:
@@ -154,7 +165,7 @@ def load(path: str, max_pages: int = 80, only: set | None = None) -> list:
                 words, side = [], []
                 mb0, cb0 = p.mediabox, getattr(p, "cropbox", None) or p.mediabox
                 garbled[i] = (float(cb0[0]) - float(mb0[0]), float(mb0[3]) - float(cb0[3]))
-                coded[i] = [dict(c) for c in p.chars]
+                coded[i] = [_level(c) for c in p.chars]
                 # what OCR also leaves out: edge bars and the barcode band at the top
                 inner[i] = [(_code(c), c["x0"], c["top"], c["x1"], c["bottom"]) for c in coded[i]
                             if c.get("upright", True) and c["top"] >= 34 and c["x1"] >= 22 and c["x0"] <= float(p.width) - 24
@@ -184,10 +195,11 @@ def load(path: str, max_pages: int = 80, only: set | None = None) -> list:
             for i in garbled:
                 pg = by_index[i]
                 # the same characters with the right letters; one that was never learnt is left out
-                chars = [{**c, "text": mapping.get(_code(c), " "),
-                          **({"fontname": c.get("fontname", "") + "-Bold"} if _code(c) in bold else {})}
-                         for c in coded[i]]
+                chars = [{**c, "text": mapping.get(_code(c), " ")} for c in coded[i]]
+                heavy = {(c["x0"], c["top"]) for c in coded[i] if _code(c) in bold}
                 pg.words, pg.side_words = _words_of(_extract(chars))
+                for w in pg.words:                  # a word that begins with a bold digit: a question number
+                    w.bold = w.bold or (w.x0, w.top) in heavy
                 pg.lines = group_lines(pg.words)
                 pg.tags.add("decoded")
         else:
