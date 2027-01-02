@@ -782,8 +782,9 @@ def build_pdf(src, pages: list) -> bytes:
         pass
     dehint_fonts(out)
     slim_images(out)
+    tidy_drawings(out)
     out.set_metadata({})
-    data = out.tobytes(garbage=4, deflate=True, deflate_fonts=True, clean=True, use_objstms=1)
+    data = out.tobytes(garbage=4, deflate=True, deflate_fonts=True, use_objstms=1)
     out.close()
     return data
 
@@ -898,73 +899,121 @@ def _slim_image(doc, x: int, wide: float, np) -> None:
         doc.xref_set_key(x, k, v)
 
 
-def _font_file_xref(doc, font_xref: int):
-    """xref of the embedded font program (FontFile2/3) of a font object, following Type0 descendants."""
-    def desc(x):
-        k = doc.xref_get_key(x, "FontDescriptor")
-        if k[0] == "xref":
-            return int(k[1].split()[0])
-        return None
-    x = font_xref
-    d = doc.xref_get_key(x, "DescendantFonts")
-    if d[0] == "array":
-        m = re.search(r"(\d+) 0 R", d[1])
-        if m:
-            x = int(m.group(1))
-    elif d[0] == "xref":                                 # "12 0 R": the array is an object of its own
-        m = re.search(r"(\d+) 0 R", doc.xref_object(int(d[1].split()[0]), compressed=True))
-        if m:
-            x = int(m.group(1))
-    fd = desc(x)
-    if fd is None:
-        return None, None
-    for key in ("FontFile2", "FontFile3", "FontFile"):
-        k = doc.xref_get_key(fd, key)
-        if k[0] == "xref":
-            return int(k[1].split()[0]), key
-    return None, None
+def _font_programs(doc) -> dict:
+    """{xref of an embedded TrueType program: name of its font}. Found from the descriptors, wherever they are written: as objects of
+    their own, or inline in the resources of a drawing inside the page."""
+    out: dict = {}
+    for x in range(1, doc.xref_length()):
+        o = doc.xref_object(x, compressed=True)
+        if "/FontFile2" not in o:
+            continue
+        for part in re.split(r"(?=/FontDescriptor\b)", o):
+            m = re.search(r"/FontFile2 (\d+) 0 R", part)
+            name = re.search(r"/FontName\s*/([^\s/<>\[\]()]+)", part)
+            if m:
+                out[int(m.group(1))] = name.group(1) if name else ""
+    return out
+
+
+def _used_glyphs(doc) -> dict:
+    """{font name without its subset prefix: glyph numbers that are drawn}"""
+    used: dict = collections.defaultdict(set)
+    for page in doc:
+        for span in page.get_texttrace():
+            used[span["font"].split("+")[-1]].update(c[1] for c in span["chars"])
+    return used
 
 
 def dehint_fonts(doc) -> None:
-    """Shrinks embedded TrueType programs: glyph instructions and the hinting/name tables go (the outlines, widths and
-    character map stay as they are, so the PDF still points to the right shapes)."""
+    """Shrinks embedded TrueType programs: glyph instructions, the hinting/name tables and glyphs that are never drawn go (the
+    outlines, widths and character map of what is shown stay as they are, so the PDF still points to the right shapes)."""
     import logging
     from fontTools.ttLib import TTFont
+    from fontTools.ttLib.tables import ttProgram
+    from fontTools.ttLib.tables._g_l_y_f import Glyph
     logging.getLogger("fontTools").setLevel(logging.ERROR)          # odd dates in old fonts are not our business
-    done = set()
-    for page in doc:
-        for f in page.get_fonts(full=True):
-            fx = f[0]
-            ff, key = _font_file_xref(doc, fx)
-            if ff is None or ff in done or key != "FontFile2":
+    used = _used_glyphs(doc)
+    for ff, font_name in _font_programs(doc).items():
+        try:
+            raw = doc.xref_stream(ff)
+            font = TTFont(io.BytesIO(raw))
+            if "glyf" not in font:
                 continue
-            done.add(ff)
-            try:
-                from fontTools.ttLib.tables import ttProgram
-                raw = doc.xref_stream(ff)
-                font = TTFont(io.BytesIO(raw))
-                if "glyf" not in font:
-                    continue
-                glyf = font["glyf"]
-                for name in font.getGlyphOrder():
-                    g = glyf[name]
-                    if hasattr(g, "program"):
-                        g.program = ttProgram.Program()
-                        g.program.fromBytecode(b"")
-                for tag in ("cvt ", "fpgm", "prep", "name", "gasp", "hdmx", "LTSH", "VDMX", "DSIG", "kern", "GDEF",
-                            "GPOS", "GSUB"):
-                    if tag in font:
-                        del font[tag]
-                if "post" in font:
-                    font["post"].formatType = 3.0
-                out = io.BytesIO()
-                font.save(out)
-                nb = out.getvalue()
-                if len(nb) < len(raw):
-                    doc.update_stream(ff, nb)
-                    doc.xref_set_key(ff, "Length1", str(len(nb)))
-            except Exception:  # noqa: BLE001  (a font we cannot rewrite stays as it is)
-                continue
+            glyf, order = font["glyf"], font.getGlyphOrder()
+            drawn = used.get(font_name.split("+")[-1])
+            keep = None
+            if drawn:
+                keep = {order[i] for i in drawn if i < len(order)} | {order[0]}
+                for name in list(keep):                  # letters put together from others need their pieces
+                    keep |= set(glyf[name].getComponentNames(glyf))
+            for name in order:
+                if keep is not None and name not in keep:
+                    glyf[name] = Glyph()
+                    if "hmtx" in font:
+                        font["hmtx"][name] = (0, 0)
+                elif hasattr(glyf[name], "program"):
+                    glyf[name].program = ttProgram.Program()
+                    glyf[name].program.fromBytecode(b"")
+            for tag in ("cvt ", "fpgm", "prep", "name", "gasp", "hdmx", "LTSH", "VDMX", "DSIG", "kern", "GDEF",
+                        "GPOS", "GSUB"):
+                if tag in font:
+                    del font[tag]
+            if "post" in font:
+                font["post"].formatType = 3.0
+            out = io.BytesIO()
+            font.save(out)
+            nb = out.getvalue()
+            if len(nb) < len(raw):
+                doc.update_stream(ff, nb)
+                doc.xref_set_key(ff, "Length1", str(len(nb)))
+        except Exception:  # noqa: BLE001  (a font we cannot rewrite stays as it is)
+            continue
+
+
+DRAWING_TOKEN = re.compile(rb"\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)|<[0-9A-Fa-f\s]*>|\[|\]|-?\d*\.\d+|%[^\r\n]*", re.S)
+EMPTY_CLIP = re.compile(rb"(?<![^\s])q\s+(?:-?[\d.]+\s+){4}re\s+W\*?\s+n\s+Q(?=\s)")
+
+
+def tidy_drawing(s: bytes) -> bytes:
+    """The drawing commands of a page without float noise: cutting a page rewrites a letter distance of 4 as 3.9999037. Distances
+    between letters (inside [...]) are thousandths of the letter size, whole numbers are plenty; positions keep a thousandth
+    of a point. Clips with nothing drawn in them go."""
+    depth = 0
+
+    def one(m) -> bytes:
+        nonlocal depth
+        t = m.group(0)
+        c = t[:1]
+        if c in b"(<%":
+            return t
+        if c == b"[":
+            depth += 1
+            return t
+        if c == b"]":
+            depth = max(0, depth - 1)
+            return t
+        v = float(t)
+        if depth:
+            return b"%d" % round(v) if abs(v) >= 0.5 else b"0"
+        if abs(v) >= 1:
+            out = b"%.3f" % v
+        else:
+            out = b"%.6f" % v                          # scales and colours are small numbers that matter
+        return out.rstrip(b"0").rstrip(b".") or b"0"
+
+    return EMPTY_CLIP.sub(b"", DRAWING_TOKEN.sub(one, s))
+
+
+def tidy_drawings(doc) -> None:
+    for x in range(1, doc.xref_length()):
+        if doc.xref_get_key(x, "Subtype")[1] != "/Form" or not doc.xref_is_stream(x):
+            continue
+        s = doc.xref_stream(x)
+        if s is None or re.search(rb"\bBI\b.*\bID\b", s, re.S):                   # a picture inside the commands: bytes, not numbers
+            continue
+        t = tidy_drawing(s)
+        if len(t) < len(s):
+            doc.update_stream(x, t)
 
 
 # ================================================================= 5. does the scheme belong to the question?
