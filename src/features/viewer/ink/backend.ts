@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
+import { Drafts } from "./drafts";
 import { readMarks } from "./marks";
-import type { Backend, PageId, SaveAnswer, SavedPage } from "./store";
+import type { Backend, PageId, SaveAnswer } from "./store";
 
 const refused = (message: string, signIn?: boolean): SaveAnswer => ({ ok: false, why: "refused", message, signIn });
 const FULL: Record<string, string> = {
@@ -15,12 +16,12 @@ const FULL: Record<string, string> = {
  * this device, under the account's id so that nobody else who signs in here gets it.
  */
 export function inkBackend(key: string): Backend {
-  let place: string | null = null;
+  let drafts: Drafts | null = null;
   return {
     async load() {
       const db = createClient();
       const { data } = await db.auth.getSession();
-      if (data.session) place = `papawiz.ink.${data.session.user.id}.${key}`;
+      if (data.session) drafts ??= new Drafts(`papawiz.ink.${data.session.user.id}.${key}`);
       const { data: rows, error } = await db.from("paper_annotations").select("document, page, strokes, revision").eq("paper_key", key);
       if (error) throw error;
       return rows.map((r) => ({ id: `${r.document}:${r.page}` as PageId, marks: readMarks(r.strokes), revision: r.revision as number }));
@@ -36,21 +37,7 @@ export function inkBackend(key: string): Backend {
       return { ok: false, why: "offline" };
     },
 
-    readDrafts() {
-      try {
-        const saved: unknown = JSON.parse((place && localStorage.getItem(place)) || "[]");
-        return Array.isArray(saved) ? (saved as SavedPage[]).filter((d) => /^(qp|ms):\d+$/.test(d?.id) && Number.isInteger(d.revision)).map((d) => ({ id: d.id, revision: d.revision, marks: readMarks(d.marks) })) : [];
-      } catch {
-        return [];
-      }
-    },
-
-    writeDrafts(pages) {
-      if (!place) return;
-      try {
-        if (pages.length) localStorage.setItem(place, JSON.stringify(pages));
-        else localStorage.removeItem(place);
-      } catch {} // full or blocked: it stays on screen and is tried again
-    },
+    readDrafts: () => drafts?.read() ?? [],
+    writeDrafts: (pages) => drafts?.write(pages),
   };
 }

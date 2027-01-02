@@ -199,9 +199,16 @@ function Desk({ ink, store, id, marks, page, width, height, scale }: Props & { i
     store.change(id, old && now.includes(old) ? now.map((m) => (m === old ? mark : m)) : [...now, mark]);
   }
 
-  // scrolled away or switched off while typing: keep the words
+  // scrolled away, switched off or refreshed while typing: keep the words
   const keep = useEffectEvent(finish);
-  useEffect(() => () => keep(), []);
+  useEffect(() => {
+    const putAway = () => keep();
+    store.leaving.add(putAway);
+    return () => {
+      store.leaving.delete(putAway);
+      keep();
+    };
+  }, [store]);
 
   /*
    * Who gets a finger: the drawing or the scrolling? `touch-action` says so before it comes down. Once a stylus was used,

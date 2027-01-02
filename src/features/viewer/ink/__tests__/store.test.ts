@@ -1,36 +1,56 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Drafts } from "../drafts";
 import type { Mark } from "../marks";
 import { InkStore, type Backend, type PageId, type SaveAnswer, type SavedPage } from "../store";
 
 const dot = (n: number): Mark => ({ t: "pen", c: "#111111", w: 1, p: [n, n] });
 
-/** The database, as `annotations_save` behaves. */
-class Server implements Backend {
+const PLACE = "papawiz.ink.me.0625|2018|May/Jun|9|1";
+
+/** The database, as `annotations_save` behaves, and one device that several tabs share. */
+class Server {
   rows = new Map<PageId, SavedPage>();
-  drafts: SavedPage[] = [];
+  device = new Map<string, string>();
   saves = 0;
   answer: SaveAnswer | null = null;
   down = false;
-  async load() {
-    if (this.down) throw new Error("offline");
-    return structuredClone([...this.rows.values()]);
+  /** Milliseconds until an answer comes. */
+  slow = 0;
+
+  tab(): Backend {
+    const drafts = new Drafts(PLACE, () => this.storage);
+    return {
+      load: async () => {
+        if (this.down) throw new Error("offline");
+        return structuredClone([...this.rows.values()]);
+      },
+      save: async ({ id, marks, revision }) => {
+        this.saves++;
+        if (this.slow) await new Promise((done) => setTimeout(done, this.slow));
+        if (this.down) throw new Error("offline");
+        if (this.answer) return this.answer;
+        const now = this.rows.get(id);
+        if ((now?.revision ?? 0) !== revision) return { ok: false, why: "newer", marks: structuredClone(now?.marks ?? []), revision: now?.revision ?? 0 };
+        this.rows.set(id, { id, marks: structuredClone(marks), revision: revision + 1 });
+        return { ok: true, revision: revision + 1 };
+      },
+      readDrafts: () => drafts.read(),
+      writeDrafts: (pages) => drafts.write(pages),
+    };
   }
-  async save({ id, marks, revision }: SavedPage): Promise<SaveAnswer> {
-    this.saves++;
-    if (this.down) throw new Error("offline");
-    if (this.answer) return this.answer;
-    const now = this.rows.get(id);
-    if ((now?.revision ?? 0) !== revision) return { ok: false, why: "newer", marks: structuredClone(now?.marks ?? []), revision: now?.revision ?? 0 };
-    this.rows.set(id, { id, marks: structuredClone(marks), revision: revision + 1 });
-    return { ok: true, revision: revision + 1 };
+  private get storage() {
+    const { device } = this;
+    return { get length() { return device.size; }, key: (i: number) => [...device.keys()][i] ?? null, getItem: (k: string) => device.get(k) ?? null, setItem: (k: string, v: string) => void device.set(k, v), removeItem: (k: string) => void device.delete(k) };
   }
-  readDrafts = () => structuredClone(this.drafts);
-  writeDrafts = (pages: SavedPage[]) => void (this.drafts = structuredClone(pages));
+  /** What waits on the device, whichever tab wrote it. */
+  get drafts(): SavedPage[] {
+    return [...this.device.values()].flatMap((text) => JSON.parse(text) as SavedPage[]);
+  }
 }
 
 let server: Server;
 const tab = async () => {
-  const store = new InkStore(server);
+  const store = new InkStore(server.tab());
   await store.open();
   return store;
 };
@@ -140,5 +160,82 @@ describe("drawings", () => {
     ink.change("qp:1", []);
     await settle();
     expect(ink.state).toMatchObject({ problem: null, status: "saved" });
+  });
+
+  it("made in a tab without internet survive another tab that saves", async () => {
+    const [a, b] = [await tab(), await tab()];
+    server.down = true;
+    a.change("qp:1", [dot(1)]);
+    await settle();
+    a.close();
+    server.down = false;
+    b.change("qp:1", [dot(2)]);
+    await settle();
+    expect(onServer()).toEqual([dot(2)]);
+    expect((await tab()).marks("qp:1")).toEqual([dot(2), dot(1)]);
+    await settle();
+    expect(onServer()).toEqual([dot(2), dot(1)]);
+    expect(server.drafts).toEqual([]);
+  });
+
+  it("made in two tabs without internet are both there next time", async () => {
+    const [a, b] = [await tab(), await tab()];
+    server.down = true;
+    a.change("qp:1", [dot(1)]);
+    b.change("qp:1", [dot(2)]);
+    await settle();
+    a.close();
+    b.close();
+    await settle();
+    server.down = false;
+    expect((await tab()).marks("qp:1")).toEqual([dot(1), dot(2)]);
+  });
+
+  it("are on the device within a second, also when the internet is gone or hangs", async () => {
+    const ink = await tab();
+    server.down = true;
+    ink.change("qp:1", [dot(1)]);
+    await vi.advanceTimersByTimeAsync(40_000); // the next try is a minute away
+    ink.change("qp:1", [dot(1), dot(2)]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(server.drafts).toMatchObject([{ marks: [dot(1), dot(2)] }]);
+
+    server.down = false;
+    server.slow = 120_000;
+    const other = await tab();
+    for (let i = 3; i < 13; i++) { // someone who writes without a pause
+      other.change("qp:2", [...other.marks("qp:2"), dot(i)]);
+      await vi.advanceTimersByTimeAsync(300);
+    }
+    expect(server.drafts.find((d) => d.id === "qp:2")!.marks.length).toBeGreaterThan(5);
+  });
+
+  it("that were made during a save reach the server when the paper is closed", async () => {
+    const ink = await tab();
+    server.slow = 1500;
+    ink.change("qp:1", [dot(1)]);
+    await vi.advanceTimersByTimeAsync(1000);
+    ink.change("qp:1", [dot(1), dot(2)]);
+    ink.close();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(onServer()).toEqual([dot(1), dot(2)]);
+    expect(server.drafts).toEqual([]);
+  });
+
+  it("don't come back from a draft the server already has", async () => {
+    server.rows.set("qp:1", { id: "qp:1", marks: [dot(1)], revision: 2 });
+    server.device.set(PLACE, JSON.stringify([{ id: "qp:1", marks: [dot(1)], revision: 1 }])); // written by the version before, without a tab
+    expect((await tab()).marks("qp:1")).toEqual([dot(1)]);
+    expect(server.device.size).toBe(0);
+    server.rows.set("qp:1", { id: "qp:1", marks: [], revision: 3 }); // rubbed out on another device
+    expect((await tab()).marks("qp:1")).toEqual([]);
+  });
+
+  it("include what is still being typed when the page goes", async () => {
+    const ink = await tab();
+    ink.leaving.add(() => ink.change("qp:1", [dot(7)]));
+    server.down = true;
+    ink.leave();
+    expect(server.drafts).toMatchObject([{ id: "qp:1", marks: [dot(7)] }]);
   });
 });

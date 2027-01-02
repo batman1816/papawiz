@@ -15,8 +15,9 @@ export type Backend = {
   /** Every page of this paper with drawings on it. Throws when it can't be reached. */
   load(): Promise<SavedPage[]>;
   save(page: SavedPage): Promise<SaveAnswer>;
-  /** What this device keeps for itself while the internet is gone. */
+  /** What other tabs of this device couldn't save. The next `writeDrafts` takes its place. */
   readDrafts(): SavedPage[];
+  /** What this tab couldn't save yet. */
   writeDrafts(pages: SavedPage[]): void;
 };
 
@@ -32,6 +33,8 @@ export type InkState = {
 
 const NONE: Mark[] = [];
 const SAVE_AFTER = 900;
+/** Nothing is ever longer than this on screen alone, also while the internet is gone or someone draws without a pause. */
+const KEEP_AFTER = 1000;
 const RETRY = [3000, 8000, 20_000, 60_000];
 const MOST_STEPS = 200;
 
@@ -43,6 +46,7 @@ export class InkStore {
   private at = 0;
   private listeners = new Set<() => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private keeping: ReturnType<typeof setTimeout> | undefined;
   private misses = 0;
   private loaded = false;
   private loading = false;
@@ -50,6 +54,8 @@ export class InkStore {
   private problem: InkState["problem"] = null;
   private touched = false;
   state: InkState = { status: "loading", problem: null, canUndo: false, canRedo: false };
+  /** Puts away what is still open on a page, like a text someone is typing, before the page goes. */
+  readonly leaving = new Set<() => void>();
 
   constructor(private backend: Backend) {}
 
@@ -102,7 +108,10 @@ export class InkStore {
         // from the version the server still has: exactly as it was left. Otherwise nothing is thrown away.
         page.marks = d.revision === page.revision ? merge(page.saved, d.marks, page.marks) : merge(NONE, d.marks, page.marks);
       }
-      if (drafts.length) this.touched = true;
+      if (drafts.length) {
+        this.touched = true;
+        this.keepDrafts(); // they are ours now
+      }
     } catch {
       this.misses++;
     }
@@ -125,6 +134,7 @@ export class InkStore {
     this.touched = true;
     this.problem = null;
     if (!this.misses) this.later(SAVE_AFTER);
+    this.keeping ??= setTimeout(() => this.keepDrafts(), KEEP_AFTER);
     this.tell();
   }
 
@@ -193,20 +203,23 @@ export class InkStore {
       this.problem = { message: answer.message, signIn: answer.signIn };
     }
     this.keepDrafts();
-    if (page.marks !== page.saved && page.refused !== page.marks) this.later(this.misses ? this.wait() : answer.ok ? SAVE_AFTER : 0);
+    if (page.marks !== page.saved && page.refused !== page.marks) {
+      if (this.closed && !this.misses) void this.save(id, page); // drawn while this was on its way, and nobody waits for it any more
+      else this.later(this.misses ? this.wait() : answer.ok ? SAVE_AFTER : 0);
+    }
     this.tell();
   }
 
   /** Puts what isn't saved on this device, in case the page never comes back. */
   keepDrafts() {
-    if (!this.touched || (!this.loaded && !this.unsaved().length)) return;
-    // nothing was fetched yet: an older draft may still be waiting, and must not be lost
-    const older = this.loaded ? [] : this.backend.readDrafts().filter((d) => this.marks(d.id) === NONE);
-    this.backend.writeDrafts([...older, ...this.unsaved().map(([id, p]) => ({ id, marks: p.marks, revision: p.revision }))]);
+    clearTimeout(this.keeping);
+    this.keeping = undefined;
+    if (this.touched) this.backend.writeDrafts(this.unsaved().map(([id, p]) => ({ id, marks: p.marks, revision: p.revision })));
   }
 
   /** The paper is being closed or the page hidden. */
   leave() {
+    this.leaving.forEach((putAway) => putAway());
     this.keepDrafts();
     void this.flush();
   }
